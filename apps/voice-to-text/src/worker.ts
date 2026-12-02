@@ -1,0 +1,42 @@
+/// <reference lib="webworker" />
+// Speech recognition off the main thread, so recording and the page stay responsive.
+import { WebAIConnector } from 'web-ai-connector';
+
+type Request =
+    | { type: 'plan'; model?: string }
+    | { type: 'transcribe'; model?: string; samples: Float32Array; language?: string; translate?: boolean };
+
+const post = (message: unknown) => (self as DedicatedWorkerGlobalScope).postMessage(message);
+
+// One engine runs every task; this app only uses speech-to-text, so no text model is ever downloaded.
+let ai: WebAIConnector | null = null;
+let aiModel: string | undefined;
+
+async function engineFor(model: string | undefined): Promise<WebAIConnector> {
+    if (!ai || aiModel !== model) {
+        await ai?.dispose();
+        ai = new WebAIConnector({
+            logger: false,
+            tasks: { 'speech-to-text': { model } },
+            onProgress: info => post({ type: 'progress', progress: info.progress, text: info.text }),
+        });
+        aiModel = model;
+    }
+    return ai;
+}
+
+self.onmessage = async (event: MessageEvent<Request>) => {
+    const request = event.data;
+    try {
+        const engine = await engineFor(request.model || undefined);
+        if (request.type === 'plan') {
+            post({ type: 'plan', config: await engine.prepare('speech-to-text', { dryRun: true }) });
+            return;
+        }
+        const started = performance.now();
+        const result = await engine.transcribe(request.samples, { language: request.language || undefined, translate: request.translate, timestamps: true });
+        post({ type: 'done', result, ms: performance.now() - started, config: engine.getTaskConfig('speech-to-text') });
+    } catch (error) {
+        post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    }
+};

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voice to Text · web-ai-connector</title>
+    <meta name="description" content="Transcribe speech privately on your own device. Nothing is uploaded." />
+  </head>
+  <body>
+    <main>
+      <h1>Voice to text</h1>
+      <p class="lead">Record or upload audio and get a transcript, made by a Whisper model running on your device. Your audio never leaves this page.</p>
+
+      <section class="card">
+        <div class="row">
+          <button id="record" class="primary" data-testid="record">● Record</button>
+          <label class="button" for="file">Upload audio</label>
+          <input id="file" type="file" accept="audio/*,video/*" hidden data-testid="file" />
+        </div>
+        <div class="row" style="margin-top:12px">
+          <label class="muted" for="model">Model</label>
+          <select id="model" data-testid="model">
+            <option value="">Auto (best for this device)</option>
+            <option value="whisper-tiny">Whisper Tiny (45 MB, fastest)</option>
+            <option value="whisper-base">Whisper Base (80 MB)</option>
+            <option value="whisper-small">Whisper Small (260 MB, most accurate)</option>
+            <option value="moonshine-base">Moonshine Base (English only, fast)</option>
+          </select>
+          <label class="muted" for="language">Language</label>
+          <select id="language" data-testid="language">
+            <option value="">Detect automatically</option>
+            <option>english</option><option>spanish</option><option>french</option><option>german</option>
+            <option>hindi</option><option>marathi</option><option>portuguese</option><option>japanese</option><option>chinese</option>
+          </select>
+          <label class="muted"><input id="translate" type="checkbox" /> Translate to English</label>
+        </div>
+        <p id="plan" class="muted" data-testid="plan">Checking your device…</p>
+        <progress id="progress" max="1" value="0" hidden></progress>
+        <p id="status" class="muted" data-testid="status"></p>
+      </section>
+
+      <section class="card">
+        <textarea id="transcript" placeholder="Your transcript appears here." data-testid="transcript"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button id="copy" disabled>Copy</button>
+          <a id="txt" class="button" hidden download="transcript.txt">Download .txt</a>
+          <a id="srt" class="button" hidden download="transcript.srt" data-testid="srt">Download .srt (subtitles)</a>
+        </div>
+      </section>
+
+      <footer>
+        Built with <a href="https://github.com/ArjunwadkarAjay/web-ai-connector">web-ai-connector</a> · Whisper (MIT) / Moonshine (MIT) via transformers.js ·
+        Models download once and are cached on this site only.
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

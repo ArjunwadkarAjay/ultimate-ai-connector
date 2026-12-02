@@ -1,0 +1,14 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+  - "docs"
+# The entry package lists the platform packages as optional peers; never auto-install them.
+autoInstallPeers: false
+allowBuilds:
+  esbuild: true
+  koffi: true
+  node-llama-cpp: true
+  protobufjs: true
+  onnxruntime-node: true
+  sharp: true
+  '@parcel/watcher': true

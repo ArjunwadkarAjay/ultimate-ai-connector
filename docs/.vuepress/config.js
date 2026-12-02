@@ -1,0 +1,58 @@
+import { defaultTheme } from '@vuepress/theme-default'
+import { defineUserConfig } from 'vuepress/cli'
+import { viteBundler } from '@vuepress/bundler-vite'
+
+export default defineUserConfig({
+    bundler: viteBundler(),
+    // The archived benchmark reports are data, not pages.
+    pagePatterns: ['**/*.md', '!benchmark-results/**', '!.vuepress', '!node_modules'],
+    title: 'web-ai-connector',
+    description: 'Universal AI Connector: one API for on-device models, your own API key and the AI agent on your computer.',
+    // GitHub Pages serves this repo at /<repo>/; override with DOCS_BASE for another host.
+    base: process.env.DOCS_BASE || '/web-ai-connector/',
+    theme: defaultTheme({
+        repo: 'ArjunwadkarAjay/web-ai-connector',
+        docsDir: 'docs',
+        docsBranch: 'main',
+        navbar: [
+            { text: 'Home', link: '/' },
+            { text: 'Getting Started', link: '/getting-started' },
+            { text: 'Config', link: '/configuration' },
+            { text: 'Core Standalone', link: '/core-standalone' },
+            { text: 'API Reference', link: '/api-reference' }
+        ],
+        sidebar: [
+            {
+                text: 'Guide',
+                children: [
+                    '/',
+                    '/getting-started',
+                    '/configuration',
+                    '/tiers',
+                    '/models',
+                    '/tasks',
+                    '/agents',
+                    '/storage',
+                    '/repositories',
+                    '/examples',
+                    '/testing',
+                    '/benchmarks',
+                    '/core-standalone'
+                ]
+            },
+            {
+                text: 'Architecture',
+                children: [
+                    '/router_llm_models',
+                    '/smart_router_slm_logic'
+                ]
+            },
+            {
+                text: 'API Reference',
+                children: [
+                    '/api-reference'
+                ]
+            }
+        ]
+    })
+})

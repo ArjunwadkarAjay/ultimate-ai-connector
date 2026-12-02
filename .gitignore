@@ -1,0 +1,32 @@
+node_modules
+dist
+.env
+.DS_Store
+
+# VuePress
+docs/.vuepress/.temp
+docs/.vuepress/.cache
+docs/.vuepress/dist
+
+# TypeScript
+*.tsbuildinfo
+
+# Test and benchmark output
+coverage
+test-results
+playwright-report
+blob-report
+bench-results
+packages/web-ai-connector/test-dist
+apps/nodejs-backend/dist
+
+# Built GitHub Pages site
+site
+
+# npm
+.npmrc
+*.tgz
+
+# IDE
+.idea
+.vscode

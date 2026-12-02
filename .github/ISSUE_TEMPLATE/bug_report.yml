@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Resolved config
+      description: Paste the output of `JSON.stringify(engine.getResolvedConfig(), null, 2)` (remove anything private).
+      render: json
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "e.g. Chrome 131 on macOS 15 (M2, 16GB) / Node 22 in Docker --memory=4g"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: web-ai-connector version
+    validations:
+      required: true

@@ -1,0 +1,147 @@
+import { describe, expect, it, vi } from 'vitest';
+import * as acp from '@agentclientprotocol/sdk';
+import { createConnectorAgent, promptText, AgentEngine } from '../../src/acp/ConnectorAcpAgent.js';
+
+function fakeEngine(overrides: Partial<AgentEngine> = {}) {
+    const calls: Array<{ text: string; messages: unknown[]; system?: string }> = [];
+    const engine: AgentEngine = {
+        async *generateStream(text, options = {}) {
+            calls.push({ text, messages: [...(options.messages ?? [])], system: options.systemPrompt });
+            for (const word of ['Hello', ' there']) {
+                if (options.signal?.aborted) return;
+                await new Promise(r => setTimeout(r, 5));
+                yield word;
+            }
+        },
+        transcribe: vi.fn(async () => ({ text: ' what is this ' })),
+        caption: vi.fn(async () => 'a red bicycle'),
+        ...overrides,
+    };
+    return { engine, calls };
+}
+
+async function talk(engine: AgentEngine, work: (ctx: any) => Promise<any>, options = {}) {
+    const agentApp = await createConnectorAgent(engine, { systemPrompt: 'Be kind.', ...options });
+    const updates: any[] = [];
+    const client = acp.client({ name: 'test' }).onNotification(acp.methods.client.session.update, async ({ params }) => { updates.push(params.update); });
+    const result = await client.connectWith(agentApp, async ctx => {
+        await ctx.request(acp.methods.agent.initialize, { protocolVersion: 1, clientCapabilities: {} });
+        return work(ctx);
+    });
+    return { result, updates };
+}
+
+describe('web-ai-connector as an ACP agent', () => {
+    it('announces what it accepts', async () => {
+        const { result } = await talk(fakeEngine().engine, ctx => ctx.request(acp.methods.agent.initialize, { protocolVersion: 1, clientCapabilities: {} }));
+        expect(result).toEqual({
+            protocolVersion: 1,
+            agentCapabilities: { loadSession: false, promptCapabilities: { image: true, audio: true, embeddedContext: true } },
+            agentInfo: { name: 'web-ai-connector', title: 'web-ai-connector', version: '0.1.0' },
+            authMethods: [],
+        });
+        const textOnly = await talk({ generateStream: fakeEngine().engine.generateStream }, ctx => ctx.request(acp.methods.agent.initialize, { protocolVersion: 1, clientCapabilities: {} }));
+        expect(textOnly.result.agentCapabilities.promptCapabilities).toEqual({ image: false, audio: false, embeddedContext: true });
+    });
+
+    it('streams the reply and keeps the conversation per session', async () => {
+        const { engine, calls } = fakeEngine();
+        const out: string[] = [];
+        await talk(engine, async ctx => {
+            const session = await ctx.buildSession('/work').start();
+            const done1 = session.prompt('hi');
+            out.push(await session.readText());
+            expect((await done1).stopReason).toBe('end_turn');
+            const done2 = session.prompt('and again');
+            out.push(await session.readText());
+            await done2;
+        });
+        expect(out).toEqual(['Hello there', 'Hello there']);
+        expect(calls.map(c => c.text)).toEqual(['hi', 'and again']);
+        expect(calls[1].messages).toEqual([{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'Hello there' }]);
+        expect(calls[0].system).toBe('Be kind.');
+    });
+
+    it('cancels a running turn', async () => {
+        const slow: AgentEngine = {
+            async *generateStream(_text, options = {}) {
+                for (let i = 0; i < 100; i++) {
+                    if (options.signal?.aborted) return;
+                    await new Promise(r => setTimeout(r, 5));
+                    yield `${i} `;
+                }
+            },
+        };
+        const { result } = await talk(slow, async ctx => {
+            const session = await ctx.buildSession('/w').start();
+            const done = session.prompt('count');
+            await session.nextUpdate();
+            await ctx.notify(acp.methods.agent.session.cancel, { sessionId: session.sessionId });
+            return done;
+        });
+        expect(result.stopReason).toBe('cancelled');
+    });
+
+    it('captions images, transcribes audio and reads attached files before answering', async () => {
+        const { engine, calls } = fakeEngine();
+        const { updates } = await talk(engine, async ctx => {
+            const session = await ctx.buildSession('/w').start();
+            const done = session.prompt([
+                { type: 'image', mimeType: 'image/png', data: 'iVBORw0KGgo=' },
+                { type: 'audio', mimeType: 'audio/wav', data: Buffer.from('RIFF').toString('base64') },
+                { type: 'resource', resource: { uri: 'file:///notes.md', text: 'Buy milk' } },
+                { type: 'resource', resource: { uri: 'file:///photo.bin', blob: 'AAAA', mimeType: 'application/octet-stream' } },
+                { type: 'resource_link', uri: 'file:///src/app.ts', name: 'app.ts' },
+            ]);
+            await session.readText();
+            return done;
+        });
+        expect(engine.caption).toHaveBeenCalledWith('data:image/png;base64,iVBORw0KGgo=');
+        expect(engine.transcribe).toHaveBeenCalledWith(Uint8Array.from(Buffer.from('RIFF')));
+        expect(calls[0].text).toBe([
+            'Image 1 shows: a red bicycle',
+            'File file:///notes.md:\nBuy milk',
+            'Attached file file:///photo.bin (application/octet-stream), not readable as text.',
+            'Referenced file: file:///src/app.ts (app.ts)',
+        ].join('\n\n') + '\n\nwhat is this');
+        expect(updates.filter(u => u.sessionUpdate === 'agent_thought_chunk').map(u => u.content.text)).toEqual(['Looking at image 1…\n', 'Transcribing audio…\n']);
+    });
+
+    it('reports model download progress as thoughts while the first prompt waits', async () => {
+        const progress: { listener?: (info: { progress: number; text: string }) => void } = {};
+        const engine: AgentEngine = {
+            async *generateStream() {
+                progress.listener?.({ progress: 0.5, text: 'Downloading Qwen2.5' });
+                progress.listener?.({ progress: 0.5, text: 'Downloading Qwen2.5' });
+                progress.listener?.({ progress: 1, text: 'Model ready' });
+                yield 'ok';
+            },
+        };
+        const { updates } = await talk(engine, async ctx => {
+            const session = await ctx.buildSession('/w').start();
+            const done = session.prompt('hi');
+            await session.readText();
+            return done;
+        }, { progress });
+        expect(updates.filter(u => u.sessionUpdate === 'agent_thought_chunk').map(u => u.content.text)).toEqual(['Downloading Qwen2.5 50%\n', 'Model ready 100%\n']);
+        expect(progress.listener).toBeUndefined();
+    });
+
+    it('fails clearly for unknown sessions, unsupported media and engine errors', async () => {
+        const log = vi.fn();
+        const broken: AgentEngine = { async *generateStream() { throw new Error('model failed to load'); } };
+        await talk(broken, async ctx => {
+            await expect(ctx.request(acp.methods.agent.session.prompt, { sessionId: 'nope', prompt: [{ type: 'text', text: 'x' }] })).rejects.toThrow();
+            const session = await ctx.buildSession('/w').start();
+            await expect(session.prompt('x')).rejects.toThrow(/model failed to load/);
+            await expect(session.prompt([{ type: 'image', mimeType: 'image/png', data: 'AA==' }])).rejects.toThrow(/cannot read images/);
+            await expect(session.prompt([{ type: 'audio', mimeType: 'audio/wav', data: 'AA==' }])).rejects.toThrow(/cannot listen to audio/);
+        }, { log });
+        expect(log).toHaveBeenCalledWith('prompt failed: model failed to load');
+    });
+
+    it('asks a question about a shared file when no text is given', async () => {
+        expect(await promptText([{ type: 'resource_link', uri: 'file:///a.txt' }, { type: 'unknown' }], fakeEngine().engine)).toBe('Referenced file: file:///a.txt\n\nDescribe what was shared.');
+        expect(await promptText([{ type: 'text', text: 'plain' }], fakeEngine().engine)).toBe('plain');
+    });
+});

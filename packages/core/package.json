@@ -1,0 +1,67 @@
+{
+    "name": "@web-ai-connector/core",
+    "version": "0.1.0-beta.2",
+    "description": "Platform-agnostic engine interfaces, SmartRouter, ModelRegistry, and HttpApiEngine for web-ai-connector.",
+    "author": "Ajay Arjunwadkar",
+    "license": "MIT",
+    "type": "module",
+    "main": "dist/index.js",
+    "module": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js",
+            "default": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist",
+        "catalog",
+        "README.md",
+        "LICENSE"
+    ],
+    "scripts": {
+        "build": "tsc -b",
+        "dev": "tsc -b -w",
+        "clean": "rm -rf dist tsconfig.tsbuildinfo",
+        "test": "vitest run",
+        "prepublishOnly": "npm run clean && npm run build"
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector.git",
+        "directory": "packages/core"
+    },
+    "homepage": "https://arjunwadkarajay.github.io/web-ai-connector/",
+    "bugs": {
+        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector/issues"
+    },
+    "keywords": [
+        "ai",
+        "llm",
+        "slm",
+        "inference",
+        "local-ai",
+        "smart-router",
+        "model-registry",
+        "openai",
+        "anthropic",
+        "gemini",
+        "web-ai-connector"
+    ],
+    "engines": {
+        "node": ">=20.0.0"
+    },
+    "devDependencies": {
+        "typescript": "^5.3.0"
+    },
+    "sideEffects": false,
+    "dependencies": {
+        "@agentclientprotocol/sdk": "2.4.0",
+        "zod": "^3.25.76"
+    }
+}

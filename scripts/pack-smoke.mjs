@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+// Release rehearsal: pack every public package, install the tarballs into an empty project,
+// import every entry point, and lint the package metadata (publint + are-the-types-wrong).
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const packages = ['core', 'browser', 'node', 'bridge', 'web-ai-connector'];
+const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' });
+
+const out = mkdtempSync(path.join(tmpdir(), 'wac-pack-'));
+const tarballs = [];
+try {
+    for (const name of packages) {
+        const dir = path.join(root, 'packages', name);
+        run('pnpm', ['pack', '--pack-destination', out], dir);
+    }
+    for (const f of readdirSync(out)) if (f.endsWith('.tgz')) tarballs.push(path.join(out, f));
+    console.log(`packed ${tarballs.length} tarballs`);
+
+    for (const tgz of tarballs) {
+        console.log(`publint ${path.basename(tgz)}`);
+        run('npx', ['--no-install', 'publint', 'run', '--strict', tgz], root);
+        const manifest = JSON.parse(run('tar', ['-xzOf', tgz, 'package/package.json'], root));
+        if (JSON.stringify(manifest).includes('workspace:')) throw new Error(`${manifest.name}: workspace: protocol left in packed manifest`);
+        if (manifest.types || manifest.exports) {
+            run('npx', ['--no-install', 'attw', '--profile', 'esm-only', tgz], root);
+        }
+    }
+
+    const proj = path.join(out, 'project');
+    run('mkdir', ['-p', proj], out);
+    writeFileSync(path.join(proj, 'package.json'), JSON.stringify({ name: 'smoke', private: true, type: 'module' }));
+    run('npm', ['install', '--no-audit', '--no-fund', '--omit=optional', ...tarballs], proj);
+
+    const entries = ['@web-ai-connector/core', '@web-ai-connector/browser', '@web-ai-connector/node', '@web-ai-connector/bridge', 'web-ai-connector'];
+    for (const spec of entries) {
+        const probe = `import(${JSON.stringify(spec)}).then(m => { if (!Object.keys(m).length) throw new Error('no exports'); console.log('ok ${spec}', Object.keys(m).length, 'exports'); })`;
+        console.log(run('node', ['--input-type=module', '-e', probe], proj).trim());
+    }
+    for (const bin of ['web-ai-connector-bridge', 'web-ai-connector-acp']) {
+        const p = path.join(proj, 'node_modules', '.bin', bin);
+        if (!readFileSync(p, 'utf8')) throw new Error(`missing bin ${bin}`);
+        console.log(`ok bin ${bin}`);
+    }
+    console.log('pack smoke passed');
+} finally {
+    rmSync(out, { recursive: true, force: true });
+}

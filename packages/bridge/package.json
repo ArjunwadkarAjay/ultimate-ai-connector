@@ -1,0 +1,69 @@
+{
+    "name": "@web-ai-connector/bridge",
+    "version": "0.1.0-beta.2",
+    "description": "Let a web app use the AI agent on your computer (OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI, Pi, or web-ai-connector) through the Agent Client Protocol. Run: npx @web-ai-connector/bridge --allow-origin https://app.example.com",
+    "author": "Ajay Arjunwadkar",
+    "license": "MIT",
+    "type": "module",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "bin": {
+        "web-ai-connector-bridge": "dist/bin.js"
+    },
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js",
+            "default": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE"
+    ],
+    "scripts": {
+        "build": "tsc -b",
+        "clean": "rm -rf dist tsconfig.tsbuildinfo",
+        "test": "vitest run"
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector.git",
+        "directory": "packages/bridge"
+    },
+    "engines": {
+        "node": ">=20.0.0"
+    },
+    "dependencies": {
+        "@web-ai-connector/core": "workspace:^",
+        "ws": "8.22.2"
+    },
+    "optionalDependencies": {
+        "@web-ai-connector/node": "workspace:^"
+    },
+    "devDependencies": {
+        "@types/ws": "8.18.2",
+        "@agentclientprotocol/sdk": "2.4.0"
+    },
+    "keywords": [
+        "ai",
+        "agent",
+        "acp",
+        "agent-client-protocol",
+        "bridge",
+        "local-ai",
+        "opencode",
+        "claude-code",
+        "codex",
+        "gemini-cli",
+        "copilot"
+    ],
+    "homepage": "https://arjunwadkarajay.github.io/web-ai-connector/",
+    "bugs": {
+        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector/issues"
+    }
+}

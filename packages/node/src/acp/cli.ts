@@ -1,0 +1,102 @@
+/**
+ * web-ai-connector-acp: web-ai-connector as an Agent Client Protocol (ACP) agent over stdio.
+ *
+ *   web-ai-connector-acp                                   on-device model sized for this computer
+ *   web-ai-connector-acp --family qwen                     one family's lineup
+ *   web-ai-connector-acp --model smollm2-360m-instruct     a specific model (catalog id, HF repo, URL, file)
+ *   web-ai-connector-acp --tier-models 0=smollm2-135m-instruct,4=qwen2.5-7b-instruct
+ *   web-ai-connector-acp --byok anthropic --model <model>  the user's API key (ANTHROPIC_API_KEY)
+ *   web-ai-connector-acp --byok openai --model <model>     (OPENAI_API_KEY; OPENAI_BASE_URL for compatible servers)
+ *   web-ai-connector-acp --byok openai-compatible --base-url http://localhost:11434/v1 --model llama3.2
+ *
+ * stdout carries the protocol; everything else is logged to stderr.
+ */
+import { Readable, Writable } from 'stream';
+import type { ApiProvider } from '@web-ai-connector/core';
+import { loadAcpSdk } from '@web-ai-connector/core';
+import { NodeEngine, NodeEngineOptions } from '../NodeEngine.js';
+import { createConnectorAgent } from './ConnectorAcpAgent.js';
+import { parseTierModels } from '../utils/tierModels.js';
+
+export interface CliOptions {
+    engine: NodeEngineOptions;
+    systemPrompt?: string;
+    title: string;
+}
+
+const KEY_ENV: Record<string, string[]> = {
+    anthropic: ['ANTHROPIC_API_KEY'],
+    'anthropic-compatible': ['ANTHROPIC_API_KEY', 'WEB_AI_CONNECTOR_API_KEY'],
+    openai: ['OPENAI_API_KEY'],
+    'openai-compatible': ['OPENAI_API_KEY', 'WEB_AI_CONNECTOR_API_KEY'],
+    gemini: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
+    grok: ['XAI_API_KEY'],
+};
+
+export function parseCli(argv: string[], env: Record<string, string | undefined> = process.env): CliOptions {
+    const flags = new Map<string, string>();
+    const taskModels: Record<string, { model: string }> = {};
+    for (let i = 0; i < argv.length; i++) {
+        const arg = argv[i];
+        if (!arg.startsWith('--')) throw new Error(`Unexpected argument "${arg}"`);
+        const [name, inline] = arg.slice(2).split('=', 2);
+        const value = inline ?? (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : 'true');
+        if (name === 'task-model') {
+            const at = value.indexOf('=');
+            if (at < 1) throw new Error(`--task-model: "${value}" must look like <task>=<model>`);
+            taskModels[value.slice(0, at)] = { model: value.slice(at + 1) };
+        } else flags.set(name, value);
+    }
+    const known = ['model', 'family', 'tier-models', 'task-model', 'byok', 'base-url', 'system-prompt', 'cache-dir', 'title'];
+    for (const name of flags.keys()) if (!known.includes(name)) throw new Error(`Unknown option --${name}. Options: ${known.map(k => `--${k}`).join(', ')}`);
+
+    const byok = flags.get('byok');
+    if (byok) {
+        const provider = (byok === 'true' ? 'anthropic' : byok) as ApiProvider;
+        if (!KEY_ENV[provider]) throw new Error(`--byok ${byok}: use ${Object.keys(KEY_ENV).join(', ')}`);
+        const apiKey = KEY_ENV[provider].map(name => env[name]).find(Boolean);
+        const baseUrl = flags.get('base-url') ?? (provider.startsWith('openai') ? env.OPENAI_BASE_URL : env.ANTHROPIC_BASE_URL);
+        const modelName = flags.get('model');
+        if (!modelName) throw new Error('--byok needs --model <the provider\'s model id>');
+        return {
+            title: flags.get('title') ?? `web-ai-connector (${provider})`,
+            systemPrompt: flags.get('system-prompt'),
+            engine: { forceEngine: 'http-api', apiConfig: { provider, apiKey, baseUrl, modelName }, logger: false },
+        };
+    }
+    if (env.WEB_AI_CONNECTOR_TASKS_CACHE_DIR === undefined && flags.get('cache-dir')) env.WEB_AI_CONNECTOR_TASKS_CACHE_DIR = flags.get('cache-dir');
+    if (flags.get('cache-dir')) env.WEB_AI_CONNECTOR_CACHE_DIR = flags.get('cache-dir');
+    return {
+        title: flags.get('title') ?? 'web-ai-connector',
+        systemPrompt: flags.get('system-prompt'),
+        engine: {
+            model: flags.get('model'),
+            family: flags.get('family'),
+            tierModels: parseTierModels(flags.get('tier-models'), '--tier-models'),
+            tasks: taskModels as NodeEngineOptions['tasks'],
+            logger: false,
+        },
+    };
+}
+
+/** Run `web-ai-connector-acp`: parse flags, start the engine, serve ACP on stdio until the client disconnects. */
+export async function runAgentCli(argv: string[] = process.argv.slice(2)): Promise<void> {
+    const log = (message: string) => process.stderr.write(`[web-ai-connector-acp] ${message}\n`);
+    let options: CliOptions;
+    try {
+        options = parseCli(argv);
+    } catch (error) {
+        log((error as Error).message);
+        process.exit(2);
+    }
+    const progress: { listener?: (info: { progress: number; text: string }) => void } = {};
+    const engine = new NodeEngine({ ...options.engine, onProgress: info => progress.listener?.(info) });
+    const agent = await createConnectorAgent(engine, { title: options.title, systemPrompt: options.systemPrompt, progress, log });
+    const acp = await loadAcpSdk();
+    const stream = acp.ndJsonStream(Writable.toWeb(process.stdout) as WritableStream<Uint8Array>, Readable.toWeb(process.stdin) as unknown as ReadableStream<Uint8Array>);
+    const connection = agent.connect(stream);
+    log(`ready (${options.engine.forceEngine === 'http-api' ? options.title : 'on-device'})`);
+    await connection.closed;
+    await engine.dispose();
+}
+

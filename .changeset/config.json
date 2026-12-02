@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
+  "changelog": ["@changesets/changelog-github", { "repo": "ArjunwadkarAjay/web-ai-connector" }],
+  "commit": false,
+  "fixed": [["@web-ai-connector/core", "@web-ai-connector/browser", "@web-ai-connector/node", "@web-ai-connector/bridge", "web-ai-connector"]],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": []
+}

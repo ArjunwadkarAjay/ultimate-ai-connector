@@ -1,0 +1,191 @@
+import { AbstractInferenceEngine, AgentConfig, GenerateOptions, GenerateResponse, InitializeOptions } from '../engine.js';
+import { promptBlocks } from './prompt.js';
+
+/** A bidirectional ACP message stream (the SDK's `Stream`), plus how to close the transport under it. */
+export interface AcpTransport {
+    stream: { writable: WritableStream<any>; readable: ReadableStream<any> };
+    close(): void | Promise<void>;
+}
+
+/** Opens a transport to the agent: a subprocess's stdio in Node, a WebSocket to the bridge in browsers. */
+export type AcpTransportFactory = (agent: AgentConfig) => Promise<AcpTransport>;
+
+/** Facts about the connected agent, from `initialize`. */
+export interface AcpAgentInfo {
+    name: string;
+    title?: string;
+    version?: string;
+    protocolVersion: number;
+    promptCapabilities: { image?: boolean; audio?: boolean; embeddedContext?: boolean };
+}
+
+type Sdk = typeof import('@agentclientprotocol/sdk');
+let sdk: Promise<Sdk> | null = null;
+/** The ACP SDK is loaded on first use, so apps that never talk to an agent do not bundle-load it. */
+export function loadAcpSdk(): Promise<Sdk> {
+    sdk ??= import('@agentclientprotocol/sdk');
+    return sdk;
+}
+
+/**
+ * Text generation through an ACP agent (Agent Client Protocol v1). Platform wrappers provide the
+ * transport; everything else (initialize, sessions, streaming, cancel, permissions) is shared.
+ */
+export class AcpEngine extends AbstractInferenceEngine {
+    private transport: AcpTransport | null = null;
+    private connection: any = null;
+    private context: any = null;
+    private agent: AgentConfig = {};
+    private info: AcpAgentInfo | null = null;
+    private session: any = null;
+    private lastStopReason: string | undefined;
+
+    constructor(private readonly openTransport: AcpTransportFactory, private readonly defaultCwd: () => string | Promise<string> = () => '/') {
+        super();
+    }
+
+    async initialize(options: InitializeOptions = {}): Promise<void> {
+        if (this.initialized) return;
+        if (!options.agent) throw new Error("forceEngine 'acp' needs `agent`, e.g. { name: 'opencode' } or { command: 'my-agent', args: ['--acp'] }");
+        this.agent = options.agent;
+        const acp = await loadAcpSdk();
+        options.onProgress?.({ progress: 0, text: `Connecting to ${agentLabel(this.agent)}…` });
+        this.transport = await this.openTransport(this.agent);
+
+        const agent = this.agent;
+        const app = acp.client({ name: 'web-ai-connector' })
+            .onRequest(acp.methods.client.session.requestPermission, async ({ params }: any) => {
+                const choice = await agent.onPermissionRequest?.({
+                    title: params.toolCall?.title,
+                    kind: params.toolCall?.kind,
+                    options: (params.options ?? []).map((o: any) => ({ optionId: o.optionId, name: o.name, kind: o.kind })),
+                    raw: params,
+                });
+                const valid = choice && (params.options ?? []).some((o: any) => o.optionId === choice);
+                return valid ? { outcome: { outcome: 'selected', optionId: choice } } : { outcome: { outcome: 'cancelled' } };
+            });
+        this.connection = app.connect(this.transport.stream as any);
+        this.context = this.connection.agent;
+
+        try {
+            const response = await this.context.request(acp.methods.agent.initialize, {
+                protocolVersion: acp.PROTOCOL_VERSION,
+                // web-ai-connector gives agents no file system or terminal of its own: they work in their session folder.
+                clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+                clientInfo: { name: 'web-ai-connector', title: 'web-ai-connector', version: '0.1.0' },
+            });
+            this.info = {
+                name: response.agentInfo?.name ?? agentLabel(this.agent),
+                title: response.agentInfo?.title ?? undefined,
+                version: response.agentInfo?.version ?? undefined,
+                protocolVersion: response.protocolVersion,
+                promptCapabilities: response.agentCapabilities?.promptCapabilities ?? {},
+            };
+            if (response.protocolVersion !== acp.PROTOCOL_VERSION) {
+                throw new Error(`${this.info.name} speaks ACP version ${response.protocolVersion}; web-ai-connector supports version ${acp.PROTOCOL_VERSION}`);
+            }
+        } catch (error) {
+            await this.dispose();
+            throw new Error(`Could not start ${agentLabel(this.agent)} over ACP: ${(error as Error)?.message ?? error}`);
+        }
+        options.onProgress?.({ progress: 1, text: `Connected to ${this.info.title ?? this.info.name}` });
+        this.initialized = true;
+    }
+
+    /** The connected agent (name, version, what prompt content it accepts). */
+    getAgentInfo(): AcpAgentInfo | null {
+        return this.info;
+    }
+
+    private async openSession(): Promise<any> {
+        if (this.agent.keepSession && this.session) return this.session;
+        const request = { cwd: this.agent.cwd ?? await this.defaultCwd(), mcpServers: this.agent.mcpServers ?? [] };
+        const session = await this.context.buildSession(request).start();
+        if (this.agent.keepSession) this.session = session;
+        return session;
+    }
+
+    async generate(text: string, options: GenerateOptions = {}): Promise<GenerateResponse> {
+        const start = Date.now();
+        let content = '';
+        let first = 0;
+        for await (const chunk of this.generateStream(text, options)) {
+            if (!first && chunk) first = Date.now();
+            content += chunk;
+        }
+        const latency = Date.now() - start;
+        return { content, latency, engine: 'acp', timeToFirstTokenMs: first ? first - start : latency, tokensPerSecond: this.lastMetrics?.tokensPerSecond };
+    }
+
+    async *generateStream(text: string, options: GenerateOptions = {}): AsyncGenerator<string, void, unknown> {
+        if (!this.initialized || !this.context) throw new Error('ACP engine not initialized');
+        const acp = await loadAcpSdk();
+        const session = await this.openSession();
+        const blocks = this.agent.keepSession ? promptBlocks(text, { systemPrompt: options.systemPrompt }) : promptBlocks(text, options);
+        const start = Date.now();
+        let firstChunk = 0;
+        let chars = 0;
+        const cancel = () => void this.context.notify(acp.methods.agent.session.cancel, { sessionId: session.sessionId }).catch(() => undefined);
+        options.signal?.addEventListener('abort', cancel, { once: true });
+        if (options.signal?.aborted) cancel();
+        const done = session.prompt(blocks);
+        done.catch(() => undefined); // surfaced through nextUpdate()
+        try {
+            while (true) {
+                const message = await session.nextUpdate();
+                if (message.kind === 'stop') {
+                    this.lastStopReason = message.stopReason;
+                    if (message.stopReason === 'refusal') throw new Error(`${this.info?.name ?? 'The agent'} refused to answer this prompt`);
+                    break;
+                }
+                const update = message.update;
+                this.agent.onUpdate?.(update);
+                if (update.sessionUpdate === 'agent_message_chunk' && update.content?.type === 'text' && update.content.text) {
+                    if (!firstChunk) firstChunk = Date.now();
+                    chars += update.content.text.length;
+                    yield update.content.text;
+                }
+            }
+        } finally {
+            options.signal?.removeEventListener('abort', cancel);
+            if (!this.agent.keepSession) session.dispose();
+            const elapsed = Math.max(1, Date.now() - start);
+            const tokens = Math.round(chars / 4);
+            this.lastMetrics = {
+                latencyMs: elapsed,
+                timeToFirstTokenMs: firstChunk ? firstChunk - start : elapsed,
+                tokensPerSecond: tokens / (elapsed / 1000),
+                totalTokens: tokens,
+            };
+        }
+    }
+
+    /** Why the last turn ended: 'end_turn', 'max_tokens', 'max_turn_requests', 'refusal' or 'cancelled'. */
+    getLastStopReason(): string | undefined {
+        return this.lastStopReason;
+    }
+
+    async dispose(): Promise<void> {
+        this.session?.dispose?.();
+        this.session = null;
+        try {
+            this.connection?.close();
+        } catch {
+            // already closed
+        }
+        this.connection = null;
+        this.context = null;
+        const transport = this.transport;
+        this.transport = null;
+        await transport?.close();
+        this.initialized = false;
+    }
+
+    async clearCache(): Promise<void> {
+        // Agents keep their own state; nothing is cached by web-ai-connector.
+    }
+}
+
+export function agentLabel(agent: AgentConfig): string {
+    return agent.name ?? agent.command ?? 'the agent';
+}

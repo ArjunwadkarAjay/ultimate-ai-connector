@@ -1,0 +1,904 @@
+{
+  "$comment": "Source of truth for the models web-ai-connector loads by default. `tiers` holds ONE default model per device tier; `families` holds optional per-family lineups (tiers left out use the family's nearest lower tier). If a tier's model does not fit a device, the next lower tier's model is tried. Run `pnpm catalog:pin` to pin every model to an immutable Hugging Face commit (+ sha256 for GGUF), then `pnpm catalog:generate`. Only add models whose licence allows redistribution and commercial use, or mark them clearly.",
+  "version": "2026.11.0",
+  "models": [
+    {
+      "id": "smollm2-135m-instruct",
+      "name": "SmolLM2 135M Instruct",
+      "family": "smollm",
+      "parametersBillion": 0.135,
+      "quantizationBits": 8,
+      "contextWindow": 2048,
+      "license": "apache-2.0",
+      "gguf": {
+        "repo": "bartowski/SmolLM2-135M-Instruct-GGUF",
+        "revision": "09816acd5d99df7be770d85ea30822623dab342c",
+        "file": "SmolLM2-135M-Instruct-Q8_0.gguf",
+        "sizeBytes": 144811360,
+        "sha256": "5a1395716f7913741cc51d98581b9b1228d80987a9f7d3664106742eb06bba83"
+      },
+      "mlc": {
+        "modelId": "SmolLM2-135M-Instruct-q0f16-MLC",
+        "vramRequiredMB": 360,
+        "f32ModelId": "SmolLM2-135M-Instruct-q0f32-MLC",
+        "f32VramRequiredMB": 720
+      }
+    },
+    {
+      "id": "smollm2-360m-instruct",
+      "name": "SmolLM2 360M Instruct",
+      "family": "smollm",
+      "parametersBillion": 0.36,
+      "quantizationBits": 8,
+      "contextWindow": 4096,
+      "license": "apache-2.0",
+      "gguf": {
+        "repo": "HuggingFaceTB/SmolLM2-360M-Instruct-GGUF",
+        "revision": "593b5a2e04c8f3e4ee880263f93e0bd2901ad47f",
+        "file": "smollm2-360m-instruct-q8_0.gguf",
+        "sizeBytes": 386404992,
+        "sha256": "48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201"
+      },
+      "mlc": {
+        "modelId": "SmolLM2-360M-Instruct-q4f16_1-MLC",
+        "vramRequiredMB": 376,
+        "f32ModelId": "SmolLM2-360M-Instruct-q4f32_1-MLC",
+        "f32VramRequiredMB": 580
+      }
+    },
+    {
+      "id": "qwen2.5-0.5b-instruct",
+      "name": "Qwen2.5 0.5B Instruct",
+      "family": "qwen",
+      "parametersBillion": 0.5,
+      "quantizationBits": 4,
+      "contextWindow": 4096,
+      "license": "apache-2.0",
+      "gguf": {
+        "repo": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+        "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+        "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+        "sizeBytes": 491400032,
+        "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+      },
+      "mlc": {
+        "modelId": "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+        "vramRequiredMB": 945,
+        "f32ModelId": "Qwen2.5-0.5B-Instruct-q4f32_1-MLC",
+        "f32VramRequiredMB": 1061
+      }
+    },
+    {
+      "id": "llama-3.2-1b-instruct",
+      "name": "Llama 3.2 1B Instruct",
+      "family": "llama",
+      "parametersBillion": 1.24,
+      "quantizationBits": 4,
+      "contextWindow": 4096,
+      "license": "llama3.2",
+      "gguf": {
+        "repo": "bartowski/Llama-3.2-1B-Instruct-GGUF",
+        "revision": "067b946cf014b7c697f3654f621d577a3e3afd1c",
+        "file": "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+        "sizeBytes": 807694464,
+        "sha256": "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83"
+      },
+      "mlc": {
+        "modelId": "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        "vramRequiredMB": 879,
+        "f32ModelId": "Llama-3.2-1B-Instruct-q4f32_1-MLC",
+        "f32VramRequiredMB": 1129
+      }
+    },
+    {
+      "id": "smollm2-1.7b-instruct",
+      "name": "SmolLM2 1.7B Instruct",
+      "family": "smollm",
+      "parametersBillion": 1.7,
+      "quantizationBits": 4,
+      "contextWindow": 4096,
+      "license": "apache-2.0",
+      "gguf": {
+        "repo": "HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF",
+        "revision": "2d4a76a30b4af41ecd395c35725ac11688d4cfe4",
+        "file": "smollm2-1.7b-instruct-q4_k_m.gguf",
+        "sizeBytes": 1055609536,
+        "sha256": "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33"
+      },
+      "mlc": {
+        "modelId": "SmolLM2-1.7B-Instruct-q4f16_1-MLC",
+        "vramRequiredMB": 1774,
+        "f32ModelId": "SmolLM2-1.7B-Instruct-q4f32_1-MLC",
+        "f32VramRequiredMB": 2693
+      }
+    },
+    {
+      "id": "qwen2.5-1.5b-instruct",
+      "name": "Qwen2.5 1.5B Instruct",
+      "family": "qwen",
+      "parametersBillion": 1.54,
+      "quantizationBits": 4,
+      "contextWindow": 4096,
+      "license": "apache-2.0",
+      "gguf": {
+        "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+        "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+        "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+        "sizeBytes": 1117320736,
+        "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+      },
+      "mlc": {
+        "modelId": "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+        "vramRequiredMB": 1630,
+        "f32ModelId": "Qwen2.5-1.5B-Instruct-q4f32_1-MLC",
+        "f32VramRequiredMB": 1889
+      }
+    },
+    {
+      "id": "llama-3.2-3b-instruct",
+      "name": "Llama 3.2 3B Instruct",
+      "family": "llama",
+      "parametersBillion": 3.21,
+      "quantizationBits": 4,
+      "contextWindow": 4096,
+      "license": "llama3.2",
+      "gguf": {
+        "repo": "bartowski/Llama-3.2-3B-Instruct-GGUF",
+        "revision": "5ab33fa94d1d04e903623ae72c95d1696f09f9e8",
+        "file": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+        "sizeBytes": 2019377696,
+        "sha256": "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff"
+      },
+      "mlc": {
+        "modelId": "Llama-3.2-3B-Instruct-q4f16_1-MLC",
+        "vramRequiredMB": 2264,
+        "f32ModelId": "Llama-3.2-3B-Instruct-q4f32_1-MLC",
+        "f32VramRequiredMB": 2952
+      }
+    },
+    {
+      "id": "phi-3.5-mini-instruct",
+      "name": "Phi-3.5 Mini Instruct",
+      "family": "phi",
+      "parametersBillion": 3.82,
+      "quantizationBits": 4,
+      "contextWindow": 4096,
+      "license": "mit",
+      "gguf": {
+        "repo": "bartowski/Phi-3.5-mini-instruct-GGUF",
+        "revision": "6d70da17e749a471ccb62ade694486011a75cda3",
+        "file": "Phi-3.5-mini-instruct-Q4_K_M.gguf",
+        "sizeBytes": 2393232672,
+        "sha256": "e4165e3a71af97f1b4820da61079826d8752a2088e313af0c7d346796c38eff5"
+      },
+      "mlc": {
+        "modelId": "Phi-3.5-mini-instruct-q4f16_1-MLC",
+        "vramRequiredMB": 3672,
+        "f32ModelId": "Phi-3.5-mini-instruct-q4f32_1-MLC",
+        "f32VramRequiredMB": 5484
+      }
+    },
+    {
+      "id": "qwen2.5-7b-instruct",
+      "name": "Qwen2.5 7B Instruct",
+      "family": "qwen",
+      "parametersBillion": 7.62,
+      "quantizationBits": 4,
+      "contextWindow": 8192,
+      "license": "apache-2.0",
+      "gguf": {
+        "repo": "bartowski/Qwen2.5-7B-Instruct-GGUF",
+        "revision": "8911e8a47f92bac19d6f5c64a2e2095bd2f7d031",
+        "file": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+        "sizeBytes": 4683074240,
+        "sha256": "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423"
+      },
+      "mlc": {
+        "modelId": "Qwen2.5-7B-Instruct-q4f16_1-MLC",
+        "vramRequiredMB": 5107,
+        "f32ModelId": "Qwen2.5-7B-Instruct-q4f32_1-MLC",
+        "f32VramRequiredMB": 5901
+      }
+    },
+    {
+      "id": "llama-3.1-8b-instruct",
+      "name": "Llama 3.1 8B Instruct",
+      "family": "llama",
+      "parametersBillion": 8.03,
+      "quantizationBits": 4,
+      "contextWindow": 8192,
+      "license": "llama3.1",
+      "gguf": {
+        "repo": "bartowski/Meta-Llama-3.1-8B-Instruct-GGUF",
+        "revision": "bf5b95e96dac0462e2a09145ec66cae9a3f12067",
+        "file": "Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+        "sizeBytes": 4920739232,
+        "sha256": "7b064f5842bf9532c91456deda288a1b672397a54fa729aa665952863033557c"
+      },
+      "mlc": {
+        "modelId": "Llama-3.1-8B-Instruct-q4f16_1-MLC",
+        "vramRequiredMB": 5001,
+        "f32ModelId": "Llama-3.1-8B-Instruct-q4f32_1-MLC",
+        "f32VramRequiredMB": 6102
+      }
+    }
+  ],
+  "tiers": {
+    "browser": {
+      "0": "smollm2-360m-instruct",
+      "1": "qwen2.5-0.5b-instruct",
+      "2": "qwen2.5-1.5b-instruct",
+      "3": "llama-3.2-3b-instruct",
+      "4": "phi-3.5-mini-instruct"
+    },
+    "node": {
+      "0": "smollm2-360m-instruct",
+      "1": "qwen2.5-1.5b-instruct",
+      "2": "llama-3.2-3b-instruct",
+      "3": "qwen2.5-7b-instruct",
+      "4": "llama-3.1-8b-instruct"
+    }
+  },
+  "families": {
+    "browser": {
+      "smollm": {
+        "0": "smollm2-360m-instruct",
+        "2": "smollm2-1.7b-instruct"
+      },
+      "qwen": {
+        "0": "qwen2.5-0.5b-instruct",
+        "2": "qwen2.5-1.5b-instruct"
+      },
+      "llama": {
+        "1": "llama-3.2-1b-instruct",
+        "3": "llama-3.2-3b-instruct"
+      },
+      "phi": {
+        "4": "phi-3.5-mini-instruct"
+      }
+    },
+    "node": {
+      "smollm": {
+        "0": "smollm2-360m-instruct",
+        "1": "smollm2-1.7b-instruct"
+      },
+      "qwen": {
+        "0": "qwen2.5-0.5b-instruct",
+        "1": "qwen2.5-1.5b-instruct",
+        "3": "qwen2.5-7b-instruct"
+      },
+      "llama": {
+        "1": "llama-3.2-1b-instruct",
+        "2": "llama-3.2-3b-instruct",
+        "4": "llama-3.1-8b-instruct"
+      },
+      "phi": {
+        "3": "phi-3.5-mini-instruct"
+      }
+    }
+  },
+  "tasks": {
+    "models": [
+      {
+        "id": "whisper-tiny",
+        "name": "Whisper Tiny",
+        "tasks": [
+          "speech-to-text"
+        ],
+        "repo": "Xenova/whisper-tiny",
+        "revision": "5332fcc35e32a33b86612b9a57a89be7906102b1",
+        "runtime": "pipeline",
+        "parametersMillion": 39,
+        "sizeMB": 45,
+        "license": "mit",
+        "languages": "multilingual",
+        "pipelineTask": "automatic-speech-recognition",
+        "gpuSizeMB": 75,
+        "dtypes": {
+          "webgpu": {
+            "encoder_model": "fp32",
+            "decoder_model_merged": "q4"
+          }
+        }
+      },
+      {
+        "id": "whisper-base",
+        "name": "Whisper Base",
+        "tasks": [
+          "speech-to-text"
+        ],
+        "repo": "Xenova/whisper-base",
+        "revision": "64da57285918e20ea79ea5c88eed7197933abaa8",
+        "runtime": "pipeline",
+        "parametersMillion": 74,
+        "sizeMB": 80,
+        "license": "mit",
+        "languages": "multilingual",
+        "pipelineTask": "automatic-speech-recognition",
+        "gpuSizeMB": 130,
+        "dtypes": {
+          "webgpu": {
+            "encoder_model": "fp32",
+            "decoder_model_merged": "q4"
+          }
+        }
+      },
+      {
+        "id": "whisper-small",
+        "name": "Whisper Small",
+        "tasks": [
+          "speech-to-text"
+        ],
+        "repo": "Xenova/whisper-small",
+        "revision": "2d67713f236afa48a18992566e7647f6ca848e13",
+        "runtime": "pipeline",
+        "parametersMillion": 244,
+        "sizeMB": 260,
+        "license": "mit",
+        "languages": "multilingual",
+        "pipelineTask": "automatic-speech-recognition",
+        "gpuSizeMB": 420,
+        "preferGpu": true,
+        "dtypes": {
+          "webgpu": {
+            "encoder_model": "fp32",
+            "decoder_model_merged": "q4"
+          }
+        }
+      },
+      {
+        "id": "moonshine-base",
+        "name": "Moonshine Base (English)",
+        "tasks": [
+          "speech-to-text"
+        ],
+        "repo": "onnx-community/moonshine-base-ONNX",
+        "revision": "b1e9b6aae3c3c7298f10c3798393fdf38e8fbbad",
+        "runtime": "pipeline",
+        "parametersMillion": 61,
+        "sizeMB": 65,
+        "license": "mit",
+        "languages": "en",
+        "pipelineTask": "automatic-speech-recognition"
+      },
+      {
+        "id": "speecht5-tts",
+        "name": "SpeechT5 TTS",
+        "tasks": [
+          "text-to-speech"
+        ],
+        "repo": "Xenova/speecht5_tts",
+        "revision": "1723781b8ce2d02f0400c8337be04ae8ee3d6d56",
+        "runtime": "pipeline",
+        "parametersMillion": 144,
+        "sizeMB": 160,
+        "license": "mit",
+        "languages": "en",
+        "pipelineTask": "text-to-speech",
+        "defaults": {
+          "speakerEmbeddings": "https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/speaker_embeddings.bin",
+          "vocoderRevision": "cf980c3610d7b7f20919960031066ef7905737bd"
+        },
+        "dtypes": {
+          "webgpu": "fp32",
+          "webgpuNoF16": "fp32",
+          "wasm": "fp32",
+          "cpu": "fp32"
+        },
+        "gpuSizeMB": 600
+      },
+      {
+        "id": "supertonic-tts",
+        "name": "Supertonic TTS",
+        "tasks": [
+          "text-to-speech"
+        ],
+        "repo": "onnx-community/Supertonic-TTS-ONNX",
+        "revision": "cff123c84b0655d9d647641f1b532c3cbb8f7faa",
+        "runtime": "pipeline",
+        "parametersMillion": 66,
+        "sizeMB": 260,
+        "license": "see-model-card",
+        "languages": "en",
+        "pipelineTask": "text-to-speech",
+        "defaults": {
+          "speakerEmbeddings": "https://huggingface.co/onnx-community/Supertonic-TTS-ONNX/resolve/main/voices/F1.bin"
+        }
+      },
+      {
+        "id": "all-minilm-l6-v2",
+        "name": "all-MiniLM-L6-v2",
+        "tasks": [
+          "embeddings"
+        ],
+        "repo": "Xenova/all-MiniLM-L6-v2",
+        "revision": "751bff37182d3f1213fa05d7196b954e230abad9",
+        "runtime": "pipeline",
+        "parametersMillion": 23,
+        "sizeMB": 23,
+        "license": "apache-2.0",
+        "languages": "en",
+        "pipelineTask": "feature-extraction",
+        "defaults": {
+          "pooling": "mean",
+          "dimensions": 384
+        }
+      },
+      {
+        "id": "bge-small-en-v1.5",
+        "name": "BGE Small EN v1.5",
+        "tasks": [
+          "embeddings"
+        ],
+        "repo": "Xenova/bge-small-en-v1.5",
+        "revision": "ea104dacec62c0de699686887e3f920caeb4f3e3",
+        "runtime": "pipeline",
+        "parametersMillion": 33,
+        "sizeMB": 34,
+        "license": "mit",
+        "languages": "en",
+        "pipelineTask": "feature-extraction",
+        "defaults": {
+          "pooling": "cls",
+          "dimensions": 384
+        }
+      },
+      {
+        "id": "multilingual-e5-small",
+        "name": "Multilingual E5 Small",
+        "tasks": [
+          "embeddings"
+        ],
+        "repo": "Xenova/multilingual-e5-small",
+        "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+        "runtime": "pipeline",
+        "parametersMillion": 118,
+        "sizeMB": 120,
+        "license": "mit",
+        "languages": "multilingual",
+        "pipelineTask": "feature-extraction",
+        "defaults": {
+          "pooling": "mean",
+          "dimensions": 384,
+          "queryPrefix": "query: ",
+          "documentPrefix": "passage: "
+        }
+      },
+      {
+        "id": "vit-gpt2-captioning",
+        "name": "ViT-GPT2 Image Captioning",
+        "tasks": [
+          "image-to-text",
+          "video-to-text"
+        ],
+        "repo": "Xenova/vit-gpt2-image-captioning",
+        "revision": "077550ae0729f9af280c9d885ea9b0380fc8e815",
+        "runtime": "pipeline",
+        "parametersMillion": 239,
+        "sizeMB": 245,
+        "license": "apache-2.0",
+        "languages": "en",
+        "pipelineTask": "image-to-text"
+      },
+      {
+        "id": "smolvlm-256m",
+        "name": "SmolVLM 256M Instruct",
+        "tasks": [
+          "image-text-to-text",
+          "video-to-text"
+        ],
+        "repo": "HuggingFaceTB/SmolVLM-256M-Instruct",
+        "revision": "d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+        "runtime": "vlm",
+        "parametersMillion": 256,
+        "sizeMB": 260,
+        "license": "apache-2.0",
+        "languages": "en",
+        "preferGpu": true,
+        "gpuSizeMB": 300,
+        "dtypes": {
+          "webgpu": {
+            "embed_tokens": "fp16",
+            "vision_encoder": "q4",
+            "decoder_model_merged": "q4"
+          },
+          "webgpuNoF16": {
+            "embed_tokens": "fp32",
+            "vision_encoder": "q4",
+            "decoder_model_merged": "q4"
+          },
+          "wasm": {
+            "embed_tokens": "fp32",
+            "vision_encoder": "q8",
+            "decoder_model_merged": "q8"
+          },
+          "cpu": {
+            "embed_tokens": "fp32",
+            "vision_encoder": "q8",
+            "decoder_model_merged": "q8"
+          }
+        }
+      },
+      {
+        "id": "smolvlm-500m",
+        "name": "SmolVLM 500M Instruct",
+        "tasks": [
+          "image-text-to-text",
+          "video-to-text"
+        ],
+        "repo": "HuggingFaceTB/SmolVLM-500M-Instruct",
+        "revision": "753c1752602b5e739af7a7fa6947a635051897a3",
+        "runtime": "vlm",
+        "parametersMillion": 507,
+        "sizeMB": 520,
+        "license": "apache-2.0",
+        "languages": "en",
+        "preferGpu": true,
+        "gpuSizeMB": 560,
+        "dtypes": {
+          "webgpu": {
+            "embed_tokens": "fp16",
+            "vision_encoder": "q4",
+            "decoder_model_merged": "q4"
+          },
+          "webgpuNoF16": {
+            "embed_tokens": "fp32",
+            "vision_encoder": "q4",
+            "decoder_model_merged": "q4"
+          },
+          "wasm": {
+            "embed_tokens": "fp32",
+            "vision_encoder": "q8",
+            "decoder_model_merged": "q8"
+          },
+          "cpu": {
+            "embed_tokens": "fp32",
+            "vision_encoder": "q8",
+            "decoder_model_merged": "q8"
+          }
+        }
+      },
+      {
+        "id": "vit-base-patch16-224",
+        "name": "ViT Base (ImageNet)",
+        "tasks": [
+          "image-classification"
+        ],
+        "repo": "Xenova/vit-base-patch16-224",
+        "revision": "66fef688e8dbe77dd9d5aa256353f9ad8b0ef799",
+        "runtime": "pipeline",
+        "parametersMillion": 86,
+        "sizeMB": 90,
+        "license": "apache-2.0",
+        "pipelineTask": "image-classification"
+      },
+      {
+        "id": "yolos-tiny",
+        "name": "YOLOS Tiny",
+        "tasks": [
+          "object-detection"
+        ],
+        "repo": "Xenova/yolos-tiny",
+        "revision": "4c9a10a995f309a4183e74e0f5e9963418e7462d",
+        "runtime": "pipeline",
+        "parametersMillion": 6.5,
+        "sizeMB": 8,
+        "license": "apache-2.0",
+        "pipelineTask": "object-detection"
+      },
+      {
+        "id": "detr-resnet-50",
+        "name": "DETR ResNet-50",
+        "tasks": [
+          "object-detection"
+        ],
+        "repo": "Xenova/detr-resnet-50",
+        "revision": "8be7ab59ff663484ee9ba2e8d8f267330d5ad03e",
+        "runtime": "pipeline",
+        "parametersMillion": 41,
+        "sizeMB": 45,
+        "license": "apache-2.0",
+        "pipelineTask": "object-detection"
+      },
+      {
+        "id": "janus-pro-1b",
+        "name": "Janus-Pro 1B",
+        "tasks": [
+          "text-to-image"
+        ],
+        "repo": "onnx-community/Janus-Pro-1B-ONNX",
+        "revision": "04efdf2e36cb07a034b0d94f7322356b292f0418",
+        "runtime": "janus",
+        "parametersMillion": 1500,
+        "sizeMB": 1500,
+        "license": "deepseek",
+        "languages": "en",
+        "requiresWebGPU": true,
+        "preferGpu": true,
+        "gpuSizeMB": 1500,
+        "dtypes": {
+          "webgpu": {
+            "prepare_inputs_embeds": "q4",
+            "language_model": "q4f16",
+            "lm_head": "fp16",
+            "gen_head": "fp16",
+            "gen_img_embeds": "fp16",
+            "image_decode": "fp32"
+          },
+          "webgpuNoF16": {
+            "prepare_inputs_embeds": "fp32",
+            "language_model": "q4",
+            "lm_head": "fp32",
+            "gen_head": "fp32",
+            "gen_img_embeds": "fp32",
+            "image_decode": "fp32"
+          }
+        }
+      },
+      {
+        "id": "swin2sr-lightweight-x2",
+        "name": "Swin2SR Lightweight \u00d72",
+        "tasks": [
+          "image-upscale"
+        ],
+        "repo": "Xenova/swin2SR-lightweight-x2-64",
+        "revision": "92a21aca5713f20faf9a87590cdfbdce2e34112c",
+        "runtime": "pipeline",
+        "pipelineTask": "image-to-image",
+        "parametersMillion": 1,
+        "sizeMB": 6,
+        "license": "apache-2.0",
+        "defaults": {
+          "scale": 2
+        }
+      },
+      {
+        "id": "swin2sr-classical-x2",
+        "name": "Swin2SR Classical \u00d72",
+        "tasks": [
+          "image-upscale"
+        ],
+        "repo": "Xenova/swin2SR-classical-sr-x2-64",
+        "revision": "71e28a83cfb61f5dc95bafdeebf2815167914f2b",
+        "runtime": "pipeline",
+        "pipelineTask": "image-to-image",
+        "parametersMillion": 12,
+        "sizeMB": 18,
+        "license": "apache-2.0",
+        "defaults": {
+          "scale": 2
+        },
+        "gpuSizeMB": 50,
+        "preferGpu": true,
+        "dtypes": {
+          "webgpu": "fp32",
+          "webgpuNoF16": "fp32"
+        }
+      },
+      {
+        "id": "swin2sr-realworld-x4",
+        "name": "Swin2SR Real-world \u00d74 (photos)",
+        "tasks": [
+          "image-upscale"
+        ],
+        "repo": "Xenova/swin2SR-realworld-sr-x4-64-bsrgan-psnr",
+        "revision": "d0e9926970c93e472ce2392373d72597fc849027",
+        "runtime": "pipeline",
+        "pipelineTask": "image-to-image",
+        "parametersMillion": 12,
+        "sizeMB": 20,
+        "license": "apache-2.0",
+        "defaults": {
+          "scale": 4
+        },
+        "gpuSizeMB": 50,
+        "preferGpu": true,
+        "dtypes": {
+          "webgpu": "fp32",
+          "webgpuNoF16": "fp32"
+        }
+      }
+    ],
+    "tiers": {
+      "browser": {
+        "speech-to-text": {
+          "0": "whisper-tiny",
+          "1": "whisper-base",
+          "2": "whisper-base",
+          "3": "whisper-small",
+          "4": "whisper-small"
+        },
+        "text-to-speech": {
+          "0": "speecht5-tts",
+          "1": "speecht5-tts",
+          "2": "speecht5-tts",
+          "3": "speecht5-tts",
+          "4": "speecht5-tts"
+        },
+        "embeddings": {
+          "0": "all-minilm-l6-v2",
+          "1": "all-minilm-l6-v2",
+          "2": "bge-small-en-v1.5",
+          "3": "bge-small-en-v1.5",
+          "4": "bge-small-en-v1.5"
+        },
+        "image-to-text": {
+          "0": "vit-gpt2-captioning",
+          "1": "vit-gpt2-captioning",
+          "2": "vit-gpt2-captioning",
+          "3": "vit-gpt2-captioning",
+          "4": "vit-gpt2-captioning"
+        },
+        "image-text-to-text": {
+          "0": "smolvlm-256m",
+          "1": "smolvlm-256m",
+          "2": "smolvlm-256m",
+          "3": "smolvlm-500m",
+          "4": "smolvlm-500m"
+        },
+        "image-classification": {
+          "0": "vit-base-patch16-224",
+          "1": "vit-base-patch16-224",
+          "2": "vit-base-patch16-224",
+          "3": "vit-base-patch16-224",
+          "4": "vit-base-patch16-224"
+        },
+        "object-detection": {
+          "0": "detr-resnet-50",
+          "1": "detr-resnet-50",
+          "2": "detr-resnet-50",
+          "3": "detr-resnet-50",
+          "4": "detr-resnet-50"
+        },
+        "text-to-image": {
+          "3": "janus-pro-1b",
+          "4": "janus-pro-1b"
+        },
+        "video-to-text": {
+          "0": "vit-gpt2-captioning",
+          "1": "vit-gpt2-captioning",
+          "2": "vit-gpt2-captioning",
+          "3": "smolvlm-500m",
+          "4": "smolvlm-500m"
+        },
+        "image-upscale": {
+          "0": "swin2sr-lightweight-x2",
+          "1": "swin2sr-lightweight-x2",
+          "2": "swin2sr-lightweight-x2",
+          "3": "swin2sr-realworld-x4",
+          "4": "swin2sr-realworld-x4"
+        }
+      },
+      "node": {
+        "speech-to-text": {
+          "0": "whisper-tiny",
+          "1": "whisper-base",
+          "2": "whisper-small",
+          "3": "whisper-small",
+          "4": "whisper-small"
+        },
+        "text-to-speech": {
+          "0": "speecht5-tts",
+          "1": "speecht5-tts",
+          "2": "speecht5-tts",
+          "3": "speecht5-tts",
+          "4": "speecht5-tts"
+        },
+        "embeddings": {
+          "0": "all-minilm-l6-v2",
+          "1": "all-minilm-l6-v2",
+          "2": "bge-small-en-v1.5",
+          "3": "bge-small-en-v1.5",
+          "4": "bge-small-en-v1.5"
+        },
+        "image-to-text": {
+          "0": "vit-gpt2-captioning",
+          "1": "vit-gpt2-captioning",
+          "2": "vit-gpt2-captioning",
+          "3": "vit-gpt2-captioning",
+          "4": "vit-gpt2-captioning"
+        },
+        "image-text-to-text": {
+          "0": "smolvlm-256m",
+          "1": "smolvlm-256m",
+          "2": "smolvlm-256m",
+          "3": "smolvlm-500m",
+          "4": "smolvlm-500m"
+        },
+        "image-classification": {
+          "0": "vit-base-patch16-224",
+          "1": "vit-base-patch16-224",
+          "2": "vit-base-patch16-224",
+          "3": "vit-base-patch16-224",
+          "4": "vit-base-patch16-224"
+        },
+        "object-detection": {
+          "0": "detr-resnet-50",
+          "1": "detr-resnet-50",
+          "2": "detr-resnet-50",
+          "3": "detr-resnet-50",
+          "4": "detr-resnet-50"
+        },
+        "text-to-image": {},
+        "video-to-text": {
+          "0": "vit-gpt2-captioning",
+          "1": "vit-gpt2-captioning",
+          "2": "smolvlm-256m",
+          "3": "smolvlm-500m",
+          "4": "smolvlm-500m"
+        },
+        "image-upscale": {
+          "0": "swin2sr-lightweight-x2",
+          "1": "swin2sr-lightweight-x2",
+          "2": "swin2sr-classical-x2",
+          "3": "swin2sr-realworld-x4",
+          "4": "swin2sr-realworld-x4"
+        }
+      }
+    },
+    "families": {
+      "browser": {
+        "speech-to-text": {
+          "whisper": {
+            "0": "whisper-tiny",
+            "1": "whisper-base",
+            "3": "whisper-small"
+          },
+          "moonshine": {
+            "0": "moonshine-base"
+          }
+        },
+        "embeddings": {
+          "minilm": {
+            "0": "all-minilm-l6-v2"
+          },
+          "bge": {
+            "0": "bge-small-en-v1.5"
+          },
+          "e5": {
+            "0": "multilingual-e5-small"
+          }
+        },
+        "object-detection": {
+          "yolos": {
+            "0": "yolos-tiny"
+          },
+          "detr": {
+            "0": "detr-resnet-50"
+          }
+        }
+      },
+      "node": {
+        "speech-to-text": {
+          "whisper": {
+            "0": "whisper-tiny",
+            "1": "whisper-base",
+            "2": "whisper-small"
+          },
+          "moonshine": {
+            "0": "moonshine-base"
+          }
+        },
+        "embeddings": {
+          "minilm": {
+            "0": "all-minilm-l6-v2"
+          },
+          "bge": {
+            "0": "bge-small-en-v1.5"
+          },
+          "e5": {
+            "0": "multilingual-e5-small"
+          }
+        },
+        "object-detection": {
+          "yolos": {
+            "0": "yolos-tiny"
+          },
+          "detr": {
+            "0": "detr-resnet-50"
+          }
+        }
+      }
+    }
+  }
+}

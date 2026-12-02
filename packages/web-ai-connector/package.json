@@ -1,0 +1,96 @@
+{
+    "name": "web-ai-connector",
+    "version": "0.1.0-beta.2",
+    "description": "Run small AI models locally in the browser or Node.js with one engine: text, speech, vision, embeddings and images. Install with @web-ai-connector/browser (web apps) or @web-ai-connector/node (servers).",
+    "author": "Ajay Arjunwadkar",
+    "license": "MIT",
+    "type": "module",
+    "main": "./lib/node.js",
+    "module": "./lib/browser.js",
+    "types": "./lib/browser.d.ts",
+    "exports": {
+        ".": {
+            "worker": {
+                "types": "./lib/browser.d.ts",
+                "default": "./lib/browser.js"
+            },
+            "browser": {
+                "types": "./lib/browser.d.ts",
+                "default": "./lib/browser.js"
+            },
+            "node": {
+                "types": "./lib/node.d.ts",
+                "default": "./lib/node.js"
+            },
+            "deno": {
+                "types": "./lib/node.d.ts",
+                "default": "./lib/node.js"
+            },
+            "bun": {
+                "types": "./lib/node.d.ts",
+                "default": "./lib/node.js"
+            },
+            "edge-light": "./lib/unsupported.js",
+            "workerd": "./lib/unsupported.js",
+            "default": {
+                "types": "./lib/browser.d.ts",
+                "default": "./lib/browser.js"
+            }
+        }
+    },
+    "files": [
+        "lib",
+        "README.md",
+        "LICENSE"
+    ],
+    "scripts": {},
+    "publishConfig": {
+        "access": "public"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector.git",
+        "directory": "packages/web-ai-connector"
+    },
+    "homepage": "https://arjunwadkarajay.github.io/web-ai-connector/",
+    "bugs": {
+        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector/issues"
+    },
+    "keywords": [
+        "ai",
+        "llm",
+        "slm",
+        "inference",
+        "local-ai",
+        "webgpu",
+        "wasm",
+        "llama-cpp",
+        "browser-ai",
+        "node-ai",
+        "web-ai-connector",
+        "small-language-model"
+    ],
+    "engines": {
+        "node": ">=20.0.0"
+    },
+    "dependencies": {
+        "@web-ai-connector/core": "workspace:^"
+    },
+    "sideEffects": false,
+    "peerDependencies": {
+        "@web-ai-connector/browser": ">=0.1.0-0",
+        "@web-ai-connector/node": ">=0.1.0-0"
+    },
+    "peerDependenciesMeta": {
+        "@web-ai-connector/browser": {
+            "optional": true
+        },
+        "@web-ai-connector/node": {
+            "optional": true
+        }
+    },
+    "devDependencies": {
+        "@web-ai-connector/browser": "workspace:*",
+        "@web-ai-connector/node": "workspace:*"
+    }
+}

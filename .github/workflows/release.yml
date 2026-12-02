@@ -1,0 +1,35 @@
+name: Release
+# Opens/updates a "Version Packages" PR from pending changesets. Merging that PR publishes to npm
+# (after a reviewer approves the npm-publish environment).
+on:
+  push: { branches: [main] }
+concurrency: { group: release, cancel-in-progress: false }
+permissions: { contents: read }
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      contents: write       # tags, GitHub releases, version branch
+      pull-requests: write  # Version Packages PR
+      id-token: write       # npm Trusted Publishing / provenance
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, registry-url: 'https://registry.npmjs.org' }
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action@v1
+        with:
+          version: pnpm version
+          publish: pnpm release
+          title: 'Version Packages'
+          commit: 'Version Packages'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # First publish: a granular npm token. Afterwards switch to Trusted Publishing and delete it.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # Provenance needs a public repository.
+          NPM_CONFIG_PROVENANCE: ${{ !github.event.repository.private }}

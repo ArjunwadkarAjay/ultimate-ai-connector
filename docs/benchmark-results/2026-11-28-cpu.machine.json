@@ -1,0 +1,15 @@
+{
+  "tier": 2,
+  "hasWebGPU": false,
+  "cpuThrottle": 1,
+  "summary": {
+    "tierName": "Tier 2 (Standard)",
+    "browser": "chrome 153 on windows",
+    "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "memoryGB": 16,
+    "cores": 4,
+    "crossOriginIsolated": true,
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Safari/537.36"
+  },
+  "date": "2026-11-28T02:40:31.690Z"
+}
