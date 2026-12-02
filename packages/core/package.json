@@ -1,7 +1,7 @@
 {
-    "name": "@web-ai-connector/core",
+    "name": "@ultimate-ai-connector/core",
     "version": "0.1.0-beta.2",
-    "description": "Platform-agnostic engine interfaces, SmartRouter, ModelRegistry, and HttpApiEngine for web-ai-connector.",
+    "description": "Platform-agnostic engine interfaces, SmartRouter, ModelRegistry, and HttpApiEngine for ultimate-ai-connector.",
     "author": "Ajay Arjunwadkar",
     "license": "MIT",
     "type": "module",
@@ -33,12 +33,12 @@
     },
     "repository": {
         "type": "git",
-        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector.git",
+        "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector.git",
         "directory": "packages/core"
     },
-    "homepage": "https://arjunwadkarajay.github.io/web-ai-connector/",
+    "homepage": "https://arjunwadkarajay.github.io/ultimate-ai-connector/",
     "bugs": {
-        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector/issues"
+        "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector/issues"
     },
     "keywords": [
         "ai",
@@ -51,7 +51,7 @@
         "openai",
         "anthropic",
         "gemini",
-        "web-ai-connector"
+        "ultimate-ai-connector"
     ],
     "engines": {
         "node": ">=20.0.0"
@@ -62,6 +62,7 @@
     "sideEffects": false,
     "dependencies": {
         "@agentclientprotocol/sdk": "2.4.0",
+        "@ultimate-ai-connector/bridge-client": "workspace:^",
         "zod": "^3.25.76"
     }
 }

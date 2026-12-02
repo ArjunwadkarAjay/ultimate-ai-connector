@@ -22,7 +22,7 @@ export interface StoredModel {
 }
 
 export interface StorageReport {
-    /** Bytes used by web-ai-connector's models on this site. */
+    /** Bytes used by ultimate-ai-connector's models on this site. */
     modelsBytes: number;
     /** Whole-origin usage and quota from navigator.storage.estimate(). */
     usageBytes?: number;
@@ -43,11 +43,11 @@ const WLLAMA_FILE = /^[0-9a-f]{40}_/;
 const WLLAMA_METADATA = '__metadata__';
 
 /**
- * One view over every place web-ai-connector keeps model files in a browser:
+ * One view over every place ultimate-ai-connector keeps model files in a browser:
  *  - WebLLM (WebGPU):   Cache Storage `webllm/model|config|wasm`
- *  - transformers.js:   Cache Storage `web-ai-connector/tasks`
+ *  - transformers.js:   Cache Storage `ultimate-ai-connector/tasks`
  *  - wllama (WASM):     Origin Private File System `/cache/<sha1(url)>_<file>`
- * Only web-ai-connector's own stores are listed or deleted; other caches on the site are never touched.
+ * Only ultimate-ai-connector's own stores are listed or deleted; other caches on the site are never touched.
  * Files shared through Cross-Origin Storage are owned by the browser and cannot be listed or deleted
  * by a site (the API has no enumeration or delete).
  */
@@ -112,7 +112,7 @@ export class ModelStorage {
         return model.sizeBytes;
     }
 
-    /** Delete all of web-ai-connector's model files on this site. Returns bytes freed. */
+    /** Delete all of ultimate-ai-connector's model files on this site. Returns bytes freed. */
     async clear(): Promise<number> {
         let freed = 0;
         for (const model of await this.list()) freed += await this.delete(model.id);

@@ -1,5 +1,5 @@
 import '../../shared/style.css';
-import { toSamples } from 'web-ai-connector';
+import { toSamples } from 'ultimate-ai-connector';
 import { Segment, toSrt, toTimestampedText } from './subtitles';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;

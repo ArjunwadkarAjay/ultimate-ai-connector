@@ -5,6 +5,6 @@ export default defineConfig({
     base: process.env.BASE_PATH ?? '/',
     plugins: [crossOriginIsolation()],
     // Keep the engine's worker URLs intact (pre-bundling would move them).
-    optimizeDeps: { exclude: ['@web-ai-connector/browser', '@wllama/wllama', '@huggingface/transformers'] },
+    optimizeDeps: { exclude: ['@ultimate-ai-connector/browser', '@wllama/wllama', '@huggingface/transformers'] },
     worker: { format: 'es' },
 });

@@ -12,7 +12,7 @@ test.describe('device matrix in real Chromium', () => {
             await emulate(page, device);
             await page.goto('/');
             await expect(page.locator('#status')).toHaveText('ready');
-            const config: any = await page.evaluate(() => window.webAiConnectorProbe());
+            const config: any = await page.evaluate(() => window.ultimateAiConnectorProbe());
             expect(config.tier).toBe(device.expect.tier);
             expect(config.model.id).toBe(device.expect.modelId);
             expect(config.engine).toBe(device.expect.engine);
@@ -26,7 +26,7 @@ test.describe('device matrix in real Chromium', () => {
 test('real browser capabilities are detected and the page is cross-origin isolated', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('#status')).toHaveText('ready');
-    const env: any = await page.evaluate(() => window.webAiConnectorEnvironment());
+    const env: any = await page.evaluate(() => window.ultimateAiConnectorEnvironment());
     // COOP/COEP headers are required for SharedArrayBuffer, which multi-threaded WASM inference needs.
     expect(env.crossOriginIsolated).toBe(true);
     expect(env.profile.capabilities.hasSharedArrayBuffer).toBe(true);
@@ -34,7 +34,7 @@ test('real browser capabilities are detected and the page is cross-origin isolat
     expect(env.profile.memoryGB).toBeGreaterThan(0);
     expect(env.profile.logicalCores).toBeGreaterThan(0);
 
-    const config: any = await page.evaluate(() => window.webAiConnectorProbe());
+    const config: any = await page.evaluate(() => window.ultimateAiConnectorProbe());
     expect([0, 1, 2, 3, 4]).toContain(config.tier);
     expect(config.resolvedModelUrl).toBeTruthy();
 });

@@ -53,7 +53,7 @@ export class AcpEngine extends AbstractInferenceEngine {
         this.transport = await this.openTransport(this.agent);
 
         const agent = this.agent;
-        const app = acp.client({ name: 'web-ai-connector' })
+        const app = acp.client({ name: 'ultimate-ai-connector' })
             .onRequest(acp.methods.client.session.requestPermission, async ({ params }: any) => {
                 const choice = await agent.onPermissionRequest?.({
                     title: params.toolCall?.title,
@@ -70,9 +70,9 @@ export class AcpEngine extends AbstractInferenceEngine {
         try {
             const response = await this.context.request(acp.methods.agent.initialize, {
                 protocolVersion: acp.PROTOCOL_VERSION,
-                // web-ai-connector gives agents no file system or terminal of its own: they work in their session folder.
+                // ultimate-ai-connector gives agents no file system or terminal of its own: they work in their session folder.
                 clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-                clientInfo: { name: 'web-ai-connector', title: 'web-ai-connector', version: '0.1.0' },
+                clientInfo: { name: 'ultimate-ai-connector', title: 'ultimate-ai-connector', version: '0.1.0' },
             });
             this.info = {
                 name: response.agentInfo?.name ?? agentLabel(this.agent),
@@ -82,7 +82,7 @@ export class AcpEngine extends AbstractInferenceEngine {
                 promptCapabilities: response.agentCapabilities?.promptCapabilities ?? {},
             };
             if (response.protocolVersion !== acp.PROTOCOL_VERSION) {
-                throw new Error(`${this.info.name} speaks ACP version ${response.protocolVersion}; web-ai-connector supports version ${acp.PROTOCOL_VERSION}`);
+                throw new Error(`${this.info.name} speaks ACP version ${response.protocolVersion}; ultimate-ai-connector supports version ${acp.PROTOCOL_VERSION}`);
             }
         } catch (error) {
             await this.dispose();
@@ -182,7 +182,7 @@ export class AcpEngine extends AbstractInferenceEngine {
     }
 
     async clearCache(): Promise<void> {
-        // Agents keep their own state; nothing is cached by web-ai-connector.
+        // Agents keep their own state; nothing is cached by ultimate-ai-connector.
     }
 }
 

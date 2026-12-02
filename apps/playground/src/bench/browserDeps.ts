@@ -1,13 +1,13 @@
-import { WebAIConnector } from 'web-ai-connector';
+import { UltimateAIConnector } from 'ultimate-ai-connector';
 import type { BenchDeps } from './runner';
 
 /** Real browser implementations of the benchmark dependencies. */
 export const browserDeps: BenchDeps = {
-    createLLM: options => new WebAIConnector(options as any),
+    createLLM: options => new UltimateAIConnector(options as any),
     // The same engine runs tasks; the benchmark drives the task's own engine to time load and run separately.
-    createTask: (task, options) => new WebAIConnector({ logger: false, tasks: { [task]: options } }).task(task as any),
+    createTask: (task, options) => new UltimateAIConnector({ logger: false, tasks: { [task]: options } }).task(task as any),
     async detect() {
-        const probe = new WebAIConnector({ logger: false });
+        const probe = new UltimateAIConnector({ logger: false });
         await probe.initialize({ dryRun: true });
         const config = probe.getResolvedConfig()!;
         return {

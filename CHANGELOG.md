@@ -6,14 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased] — first release (0.1.0-beta)
 
-One repository, five npm packages: `@web-ai-connector/core`, `@web-ai-connector/browser`, `@web-ai-connector/node`, `@web-ai-connector/bridge` and the entry package `web-ai-connector`.
+One repository, five npm packages: `@ultimate-ai-connector/core`, `@ultimate-ai-connector/browser`, `@ultimate-ai-connector/node`, `@ultimate-ai-connector/bridge` and the entry package `ultimate-ai-connector`.
 
 ### Runs AI on the device, with your key, or with your agent
 - **On-device text:** WebGPU (WebLLM), WASM (wllama) and the built-in browser model in browsers; llama.cpp in Node (CPU, CUDA, Metal, Vulkan), container-aware.
 - **Smart router:** profiles memory, GPU, storage, connection, battery and mobile, then picks the model. One model per tier, with per-family lineups (`family`) and your own model per tier (`tierModels`). A pinned catalog (commit SHA + sha256), verified downloads, and a `dryRun` that shows the choice without downloading.
 - **One engine for every task:** `transcribe`, `speak`, `embed`, `rank`, `caption`, `ask`, `classify`, `detect`, `upscale`, `generateImage`, `describeVideo`, and `run(task, …)`. Each task loads its own model on first use. Bring your own task model from a Hugging Face repo, a folder URL, a local folder, or an object with its details.
 - **Bring your own key:** Anthropic, OpenAI, Gemini, Grok, and any OpenAI- or Anthropic-compatible server, through the same API, with clear errors when a provider blocks browser requests.
-- **The user's own agent:** OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI, Pi or any [Agent Client Protocol](https://agentclientprotocol.com) agent, directly in Node or through `npx @web-ai-connector/bridge` from a web app (loopback only, origin allowlist, pairing code, sandbox folder). `web-ai-connector-acp` serves this project as an ACP agent to editors.
+- **The user's own agent:** OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI, Pi or any [Agent Client Protocol](https://agentclientprotocol.com) agent, directly in Node or through `npx @ultimate-ai-connector/bridge` from a web app (loopback only, origin allowlist, pairing code, sandbox folder). `ultimate-ai-connector-acp` serves this project as an ACP agent to editors.
 - **Fallbacks:** `fallback: ['acp', 'http-api', 'device']` tries backends in order and says why it moved on.
 
 ### Storage and privacy

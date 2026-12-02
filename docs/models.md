@@ -1,6 +1,6 @@
 # Models & Catalog
 
-web-ai-connector loads models from a **curated catalog** ([`packages/core/catalog/models.json`](https://github.com/ArjunwadkarAjay/web-ai-connector/blob/main/packages/core/catalog/models.json)), not from a live search. That gives you:
+ultimate-ai-connector loads models from a **curated catalog** ([`packages/core/catalog/models.json`](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/blob/main/packages/core/catalog/models.json)), not from a live search. That gives you:
 
 - **Deterministic**: the same device gets the same model for a given release.
 - **Supply-chain safety**: every GGUF is pinned to a Hugging Face commit and its sha256. The Node downloader rejects files that do not match, and interrupted downloads are never cached.
@@ -113,7 +113,7 @@ new BrowserEngine({ model: 'Llama-3.2-1B-Instruct-q4f16_1-MLC' });              
 new BrowserEngine({ model: 'qwen2.5-0.5b-instruct' });                           // a catalog entry, regardless of tier
 ```
 
-For a repo without a file, web-ai-connector lists the repo's GGUF files, pins the URL to the current commit, skips split shards and vision projectors, and picks Q4_K_M (or the nearest quantisation) that fits the device. Private and gated repos are refused; download those yourself and pass a local path. In Node, add `modelSha256` to verify a URL download.
+For a repo without a file, ultimate-ai-connector lists the repo's GGUF files, pins the URL to the current commit, skips split shards and vision projectors, and picks Q4_K_M (or the nearest quantisation) that fits the device. Private and gated repos are refused; download those yourself and pass a local path. In Node, add `modelSha256` to verify a URL download.
 
 The older options still work: `modelUrl`, `modelUrls` (now `tierModels`), `preferredFamily` (now `family`) and `webllmModelId` / `webllmModel`.
 

@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * Drives the built Pages site (run `pnpm site` first) the way GitHub Pages serves it: under
- * /web-ai-connector/examples/ and without COOP/COEP headers, so coi-serviceworker is exercised too.
+ * /ultimate-ai-connector/examples/ and without COOP/COEP headers, so coi-serviceworker is exercised too.
  */
 export default defineConfig({
     testDir: '.',
@@ -11,7 +11,7 @@ export default defineConfig({
     retries: process.env.CI ? 1 : 0,
     reporter: process.env.CI ? [['github'], ['list']] : 'list',
     use: {
-        baseURL: 'http://localhost:5180/web-ai-connector/examples/',
+        baseURL: 'http://localhost:5180/ultimate-ai-connector/examples/',
         trace: 'off',
         ...devices['Desktop Chrome'],
         permissions: ['microphone', 'clipboard-read', 'clipboard-write'],
@@ -23,7 +23,7 @@ export default defineConfig({
     webServer: {
         command: 'node tests/apps/serve.mjs',
         cwd: '../..',
-        url: 'http://localhost:5180/web-ai-connector/examples/',
+        url: 'http://localhost:5180/ultimate-ai-connector/examples/',
         reuseExistingServer: !process.env.CI,
     },
 });

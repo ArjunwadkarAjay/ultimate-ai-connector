@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'site');
-const repo = process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'web-ai-connector';
+const repo = process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'ultimate-ai-connector';
 const base = (process.env.BASE_PATH ?? `/${repo}/`).replace(/\/?$/, '/');
 
 export const APPS = [
@@ -83,7 +83,7 @@ writeFileSync(path.join(examples, 'index.html'), `<!doctype html>
     </div>
     <footer>
       Built with <a href="../">the Universal AI Connector</a> ·
-      <a href="https://github.com/ArjunwadkarAjay/web-ai-connector/tree/main/apps">Source</a> ·
+      <a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector/tree/main/apps">Source</a> ·
       Best in Chrome or Edge with WebGPU; other browsers use the CPU.
     </footer>
   </main>

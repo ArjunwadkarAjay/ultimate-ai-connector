@@ -1,5 +1,5 @@
-import { NodeEngine, NodeEngineOptions } from '@web-ai-connector/node';
-import type { GenerateOptions, GenerateResponse, InitializeOptions, InitializeProgress, ResolvedConfig } from '@web-ai-connector/core';
+import { NodeEngine, NodeEngineOptions } from '@ultimate-ai-connector/node';
+import type { GenerateOptions, GenerateResponse, InitializeOptions, InitializeProgress, ResolvedConfig } from '@ultimate-ai-connector/core';
 
 export type EngineState = 'idle' | 'loading' | 'ready' | 'failed';
 

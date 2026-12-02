@@ -1,5 +1,5 @@
 import { BaseNativeProvider } from './BaseNativeProvider.js';
-import { GenerateOptions, GenerateResponse } from '@web-ai-connector/core';
+import { GenerateOptions, GenerateResponse } from '@ultimate-ai-connector/core';
 
 /**
  * Chrome 2025+ Standard Provider

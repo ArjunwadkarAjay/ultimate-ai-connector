@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { findLocalBridge, pairingCodeFromLocation, DEFAULT_BRIDGE_URL } from 'web-ai-connector';
-import type { AgentConfig, ApiConfig, LocalBridgeStatus } from 'web-ai-connector';
+import { findLocalBridge, pairingCodeFromLocation, DEFAULT_BRIDGE_URL } from 'ultimate-ai-connector';
+import type { AgentConfig, ApiConfig, LocalBridgeStatus } from 'ultimate-ai-connector';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
@@ -19,7 +19,7 @@ const PROVIDERS: Array<{ value: ApiConfig['provider']; label: string; needsUrl?:
     { value: 'grok', label: 'xAI Grok', example: 'grok-4' },
 ];
 
-const REMEMBER_KEY = 'web-ai-connector.byok';
+const REMEMBER_KEY = 'ultimate-ai-connector.byok';
 
 function readRemembered(): Partial<ApiConfig> {
     try {
@@ -48,7 +48,7 @@ export function BackendSettings({ engine, onChange }: { engine: string; onChange
     const [copied, setCopied] = useState(false);
 
     const info = PROVIDERS.find(p => p.value === provider)!;
-    const startCommand = `npx @web-ai-connector/bridge --allow-origin ${typeof location !== 'undefined' ? location.origin : 'https://your-app'}`;
+    const startCommand = `npx @ultimate-ai-connector/bridge --allow-origin ${typeof location !== 'undefined' ? location.origin : 'https://your-app'}`;
 
     useEffect(() => {
         if (engine === 'http-api') {
@@ -91,7 +91,7 @@ export function BackendSettings({ engine, onChange }: { engine: string; onChange
                 <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
                     <input type="checkbox" data-testid="byok-remember" checked={remember} onChange={e => setRemember(e.target.checked)} /> Remember in this tab only
                 </label>
-                <p className="text-[11px] text-muted-foreground">If the provider blocks browser requests, run <code>npx @web-ai-connector/bridge</code> with <code>WEB_AI_CONNECTOR_BYOK_MODEL</code> set and pick its “byok” agent: the key then stays on your computer.</p>
+                <p className="text-[11px] text-muted-foreground">If the provider blocks browser requests, run <code>npx @ultimate-ai-connector/bridge</code> with <code>ULTIMATE_AI_CONNECTOR_BYOK_MODEL</code> set and pick its “byok” agent: the key then stays on your computer.</p>
             </div>
         );
     }
@@ -99,7 +99,7 @@ export function BackendSettings({ engine, onChange }: { engine: string; onChange
     if (engine === 'acp') {
         return (
             <div className="space-y-2" data-testid="agent-settings">
-                <p className="text-[11px] text-muted-foreground">Use an AI agent on your computer (OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI, Pi or web-ai-connector). Start the bridge in a terminal:</p>
+                <p className="text-[11px] text-muted-foreground">Use an AI agent on your computer (OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI, Pi or ultimate-ai-connector). Start the bridge in a terminal:</p>
                 <div className="flex gap-1">
                     <code data-testid="bridge-command" className="flex-1 text-[10px] bg-muted/50 rounded px-2 py-1 break-all">{startCommand}</code>
                     <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => navigator.clipboard?.writeText(startCommand).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy'}</Button>

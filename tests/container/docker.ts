@@ -23,7 +23,7 @@ export function dockerRun(command: string[], options: RunOptions = {}): string {
     if (options.memoryMB) args.push(`--memory=${options.memoryMB}m`, `--memory-swap=${options.memoryMB}m`);
     if (options.cpus) args.push(`--cpus=${options.cpus}`);
     for (const [key, value] of Object.entries(options.env ?? {})) args.push('-e', `${key}=${value}`);
-    args.push(...(options.args ?? []), options.image ?? process.env.WEB_AI_CONNECTOR_TEST_IMAGE ?? 'node:22-slim', ...command);
+    args.push(...(options.args ?? []), options.image ?? process.env.ULTIMATE_AI_CONNECTOR_TEST_IMAGE ?? 'node:22-slim', ...command);
     return execFileSync('docker', args, { encoding: 'utf8', timeout: options.timeoutMs ?? 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 

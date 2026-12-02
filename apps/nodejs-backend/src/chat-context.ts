@@ -1,4 +1,4 @@
-import type { ChatMessage } from '@web-ai-connector/core';
+import type { ChatMessage } from '@ultimate-ai-connector/core';
 import type { EngineManager } from './engine-manager.js';
 import type { BackendConfig } from './config.js';
 

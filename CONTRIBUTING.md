@@ -1,12 +1,12 @@
-# Contributing to web-ai-connector
+# Contributing to ultimate-ai-connector
 
 Thanks for helping! This guide gets you from clone to a merged pull request.
 
 ## Setup
 
 ```bash
-git clone https://github.com/ArjunwadkarAjay/web-ai-connector.git
-cd web-ai-connector
+git clone https://github.com/ArjunwadkarAjay/ultimate-ai-connector.git
+cd ultimate-ai-connector
 corepack enable           # uses the pnpm version pinned in package.json
 pnpm install
 pnpm build
@@ -23,9 +23,10 @@ One pnpm workspace; each package is published to npm on its own.
 |---|---|
 | `packages/core` | The engine with every task, router, catalog, storage policy, cloud APIs and the ACP client (task engines in `src/tasks`) |
 | `packages/browser` | `BrowserEngine` (WebGPU, WASM, built-in browser AI) |
-| `packages/node` | `NodeEngine` (llama.cpp, ONNX Runtime) and the `web-ai-connector-acp` agent |
-| `packages/bridge` | `@web-ai-connector/bridge`: local agents for web apps |
-| `packages/web-ai-connector` | The entry package |
+| `packages/node` | `NodeEngine` (llama.cpp, ONNX Runtime) and the `ultimate-ai-connector-acp` agent |
+| `packages/bridge` | `@ultimate-ai-connector/bridge`: local agents for web apps |
+| `packages/bridge-client` | `@ultimate-ai-connector/bridge-client`: SDK for apps that use the bridge |
+| `packages/ultimate-ai-connector` | The entry package |
 | `apps/` | Playground, image upscaler, voice to text, Express backend example |
 | `docs/` | Documentation site |
 | `tests/` | `fixtures/` (device matrix, fake browser storage), `e2e/`, `apps/`, `container/`, `real/`, `bench/` |

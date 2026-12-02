@@ -7,7 +7,7 @@ export * from './runner';
 
 /** Automation hook used by tests/bench (Playwright) and handy from the devtools console. */
 export function installBenchApi() {
-    (window as any).webAiConnectorBench = {
+    (window as any).ultimateAiConnectorBench = {
         machine: (cpuThrottle?: number) => detectMachine(browserDeps, cpuThrottle),
         listCases: async (cpuThrottle?: number) => listCases(await detectMachine(browserDeps, cpuThrottle)),
         runCase: async (caseId: string, options: { cpuThrottle?: number; inputsBaseUrl?: string } = {}) => {

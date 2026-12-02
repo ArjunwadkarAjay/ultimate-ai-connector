@@ -1,6 +1,6 @@
-import type { ModelStorageOptions } from '@web-ai-connector/core';
+import type { ModelStorageOptions } from '@ultimate-ai-connector/core';
 
-const KEY = 'web-ai-connector.sharing';
+const KEY = 'ultimate-ai-connector.sharing';
 export type SharingSetting = 'site-only' | 'shared';
 
 /** Playground setting for who may reuse downloaded models (site-only unless the user opts in). */

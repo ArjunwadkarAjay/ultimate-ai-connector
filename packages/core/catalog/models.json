@@ -1,5 +1,5 @@
 {
-  "$comment": "Source of truth for the models web-ai-connector loads by default. `tiers` holds ONE default model per device tier; `families` holds optional per-family lineups (tiers left out use the family's nearest lower tier). If a tier's model does not fit a device, the next lower tier's model is tried. Run `pnpm catalog:pin` to pin every model to an immutable Hugging Face commit (+ sha256 for GGUF), then `pnpm catalog:generate`. Only add models whose licence allows redistribution and commercial use, or mark them clearly.",
+  "$comment": "Source of truth for the models ultimate-ai-connector loads by default. `tiers` holds ONE default model per device tier; `families` holds optional per-family lineups (tiers left out use the family's nearest lower tier). If a tier's model does not fit a device, the next lower tier's model is tried. Run `pnpm catalog:pin` to pin every model to an immutable Hugging Face commit (+ sha256 for GGUF), then `pnpm catalog:generate`. Only add models whose licence allows redistribution and commercial use, or mark them clearly.",
   "version": "2026.11.0",
   "models": [
     {

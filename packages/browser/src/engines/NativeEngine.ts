@@ -1,4 +1,4 @@
-import { AbstractInferenceEngine, GenerateOptions, GenerateResponse, InitializeOptions } from '@web-ai-connector/core';
+import { AbstractInferenceEngine, GenerateOptions, GenerateResponse, InitializeOptions } from '@ultimate-ai-connector/core';
 import { BaseNativeProvider } from './native-browser-providers/BaseNativeProvider.js';
 import { ChromeLanguageModelProvider } from './native-browser-providers/ChromeLanguageModelProvider.js';
 import { ChromeLegacyAIProvider } from './native-browser-providers/ChromeLegacyAIProvider.js';

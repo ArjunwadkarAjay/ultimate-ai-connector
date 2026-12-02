@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { DeviceProfile } from '@web-ai-connector/core';
+import type { DeviceProfile } from '@ultimate-ai-connector/core';
 import type { ModelRecord } from '@mlc-ai/web-llm';
-import type { ModelSearchSpec } from '@web-ai-connector/core';
+import type { ModelSearchSpec } from '@ultimate-ai-connector/core';
 
 const tier2Search: ModelSearchSpec = {
     family: 'qwen',

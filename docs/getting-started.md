@@ -1,17 +1,17 @@
 # Getting Started
 
-web-ai-connector is a universal inference bridge for Small Language Models (SLMs). It automatically handles device profiling, model selection, and engine orchestration so you can run SLMs anywhere — Browser, Node.js, or via cloud APIs.
+ultimate-ai-connector is a universal inference bridge for Small Language Models (SLMs). It automatically handles device profiling, model selection, and engine orchestration so you can run SLMs anywhere — Browser, Node.js, or via cloud APIs.
 
 ## Installation
 
 ```bash
 # Using npm
-npm install web-ai-connector
+npm install ultimate-ai-connector
 
 # Or install specific packages
-npm install @web-ai-connector/core          # Platform-agnostic (types, SmartRouter, HttpApiEngine)
-npm install @web-ai-connector/browser       # Browser engines (WebGPU, WASM)
-npm install @web-ai-connector/node          # Node.js engines (llama.cpp, RWKV)
+npm install @ultimate-ai-connector/core          # Platform-agnostic (types, SmartRouter, HttpApiEngine)
+npm install @ultimate-ai-connector/browser       # Browser engines (WebGPU, WASM)
+npm install @ultimate-ai-connector/node          # Node.js engines (llama.cpp, RWKV)
 ```
 
 ## Basic Usage (Browser)
@@ -19,7 +19,7 @@ npm install @web-ai-connector/node          # Node.js engines (llama.cpp, RWKV)
 The SDK uses a "Smart Mode" by default which profiles your device and selects the best model. All configuration is done via objects — no environment variables required.
 
 ```typescript
-import { BrowserEngine } from '@web-ai-connector/browser';
+import { BrowserEngine } from '@ultimate-ai-connector/browser';
 
 // 1. Create the engine (one engine for text, speech, vision and images)
 const ai = new BrowserEngine({
@@ -44,10 +44,10 @@ console.log(`Estimated Speed: ${config.performance.estimatedTokensPerSec} tok/s`
 
 ## Basic Usage (Node.js)
 
-On the server, web-ai-connector profiles total RAM to select the optimal tier while avoiding OOM crashes.
+On the server, ultimate-ai-connector profiles total RAM to select the optimal tier while avoiding OOM crashes.
 
 ```typescript
-import { NodeEngine } from '@web-ai-connector/node';
+import { NodeEngine } from '@ultimate-ai-connector/node';
 
 const ai = new NodeEngine({
     prioritizeSpeed: true, // always the tier-0 model, for the highest throughput
@@ -69,10 +69,10 @@ const speech = await ai.prepare('speech-to-text', { dryRun: true }); // a task: 
 
 ## Standalone Core Usage
 
-If you only need types, the model registry, smart routing logic, or the HTTP API engine — use `@web-ai-connector/core` directly. It has zero platform-specific dependencies.
+If you only need types, the model registry, smart routing logic, or the HTTP API engine — use `@ultimate-ai-connector/core` directly. It has zero platform-specific dependencies.
 
 ```typescript
-import { HttpApiEngine, DEFAULT_MODEL_CATALOG } from '@web-ai-connector/core';
+import { HttpApiEngine, DEFAULT_MODEL_CATALOG } from '@ultimate-ai-connector/core';
 
 // Use cloud APIs with the same unified interface
 const api = new HttpApiEngine();

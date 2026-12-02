@@ -1,4 +1,4 @@
-import { SmartModeEngine, SmartEngineOptions, AbstractInferenceEngine, Engine, HttpApiEngine } from '@web-ai-connector/core';
+import { SmartModeEngine, SmartEngineOptions, AbstractInferenceEngine, Engine, HttpApiEngine } from '@ultimate-ai-connector/core';
 import { NodeCapabilitiesDetector } from './utils/NodeCapabilitiesDetector.js';
 import { NodeNativeEngine } from './engines/NodeNativeEngine.js';
 import { AcpClientEngine } from './engines/AcpClientEngine.js';

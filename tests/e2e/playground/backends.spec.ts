@@ -67,8 +67,8 @@ test.describe('your local agent through the bridge', () => {
 
     async function startBridge(allowOrigin: string, port: number) {
         const home = mkdtempSync(path.join(os.tmpdir(), 'bridge-home-'));
-        mkdirSync(path.join(home, '.config', 'web-ai-connector'), { recursive: true });
-        writeFileSync(path.join(home, '.config', 'web-ai-connector', 'agents.json'), JSON.stringify([{ name: 'echo', displayName: 'Echo agent', command: process.execPath, args: [ECHO_AGENT] }]));
+        mkdirSync(path.join(home, '.config', 'ultimate-ai-connector'), { recursive: true });
+        writeFileSync(path.join(home, '.config', 'ultimate-ai-connector', 'agents.json'), JSON.stringify([{ name: 'echo', displayName: 'Echo agent', command: process.execPath, args: [ECHO_AGENT] }]));
         log = '';
         bridge = spawn(process.execPath, [BRIDGE_BIN, '--allow-origin', allowOrigin, '--port', String(port), '--pairing-code', 'E2E1-TEST', '--agents', 'echo'], { env: { ...process.env, HOME: home, USERPROFILE: home } });
         bridge.stdout!.on('data', d => (log += d));
@@ -84,7 +84,7 @@ test.describe('your local agent through the bridge', () => {
     test('pairs, lists the agent, and chats with it from the page', async ({ page, baseURL }) => {
         await startBridge(new URL(baseURL!).origin, 7459);
         await chooseBackend(page, 'Your local agent (bridge)');
-        await expect(page.getByTestId('bridge-command')).toHaveText(`npx @web-ai-connector/bridge --allow-origin ${new URL(baseURL!).origin}`);
+        await expect(page.getByTestId('bridge-command')).toHaveText(`npx @ultimate-ai-connector/bridge --allow-origin ${new URL(baseURL!).origin}`);
         await page.getByTestId('bridge-url').fill('ws://127.0.0.1:7459');
         await page.getByTestId('bridge-pairing').fill('e2e1-test');
         await page.getByTestId('bridge-check').click();
@@ -94,7 +94,7 @@ test.describe('your local agent through the bridge', () => {
         await expect(page.getByText('Engine initialized. Using agent:echo')).toBeVisible();
         await chat(page, 'hello from the page');
         await expect(page.getByText(/echo: .*hello from the page/).first()).toBeVisible();
-        expect(log).toMatch(/started Echo agent in .*web-ai-connector-bridge-/);
+        expect(log).toMatch(/started Echo agent in .*ultimate-ai-connector-bridge-/);
     });
 
     test('refuses sites the bridge was not started for', async ({ page }) => {

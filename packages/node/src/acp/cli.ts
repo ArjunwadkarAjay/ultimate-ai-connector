@@ -1,19 +1,19 @@
 /**
- * web-ai-connector-acp: web-ai-connector as an Agent Client Protocol (ACP) agent over stdio.
+ * ultimate-ai-connector-acp: ultimate-ai-connector as an Agent Client Protocol (ACP) agent over stdio.
  *
- *   web-ai-connector-acp                                   on-device model sized for this computer
- *   web-ai-connector-acp --family qwen                     one family's lineup
- *   web-ai-connector-acp --model smollm2-360m-instruct     a specific model (catalog id, HF repo, URL, file)
- *   web-ai-connector-acp --tier-models 0=smollm2-135m-instruct,4=qwen2.5-7b-instruct
- *   web-ai-connector-acp --byok anthropic --model <model>  the user's API key (ANTHROPIC_API_KEY)
- *   web-ai-connector-acp --byok openai --model <model>     (OPENAI_API_KEY; OPENAI_BASE_URL for compatible servers)
- *   web-ai-connector-acp --byok openai-compatible --base-url http://localhost:11434/v1 --model llama3.2
+ *   ultimate-ai-connector-acp                                   on-device model sized for this computer
+ *   ultimate-ai-connector-acp --family qwen                     one family's lineup
+ *   ultimate-ai-connector-acp --model smollm2-360m-instruct     a specific model (catalog id, HF repo, URL, file)
+ *   ultimate-ai-connector-acp --tier-models 0=smollm2-135m-instruct,4=qwen2.5-7b-instruct
+ *   ultimate-ai-connector-acp --byok anthropic --model <model>  the user's API key (ANTHROPIC_API_KEY)
+ *   ultimate-ai-connector-acp --byok openai --model <model>     (OPENAI_API_KEY; OPENAI_BASE_URL for compatible servers)
+ *   ultimate-ai-connector-acp --byok openai-compatible --base-url http://localhost:11434/v1 --model llama3.2
  *
  * stdout carries the protocol; everything else is logged to stderr.
  */
 import { Readable, Writable } from 'stream';
-import type { ApiProvider } from '@web-ai-connector/core';
-import { loadAcpSdk } from '@web-ai-connector/core';
+import type { ApiProvider } from '@ultimate-ai-connector/core';
+import { loadAcpSdk } from '@ultimate-ai-connector/core';
 import { NodeEngine, NodeEngineOptions } from '../NodeEngine.js';
 import { createConnectorAgent } from './ConnectorAcpAgent.js';
 import { parseTierModels } from '../utils/tierModels.js';
@@ -26,9 +26,9 @@ export interface CliOptions {
 
 const KEY_ENV: Record<string, string[]> = {
     anthropic: ['ANTHROPIC_API_KEY'],
-    'anthropic-compatible': ['ANTHROPIC_API_KEY', 'WEB_AI_CONNECTOR_API_KEY'],
+    'anthropic-compatible': ['ANTHROPIC_API_KEY', 'ULTIMATE_AI_CONNECTOR_API_KEY'],
     openai: ['OPENAI_API_KEY'],
-    'openai-compatible': ['OPENAI_API_KEY', 'WEB_AI_CONNECTOR_API_KEY'],
+    'openai-compatible': ['OPENAI_API_KEY', 'ULTIMATE_AI_CONNECTOR_API_KEY'],
     gemini: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
     grok: ['XAI_API_KEY'],
 };
@@ -59,15 +59,15 @@ export function parseCli(argv: string[], env: Record<string, string | undefined>
         const modelName = flags.get('model');
         if (!modelName) throw new Error('--byok needs --model <the provider\'s model id>');
         return {
-            title: flags.get('title') ?? `web-ai-connector (${provider})`,
+            title: flags.get('title') ?? `ultimate-ai-connector (${provider})`,
             systemPrompt: flags.get('system-prompt'),
             engine: { forceEngine: 'http-api', apiConfig: { provider, apiKey, baseUrl, modelName }, logger: false },
         };
     }
-    if (env.WEB_AI_CONNECTOR_TASKS_CACHE_DIR === undefined && flags.get('cache-dir')) env.WEB_AI_CONNECTOR_TASKS_CACHE_DIR = flags.get('cache-dir');
-    if (flags.get('cache-dir')) env.WEB_AI_CONNECTOR_CACHE_DIR = flags.get('cache-dir');
+    if (env.ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR === undefined && flags.get('cache-dir')) env.ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR = flags.get('cache-dir');
+    if (flags.get('cache-dir')) env.ULTIMATE_AI_CONNECTOR_CACHE_DIR = flags.get('cache-dir');
     return {
-        title: flags.get('title') ?? 'web-ai-connector',
+        title: flags.get('title') ?? 'ultimate-ai-connector',
         systemPrompt: flags.get('system-prompt'),
         engine: {
             model: flags.get('model'),
@@ -79,9 +79,9 @@ export function parseCli(argv: string[], env: Record<string, string | undefined>
     };
 }
 
-/** Run `web-ai-connector-acp`: parse flags, start the engine, serve ACP on stdio until the client disconnects. */
+/** Run `ultimate-ai-connector-acp`: parse flags, start the engine, serve ACP on stdio until the client disconnects. */
 export async function runAgentCli(argv: string[] = process.argv.slice(2)): Promise<void> {
-    const log = (message: string) => process.stderr.write(`[web-ai-connector-acp] ${message}\n`);
+    const log = (message: string) => process.stderr.write(`[ultimate-ai-connector-acp] ${message}\n`);
     let options: CliOptions;
     try {
         options = parseCli(argv);

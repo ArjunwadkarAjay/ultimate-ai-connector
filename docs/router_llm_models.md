@@ -4,7 +4,7 @@
 These notes describe the earlier design, which picked models with a live Hugging Face search. The current behaviour is documented in [Tier System](./tiers.md) and [Models & Catalog](./models.md).
 :::
 
-web-ai-connector ships with a curated model registry of SLMs that are all **strictly under 1 GB** in memory footprint. These models are automatically selected by the Smart Router based on the device's detected hardware tier.
+ultimate-ai-connector ships with a curated model registry of SLMs that are all **strictly under 1 GB** in memory footprint. These models are automatically selected by the Smart Router based on the device's detected hardware tier.
 
 ## Registered Models
 

@@ -29,7 +29,7 @@ export function createApp(engine: EngineManager = defaultEngine, config: Backend
 
     app.get('/', (_req, res) => {
         res.json({
-            name: 'web-ai-connector Node.js backend',
+            name: 'ultimate-ai-connector Node.js backend',
             endpoints: {
                 chat: 'POST /api/v1/chat',
                 chatStream: 'POST /api/v1/chat/stream',

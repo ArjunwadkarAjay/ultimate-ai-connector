@@ -25,7 +25,7 @@ export interface ApiConfig {
 /**
  * An AI agent reached through the Agent Client Protocol (ACP): a coding agent the user runs
  * locally (OpenCode, Codex, Claude Code, Gemini CLI, Copilot CLI, Pi, …) or any ACP agent.
- * Node starts it directly; browsers reach it through the local bridge (`npx @web-ai-connector/bridge`).
+ * Node starts it directly; browsers reach it through the local bridge (`npx @ultimate-ai-connector/bridge`).
  */
 export interface AgentConfig {
     /** A known agent ('opencode', 'codex', 'claude', 'gemini', 'copilot', 'pi', 'on-device', 'byok') or a name from the bridge. */
@@ -38,7 +38,7 @@ export interface AgentConfig {
     cwd?: string;
     /** Browser: the bridge address. Default ws://127.0.0.1:7457 */
     bridgeUrl?: string;
-    /** Browser: the pairing code the bridge printed (or read from a #web-ai-connector-pair= link). */
+    /** Browser: the pairing code the bridge printed (or read from a #ultimate-ai-connector-pair= link). */
     pairingCode?: string;
     /** MCP servers to give the agent for this session (ACP `mcpServers`). */
     mcpServers?: unknown[];

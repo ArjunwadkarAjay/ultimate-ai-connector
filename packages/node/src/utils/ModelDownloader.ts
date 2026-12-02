@@ -5,7 +5,7 @@ import { createHash } from 'crypto';
 import { Readable, Transform } from 'stream';
 import { pipeline } from 'stream/promises';
 import type { ReadableStream as WebReadableStream } from 'stream/web';
-import { InitializeProgress } from '@web-ai-connector/core';
+import { InitializeProgress } from '@ultimate-ai-connector/core';
 
 export interface ModelDownloadOptions {
     onProgress?: (info: InitializeProgress) => void;
@@ -13,7 +13,7 @@ export interface ModelDownloadOptions {
     sha256?: string;
     /** Expected size in bytes, used to detect truncated downloads. */
     sizeBytes?: number;
-    /** Cache directory. Default: $WEB_AI_CONNECTOR_CACHE_DIR or ~/.cache/web-ai-connector/models */
+    /** Cache directory. Default: $ULTIMATE_AI_CONNECTOR_CACHE_DIR or ~/.cache/ultimate-ai-connector/models */
     cacheDir?: string;
     /** Allow plain http:// URLs (off by default; only for local mirrors and tests). */
     allowInsecureHttp?: boolean;
@@ -23,7 +23,7 @@ export interface ModelDownloadOptions {
 }
 
 export function defaultModelCacheDir(): string {
-    return process.env.WEB_AI_CONNECTOR_CACHE_DIR || path.join(os.homedir(), '.cache', 'web-ai-connector', 'models');
+    return process.env.ULTIMATE_AI_CONNECTOR_CACHE_DIR || path.join(os.homedir(), '.cache', 'ultimate-ai-connector', 'models');
 }
 
 /** Concurrent callers asking for the same file share one download. */

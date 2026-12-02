@@ -5,7 +5,7 @@ async function seedRealStorage(page: Page) {
     await page.evaluate(async () => {
         const webllm = await caches.open('webllm/model');
         await webllm.put('https://huggingface.co/mlc-ai/Llama-3.2-3B-Instruct-q4f16_1-MLC/resolve/main/params_shard_0.bin', new Response(new Uint8Array(3_000_000)));
-        const tasks = await caches.open('web-ai-connector/tasks');
+        const tasks = await caches.open('ultimate-ai-connector/tasks');
         await tasks.put('https://huggingface.co/Xenova/whisper-base/resolve/main/onnx/encoder_model_quantized.onnx', new Response(new Uint8Array(2_000_000)));
         const app = await caches.open('app-shell');
         await app.put('https://app.example/index.html', new Response('keep me'));
@@ -63,13 +63,13 @@ test('models stay site-only by default; sharing is an explicit, remembered choic
     await page.goto('/');
     await openSystem(page);
     await expect(page.getByTestId('storage-summary')).toContainText('Cross-Origin Storage not available in this browser');
-    expect(await page.evaluate(() => localStorage.getItem('web-ai-connector.sharing'))).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('ultimate-ai-connector.sharing'))).toBeNull();
 
     await page.getByTestId('sharing-shared').click();
     await expect(page.getByTestId('storage-message')).toContainText('other sites can reuse them');
-    expect(await page.evaluate(() => localStorage.getItem('web-ai-connector.sharing'))).toBe('shared');
+    expect(await page.evaluate(() => localStorage.getItem('ultimate-ai-connector.sharing'))).toBe('shared');
     await page.getByTestId('sharing-site-only').click();
-    expect(await page.evaluate(() => localStorage.getItem('web-ai-connector.sharing'))).toBe('site-only');
+    expect(await page.evaluate(() => localStorage.getItem('ultimate-ai-connector.sharing'))).toBe('site-only');
 
     await page.getByTestId('storage-persist').click();
     await expect(page.getByTestId('storage-message')).toBeVisible();

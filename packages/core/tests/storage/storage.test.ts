@@ -116,7 +116,7 @@ describe('ModelStorage (browser)', () => {
         expect(report).toMatchObject({ modelsBytes: 1_120_000_365, usageBytes: 2e9, quotaBytes: 10e9, persisted: false, crossOriginStorageAvailable: false });
     });
 
-    it('deletes one model, or all of web-ai-connector\'s, without touching the app\'s own caches', async () => {
+    it('deletes one model, or all of ultimate-ai-connector\'s, without touching the app\'s own caches', async () => {
         const { scope, stores, opfs } = browserScope();
         await seed(scope.caches);
         const storage = new ModelStorage({ scope });

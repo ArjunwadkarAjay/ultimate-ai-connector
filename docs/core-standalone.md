@@ -1,24 +1,24 @@
 # Core Module — Standalone Usage
 
-`@web-ai-connector/core` is the platform-agnostic foundation of web-ai-connector. It contains all shared types, interfaces, the model registry, smart routing logic, and the HTTP API engine — with **zero** platform-specific dependencies.
+`@ultimate-ai-connector/core` is the platform-agnostic foundation of ultimate-ai-connector. It contains all shared types, interfaces, the model registry, smart routing logic, and the HTTP API engine — with **zero** platform-specific dependencies.
 
 ## When to Use Core Directly
 
-Use `@web-ai-connector/core` when you want to:
+Use `@ultimate-ai-connector/core` when you want to:
 
 - **Build a custom engine** by extending `AbstractInferenceEngine`
 - **Use cloud APIs** via the built-in `HttpApiEngine` (OpenAI, Anthropic, Gemini, Grok)
 - **Browse the model registry** to display available models in your UI
 - **Run smart routing logic** with a custom `DeviceProfile` for non-browser/non-Node environments
-- **Import types only** for TypeScript projects that wrap web-ai-connector
+- **Import types only** for TypeScript projects that wrap ultimate-ai-connector
 
 ## Installation
 
 ```bash
-npm install @web-ai-connector/core
+npm install @ultimate-ai-connector/core
 ```
 
-No other web-ai-connector packages are required.
+No other ultimate-ai-connector packages are required.
 
 ---
 
@@ -27,7 +27,7 @@ No other web-ai-connector packages are required.
 The `HttpApiEngine` gives you a unified interface to call OpenAI, Anthropic, Gemini, and Grok APIs with both standard and streaming generation.
 
 ```typescript
-import { HttpApiEngine } from '@web-ai-connector/core';
+import { HttpApiEngine } from '@ultimate-ai-connector/core';
 
 const engine = new HttpApiEngine();
 
@@ -65,7 +65,7 @@ await engine.dispose();
 Inspect the curated models and which ones each tier tries (best first):
 
 ```typescript
-import { DEFAULT_MODEL_CATALOG } from '@web-ai-connector/core';
+import { DEFAULT_MODEL_CATALOG } from '@ultimate-ai-connector/core';
 
 for (const [tier, ids] of Object.entries(DEFAULT_MODEL_CATALOG.tiers.browser)) {
     console.log(`Browser tier ${tier}: ${ids.join(' → ')}`);
@@ -84,8 +84,8 @@ See [Models & Catalog](./models.md) for hosting your own catalog.
 Use the `SmartRouter` directly with a custom `DeviceProfile` for non-standard environments (embedded devices, Electron apps, React Native, etc.):
 
 ```typescript
-import { SmartRouter } from '@web-ai-connector/core';
-import type { DeviceProfile } from '@web-ai-connector/core';
+import { SmartRouter } from '@ultimate-ai-connector/core';
+import type { DeviceProfile } from '@ultimate-ai-connector/core';
 
 // Create a custom device profile
 const profile: DeviceProfile = {
@@ -125,7 +125,7 @@ import {
     InitializeOptions,
     GenerateOptions,
     GenerateResponse
-} from '@web-ai-connector/core';
+} from '@ultimate-ai-connector/core';
 
 class MyCustomEngine extends AbstractInferenceEngine {
     async initialize(options?: InitializeOptions): Promise<void> {
@@ -192,5 +192,5 @@ import type {
 
     // Abstract base class
     AbstractInferenceEngine,
-} from '@web-ai-connector/core';
+} from '@ultimate-ai-connector/core';
 ```

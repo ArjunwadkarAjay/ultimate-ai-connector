@@ -1,8 +1,8 @@
 # Configuration
 
-web-ai-connector is designed to be fully platform-agnostic. It eliminates the need for environment variables in your application logic, favoring strict, object-based configuration that can be passed at runtime.
+ultimate-ai-connector is designed to be fully platform-agnostic. It eliminates the need for environment variables in your application logic, favoring strict, object-based configuration that can be passed at runtime.
 
-`BrowserEngine` and `NodeEngine` select a device tier (browser and Node have separate rules) and load a model from the curated, licence-checked [model catalog](./models.md). In the browser, WebGPU devices use the model's WebLLM/MLC build and everything else uses its GGUF with WASM; Node uses the GGUF with llama.cpp. web-ai-connector does not proxy or host model weights.
+`BrowserEngine` and `NodeEngine` select a device tier (browser and Node have separate rules) and load a model from the curated, licence-checked [model catalog](./models.md). In the browser, WebGPU devices use the model's WebLLM/MLC build and everything else uses its GGUF with WASM; Node uses the GGUF with llama.cpp. ultimate-ai-connector does not proxy or host model weights.
 
 ## Core Configuration Options
 
@@ -111,9 +111,9 @@ There are no default model names: providers retire them often, so `modelName` is
 
 **Keys in browsers:**
 - **Use only the user's own key in a page.** A key in your page's code is visible to every visitor; serve those calls from your server instead.
-- web-ai-connector never stores keys. Whether to remember one (for example in `sessionStorage`) is your app's choice; the playground keeps it in memory unless the user ticks "remember in this tab".
-- Anthropic accepts browser calls only with the opt-in header `anthropic-dangerous-direct-browser-access`, which web-ai-connector sends in browsers only.
-- Some providers refuse browser (CORS) requests. web-ai-connector then explains this instead of reporting a bare network error. In that case, have the user run the [local bridge](./agents.md#bring-your-own-key-without-putting-it-in-the-page) with their key in their environment, so the key never reaches the page.
+- ultimate-ai-connector never stores keys. Whether to remember one (for example in `sessionStorage`) is your app's choice; the playground keeps it in memory unless the user ticks "remember in this tab".
+- Anthropic accepts browser calls only with the opt-in header `anthropic-dangerous-direct-browser-access`, which ultimate-ai-connector sends in browsers only.
+- Some providers refuse browser (CORS) requests. ultimate-ai-connector then explains this instead of reporting a bare network error. In that case, have the user run the [local bridge](./agents.md#bring-your-own-key-without-putting-it-in-the-page) with their key in their environment, so the key never reaches the page.
 
 ## Fallbacks: one engine, several backends
 

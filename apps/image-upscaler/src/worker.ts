@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 // Runs the model off the main thread so the page stays responsive while upscaling.
-import { WebAIConnector } from 'web-ai-connector';
+import { UltimateAIConnector } from 'ultimate-ai-connector';
 
 type Request =
     | { type: 'plan'; model?: string }
@@ -9,13 +9,13 @@ type Request =
 const post = (message: unknown, transfer: Transferable[] = []) => (self as DedicatedWorkerGlobalScope).postMessage(message, transfer);
 
 // One engine runs every task. The app keeps one per model choice ("Auto" lets the engine pick for this device).
-let ai: WebAIConnector | null = null;
+let ai: UltimateAIConnector | null = null;
 let aiModel: string | undefined;
 
-async function engineFor(model: string | undefined): Promise<WebAIConnector> {
+async function engineFor(model: string | undefined): Promise<UltimateAIConnector> {
     if (!ai || aiModel !== model) {
         await ai?.dispose();
-        ai = new WebAIConnector({
+        ai = new UltimateAIConnector({
             logger: false,
             tasks: { 'image-upscale': { model } },
             onProgress: info => post({ type: 'progress', stage: 'download', progress: info.progress, text: info.text }),

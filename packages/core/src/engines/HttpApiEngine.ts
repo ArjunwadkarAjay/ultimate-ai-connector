@@ -243,7 +243,7 @@ export class HttpApiEngine extends AbstractInferenceEngine {
             if ((error as { name?: string })?.name === 'AbortError') throw error;
             const host = (() => { try { return new URL(url).host; } catch { return url; } })();
             const hint = isBrowser()
-                ? ' Some providers do not accept requests from browsers (CORS): use a provider that does, the local bridge\'s "byok" agent (npx @web-ai-connector/bridge), or your own server.'
+                ? ' Some providers do not accept requests from browsers (CORS): use a provider that does, the local bridge\'s "byok" agent (npx @ultimate-ai-connector/bridge), or your own server.'
                 : '';
             throw new Error(`Could not reach ${host}: ${(error as Error)?.message ?? error}.${hint}`);
         }

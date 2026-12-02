@@ -1,5 +1,5 @@
-import type { ResolvedWebGPUModel } from '@web-ai-connector/core';
-import type { ModelSearchSpec } from '@web-ai-connector/core';
+import type { ResolvedWebGPUModel } from '@ultimate-ai-connector/core';
+import type { ModelSearchSpec } from '@ultimate-ai-connector/core';
 import type { ModelRecord } from '@mlc-ai/web-llm';
 
 export interface MlcModelSelection {

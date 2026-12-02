@@ -50,12 +50,12 @@ importers:
 
   apps/image-upscaler:
     dependencies:
-      '@web-ai-connector/browser':
+      '@ultimate-ai-connector/browser':
         specifier: workspace:*
         version: link:../../packages/browser
-      web-ai-connector:
+      ultimate-ai-connector:
         specifier: workspace:*
-        version: link:../../packages/web-ai-connector
+        version: link:../../packages/ultimate-ai-connector
     devDependencies:
       typescript:
         specifier: ^5.3.0
@@ -66,10 +66,10 @@ importers:
 
   apps/nodejs-backend:
     dependencies:
-      '@web-ai-connector/core':
+      '@ultimate-ai-connector/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@web-ai-connector/node':
+      '@ultimate-ai-connector/node':
         specifier: workspace:*
         version: link:../../packages/node
       cors:
@@ -115,10 +115,10 @@ importers:
       '@radix-ui/react-slot':
         specifier: ^1.2.4
         version: 1.5.0(@types/react@19.3.3)(react@19.3.1)
-      '@web-ai-connector/browser':
+      '@ultimate-ai-connector/browser':
         specifier: workspace:*
         version: link:../../packages/browser
-      '@web-ai-connector/core':
+      '@ultimate-ai-connector/core':
         specifier: workspace:*
         version: link:../../packages/core
       class-variance-authority:
@@ -151,9 +151,9 @@ importers:
       tailwindcss-animate:
         specifier: ^1.0.7
         version: 1.0.7(tailwindcss@3.4.19(tsx@4.23.15)(yaml@2.9.1))
-      web-ai-connector:
+      ultimate-ai-connector:
         specifier: workspace:*
-        version: link:../../packages/web-ai-connector
+        version: link:../../packages/ultimate-ai-connector
       xlsx:
         specifier: ^0.18.5
         version: 0.18.5
@@ -209,12 +209,12 @@ importers:
 
   apps/voice-to-text:
     dependencies:
-      '@web-ai-connector/browser':
+      '@ultimate-ai-connector/browser':
         specifier: workspace:*
         version: link:../../packages/browser
-      web-ai-connector:
+      ultimate-ai-connector:
         specifier: workspace:*
-        version: link:../../packages/web-ai-connector
+        version: link:../../packages/ultimate-ai-connector
     devDependencies:
       typescript:
         specifier: ^5.3.0
@@ -243,7 +243,7 @@ importers:
 
   packages/bridge:
     dependencies:
-      '@web-ai-connector/core':
+      '@ultimate-ai-connector/core':
         specifier: workspace:^
         version: link:../core
       ws:
@@ -257,9 +257,22 @@ importers:
         specifier: 8.18.2
         version: 8.18.2
     optionalDependencies:
-      '@web-ai-connector/node':
+      '@ultimate-ai-connector/node':
         specifier: workspace:^
         version: link:../node
+
+  packages/bridge-client:
+    dependencies:
+      '@agentclientprotocol/sdk':
+        specifier: 2.4.0
+        version: 2.4.0(zod@3.25.76)
+    devDependencies:
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
+      ws:
+        specifier: 8.22.2
+        version: 8.22.2
 
   packages/browser:
     dependencies:
@@ -269,7 +282,7 @@ importers:
       '@mlc-ai/web-llm':
         specifier: ^0.2.80
         version: 0.2.89
-      '@web-ai-connector/core':
+      '@ultimate-ai-connector/core':
         specifier: workspace:^
         version: link:../core
       '@wllama/wllama':
@@ -281,6 +294,9 @@ importers:
       '@agentclientprotocol/sdk':
         specifier: 2.4.0
         version: 2.4.0(zod@3.25.76)
+      '@ultimate-ai-connector/bridge-client':
+        specifier: workspace:^
+        version: link:../bridge-client
       zod:
         specifier: ^3.25.76
         version: 3.25.76
@@ -297,23 +313,23 @@ importers:
       '@huggingface/transformers':
         specifier: ^4.3.2
         version: 4.3.2(@types/node@20.19.43)
-      '@web-ai-connector/core':
+      '@ultimate-ai-connector/core':
         specifier: workspace:^
         version: link:../core
       node-llama-cpp:
         specifier: ^3.0.0
         version: 3.22.4(typescript@5.9.3)
 
-  packages/web-ai-connector:
+  packages/ultimate-ai-connector:
     dependencies:
-      '@web-ai-connector/core':
+      '@ultimate-ai-connector/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
-      '@web-ai-connector/browser':
+      '@ultimate-ai-connector/browser':
         specifier: workspace:*
         version: link:../browser
-      '@web-ai-connector/node':
+      '@ultimate-ai-connector/node':
         specifier: workspace:*
         version: link:../node
 

@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { DeviceProfile } from '@web-ai-connector/core';
+import type { DeviceProfile } from '@ultimate-ai-connector/core';
 
 export class FakeRawImage {
     constructor(public data: Uint8ClampedArray, public width: number, public height: number, public channels: number) {}

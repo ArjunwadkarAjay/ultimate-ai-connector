@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 // Speech recognition off the main thread, so recording and the page stay responsive.
-import { WebAIConnector } from 'web-ai-connector';
+import { UltimateAIConnector } from 'ultimate-ai-connector';
 
 type Request =
     | { type: 'plan'; model?: string }
@@ -9,13 +9,13 @@ type Request =
 const post = (message: unknown) => (self as DedicatedWorkerGlobalScope).postMessage(message);
 
 // One engine runs every task; this app only uses speech-to-text, so no text model is ever downloaded.
-let ai: WebAIConnector | null = null;
+let ai: UltimateAIConnector | null = null;
 let aiModel: string | undefined;
 
-async function engineFor(model: string | undefined): Promise<WebAIConnector> {
+async function engineFor(model: string | undefined): Promise<UltimateAIConnector> {
     if (!ai || aiModel !== model) {
         await ai?.dispose();
-        ai = new WebAIConnector({
+        ai = new UltimateAIConnector({
             logger: false,
             tasks: { 'speech-to-text': { model } },
             onProgress: info => post({ type: 'progress', progress: info.progress, text: info.text }),

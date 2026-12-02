@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { WebAIConnector, InitializeProgress } from 'web-ai-connector';
+import { UltimateAIConnector, InitializeProgress } from 'ultimate-ai-connector';
 import {
   TerminalSquare, MessageSquare, Cpu, Settings, Power, Menu, X, Layers, Zap, Activity, Sparkles, Gauge
 } from 'lucide-react';
@@ -115,7 +115,7 @@ function App() {
     setInitProgress({ progress: 0, text: 'Connecting to device...' });
     updateStatus('Initializing System...', 'info');
     try {
-      const initEngine = new WebAIConnector({
+      const initEngine = new UltimateAIConnector({
         family: selectedFamily === 'auto' ? undefined : selectedFamily,
         prioritizeSpeed: prioritizeSpeed,
         model: customModel.trim() || undefined,
@@ -279,7 +279,7 @@ function App() {
             <div className="bg-primary text-primary-foreground w-7 h-7 flex items-center justify-center rounded-md shadow-sm">
               <span className="font-bold text-lg leading-none" style={{ fontFamily: 'Georgia, serif', marginTop: '-2px' }}>µ</span>
             </div>
-            <h2 className="text-lg font-bold tracking-tight">web-ai-connector</h2>
+            <h2 className="text-lg font-bold tracking-tight">ultimate-ai-connector</h2>
           </div>
           <p className="text-primary text-[10px] font-bold uppercase tracking-widest mb-2">One API for every AI</p>
           <p className="text-[11px] text-muted-foreground leading-relaxed italic pr-2">

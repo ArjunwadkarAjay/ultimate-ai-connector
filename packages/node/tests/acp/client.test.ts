@@ -29,7 +29,7 @@ describe('AcpClientEngine (Node, agent as a subprocess)', () => {
         const engine = new AcpClientEngine();
         await engine.initialize({ agent: echoAgent });
         const reply = (await engine.generate('where')).content;
-        expect(reply).toMatch(/web-ai-connector-agent-/);
+        expect(reply).toMatch(/ultimate-ai-connector-agent-/);
         await engine.dispose();
         const chosen = new AcpClientEngine();
         await chosen.initialize({ agent: { ...echoAgent, cwd: '/srv/project', keepSession: true } });
@@ -48,10 +48,10 @@ describe('AcpClientEngine (Node, agent as a subprocess)', () => {
         await expect(crashing.initialize({ agent: { ...echoAgent, args: [...echoAgent.args, 'crash'] } })).rejects.toThrow(/Could not start/);
     });
 
-    it('talks to web-ai-connector itself over ACP (agent ↔ agent)', async () => {
+    it('talks to ultimate-ai-connector itself over ACP (agent ↔ agent)', async () => {
         const engine = new AcpClientEngine();
-        await engine.initialize({ agent: { command: process.execPath, args: [path.join(here, 'fixtures/fake-web-ai-connector-agent.mjs')], keepSession: true } });
-        expect(engine.getAgentInfo()).toMatchObject({ name: 'web-ai-connector', title: 'Fake agent' });
+        await engine.initialize({ agent: { command: process.execPath, args: [path.join(here, 'fixtures/fake-ultimate-ai-connector-agent.mjs')], keepSession: true } });
+        expect(engine.getAgentInfo()).toMatchObject({ name: 'ultimate-ai-connector', title: 'Fake agent' });
         expect((await engine.generate('one two')).content).toBe('history=0 ONE TWO ');
         expect((await engine.generate('three')).content).toBe('history=2 THREE ');
         await engine.dispose();

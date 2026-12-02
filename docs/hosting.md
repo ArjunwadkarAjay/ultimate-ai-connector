@@ -17,7 +17,7 @@ Models are not part of the site. Each visitor's browser downloads them from Hugg
 `.github/workflows/pages.yml` builds, tests and deploys the site on every push to `main`. To turn it on:
 
 1. **Enable Pages.** Go to the repository's **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**.
-2. **Push to `main`,** or run the workflow from the **Actions** tab. The docs appear at `https://arjunwadkarajay.github.io/web-ai-connector/` and the apps at `https://arjunwadkarajay.github.io/web-ai-connector/examples/`.
+2. **Push to `main`,** or run the workflow from the **Actions** tab. The docs appear at `https://arjunwadkarajay.github.io/ultimate-ai-connector/` and the apps at `https://arjunwadkarajay.github.io/ultimate-ai-connector/examples/`.
 
 > **Private repositories.** GitHub Pages for a private repository needs a paid plan (GitHub Pro, Team or Enterprise). On the Free plan, make the repository public first. The published site is always public, even when the repository is not.
 
@@ -62,5 +62,5 @@ Build with the base path the host uses. For most hosts that is `BASE_PATH=/ pnpm
 pnpm site
 node tests/apps/serve.mjs             # as GitHub Pages serves it: no headers, service worker path
 node tests/apps/serve.mjs --headers   # as a host with COOP/COEP headers serves it
-# open http://localhost:5180/web-ai-connector/ and http://localhost:5180/web-ai-connector/examples/
+# open http://localhost:5180/ultimate-ai-connector/ and http://localhost:5180/ultimate-ai-connector/examples/
 ```

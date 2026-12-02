@@ -1,14 +1,14 @@
 /**
  * End-to-end inference inside a 2GB / 2 CPU container: starts the example backend, waits for the
  * real model download + load, and checks a real chat completion. Needs network access to
- * huggingface.co, so it only runs when WEB_AI_CONNECTOR_E2E_INFERENCE=1 (CI nightly / manual).
+ * huggingface.co, so it only runs when ULTIMATE_AI_CONNECTOR_E2E_INFERENCE=1 (CI nightly / manual).
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { dockerAvailable, REPO_ROOT } from './docker.js';
 
-const enabled = process.env.WEB_AI_CONNECTOR_E2E_INFERENCE === '1' && dockerAvailable();
-const NAME = 'web-ai-connector-inference-e2e';
+const enabled = process.env.ULTIMATE_AI_CONNECTOR_E2E_INFERENCE === '1' && dockerAvailable();
+const NAME = 'ultimate-ai-connector-inference-e2e';
 const PORT = 3999;
 // Smallest catalog model (~145MB) keeps the test fast while exercising the full stack.
 const MODEL_URL = 'https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q8_0.gguf?download=true';
@@ -29,8 +29,8 @@ describe.skipIf(!enabled)('real inference in a 2GB container', () => {
         execFileSync('docker', [
             'run', '-d', '--name', NAME, '--memory=2g', '--memory-swap=2g', '--cpus=2',
             '-p', `${PORT}:3000`, '-v', `${REPO_ROOT}:${REPO_ROOT}:ro`, '-w', `${REPO_ROOT}/apps/nodejs-backend`,
-            '-e', `MODEL_URL=${MODEL_URL}`, '-e', 'WEB_AI_CONNECTOR_CACHE_DIR=/tmp/models',
-            process.env.WEB_AI_CONNECTOR_TEST_IMAGE ?? 'node:22-slim', 'node', 'dist/index.js',
+            '-e', `MODEL_URL=${MODEL_URL}`, '-e', 'ULTIMATE_AI_CONNECTOR_CACHE_DIR=/tmp/models',
+            process.env.ULTIMATE_AI_CONNECTOR_TEST_IMAGE ?? 'node:22-slim', 'node', 'dist/index.js',
         ]);
         try {
             const base = `http://127.0.0.1:${PORT}`;

@@ -42,7 +42,7 @@ afterAll(() => new Promise<void>(resolve => server.close(() => resolve())));
 
 beforeEach(() => {
     hits = {};
-    cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'web-ai-connector-dl-'));
+    cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ultimate-ai-connector-dl-'));
 });
 
 const opts = (extra = {}) => ({ cacheDir, allowInsecureHttp: true, ...extra });
@@ -88,7 +88,7 @@ describe('ModelDownloader', () => {
     });
 
     it('accepts a bare progress callback (legacy signature) and follows redirects', async () => {
-        process.env.WEB_AI_CONNECTOR_CACHE_DIR = cacheDir;
+        process.env.ULTIMATE_AI_CONNECTOR_CACHE_DIR = cacheDir;
         try {
             expect(defaultModelCacheDir()).toBe(cacheDir);
             const onProgress = vi.fn();
@@ -98,9 +98,9 @@ describe('ModelDownloader', () => {
             expect(fs.readFileSync(file).length).toBe(payload.length);
             expect(hits['/ok/model.gguf']).toBe(1);
         } finally {
-            delete process.env.WEB_AI_CONNECTOR_CACHE_DIR;
+            delete process.env.ULTIMATE_AI_CONNECTOR_CACHE_DIR;
         }
-        expect(defaultModelCacheDir()).toContain(path.join('.cache', 'web-ai-connector', 'models'));
+        expect(defaultModelCacheDir()).toContain(path.join('.cache', 'ultimate-ai-connector', 'models'));
     });
 
     it('deletes the partial file and fails on a checksum mismatch', async () => {

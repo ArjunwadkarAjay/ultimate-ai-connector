@@ -14,7 +14,7 @@ export interface NodeStoredModel {
 }
 
 export function defaultTaskCacheDir(): string {
-    return process.env.WEB_AI_CONNECTOR_TASKS_CACHE_DIR || path.join(os.homedir(), '.cache', 'web-ai-connector', 'tasks');
+    return process.env.ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR || path.join(os.homedir(), '.cache', 'ultimate-ai-connector', 'tasks');
 }
 
 /** Lists and removes models cached on disk by NodeEngine: GGUF text models and ONNX task models. */

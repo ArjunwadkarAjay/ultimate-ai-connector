@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultTaskCacheDir, NodeModelStorage } from '../src/utils/NodeModelStorage.js';
 
 function dirs() {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'web-ai-connector-storage-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ultimate-ai-connector-storage-'));
     const models = path.join(root, 'models');
     const tasks = path.join(root, 'tasks');
     fs.mkdirSync(models);
@@ -46,10 +46,10 @@ describe('NodeModelStorage', () => {
         const storage = new NodeModelStorage({ models: '/nonexistent/a', tasks: '/nonexistent/b' });
         expect(storage.list()).toEqual([]);
         expect(new NodeModelStorage().tasksDir).toBe(defaultTaskCacheDir());
-        expect(defaultTaskCacheDir()).toMatch(/web-ai-connector[\\/]tasks$/);
-        process.env.WEB_AI_CONNECTOR_TASKS_CACHE_DIR = '/srv/t';
+        expect(defaultTaskCacheDir()).toMatch(/ultimate-ai-connector[\\/]tasks$/);
+        process.env.ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR = '/srv/t';
         expect(defaultTaskCacheDir()).toBe('/srv/t');
-        delete process.env.WEB_AI_CONNECTOR_TASKS_CACHE_DIR;
+        delete process.env.ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR;
         expect(new NodeModelStorage().modelsDir).toMatch(/models$/);
     });
 });

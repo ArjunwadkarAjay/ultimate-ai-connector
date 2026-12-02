@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { HttpApiEngine } from '@web-ai-connector/core';
+import { HttpApiEngine } from '@ultimate-ai-connector/core';
 import { BrowserEngine, createBrowserEngine, loadBrowserTransformers } from '../src/BrowserEngine.js';
 import { WebGPUEngine } from '../src/engines/WebGPUEngine.js';
 import { WASMEngine, DEFAULT_WLLAMA_WASM_PATHS, WLLAMA_VERSION } from '../src/engines/WASMEngine.js';
@@ -88,7 +88,7 @@ describe('BrowserEngine with the user\'s local agent (bridge)', () => {
     it('explains how to start the bridge when it is not running, then falls back', async () => {
         emulate(BROWSER_DEVICES[3]);
         const engine = new BrowserEngine({ logger: false, forceEngine: 'acp', agent: { name: 'opencode', pairingCode: 'ABCD-EFGH', bridgeUrl: 'ws://127.0.0.1:1' } });
-        await expect(engine.initialize()).rejects.toThrow(/npx @web-ai-connector\/bridge --allow-origin/);
+        await expect(engine.initialize()).rejects.toThrow(/npx @ultimate-ai-connector\/bridge --allow-origin/);
         // Not running → the user's own API key (bring your own key), same engine object and API.
         const withFallback = new BrowserEngine({
             logger: false, forceEngine: 'acp', agent: { name: 'opencode', pairingCode: 'ABCD-EFGH', bridgeUrl: 'ws://127.0.0.1:1' },

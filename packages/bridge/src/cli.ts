@@ -1,8 +1,8 @@
 /**
- * npx @web-ai-connector/bridge --allow-origin https://app.example.com
+ * npx @ultimate-ai-connector/bridge --allow-origin https://app.example.com
  *
  * Lets that web app use an AI agent installed on this computer (OpenCode, Claude Code, Codex,
- * Gemini CLI, Copilot CLI, Pi, or web-ai-connector) over the Agent Client Protocol.
+ * Gemini CLI, Copilot CLI, Pi, or ultimate-ai-connector) over the Agent Client Protocol.
  */
 import { discoverAgents } from './agents.js';
 import { DEFAULT_BRIDGE_PORT, startBridge } from './server.js';
@@ -17,7 +17,7 @@ export interface BridgeCliOptions {
     pairingCode?: string;
 }
 
-const HELP = `Usage: npx @web-ai-connector/bridge --allow-origin <https://your-app> [options]
+const HELP = `Usage: npx @ultimate-ai-connector/bridge --allow-origin <https://your-app> [options]
 
 Lets a web app you trust use an AI agent installed on this computer.
 
@@ -31,8 +31,8 @@ Options:
   --help                    Show this help.
 
 Agents found automatically: OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI, Pi (when installed),
-on-device models (with @web-ai-connector/node), "byok" (set WEB_AI_CONNECTOR_BYOK_MODEL plus ANTHROPIC_API_KEY or
-OPENAI_API_KEY / OPENAI_BASE_URL), and any listed in ~/.config/web-ai-connector/agents.json.`;
+on-device models (with @ultimate-ai-connector/node), "byok" (set ULTIMATE_AI_CONNECTOR_BYOK_MODEL plus ANTHROPIC_API_KEY or
+OPENAI_API_KEY / OPENAI_BASE_URL), and any listed in ~/.config/ultimate-ai-connector/agents.json.`;
 
 export function parseBridgeCli(argv: string[]): BridgeCliOptions | 'help' {
     const options: BridgeCliOptions = { allowOrigins: [], port: DEFAULT_BRIDGE_PORT, allowMcpServers: false };
@@ -84,7 +84,7 @@ export async function runBridgeCli(argv: string[] = process.argv.slice(2), print
     }
     const agents = await discoverAgents({ only: parsed.agents });
     if (agents.length === 0) {
-        print('No ACP agents found. Install one (for example: npm install -g opencode-ai), or install @web-ai-connector/node for the on-device agent.');
+        print('No ACP agents found. Install one (for example: npm install -g opencode-ai), or install @ultimate-ai-connector/node for the on-device agent.');
     }
     const bridge = await startBridge({
         allowOrigins: parsed.allowOrigins,
@@ -95,10 +95,10 @@ export async function runBridgeCli(argv: string[] = process.argv.slice(2), print
         pairingCode: parsed.pairingCode,
         log: message => print(`· ${message}`),
     });
-    print(`web-ai-connector bridge on ${bridge.url} for ${parsed.allowOrigins.join(', ')}`);
+    print(`ultimate-ai-connector bridge on ${bridge.url} for ${parsed.allowOrigins.join(', ')}`);
     print(`Agents: ${agents.map(a => `${a.displayName} (${a.name})`).join(', ') || 'none'}`);
     print(`Pairing code: ${bridge.pairingCode}`);
-    print(`Or open: ${parsed.allowOrigins[0]}/#web-ai-connector-pair=${bridge.pairingCode}`);
+    print(`Or open: ${parsed.allowOrigins[0]}/#ultimate-ai-connector-pair=${bridge.pairingCode}`);
     print(parsed.workspace ? `Agents work in ${parsed.workspace}` : 'Agents work in a new empty folder per connection (use --workspace to choose one).');
     print('Your browser may ask to allow this site to reach apps on your device: allow it. Press Ctrl+C to stop.');
     return () => bridge.close();

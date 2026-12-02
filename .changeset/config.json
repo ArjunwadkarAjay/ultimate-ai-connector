@@ -1,8 +1,22 @@
 {
   "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
-  "changelog": ["@changesets/changelog-github", { "repo": "ArjunwadkarAjay/web-ai-connector" }],
+  "changelog": [
+    "@changesets/changelog-github",
+    {
+      "repo": "ArjunwadkarAjay/ultimate-ai-connector"
+    }
+  ],
   "commit": false,
-  "fixed": [["@web-ai-connector/core", "@web-ai-connector/browser", "@web-ai-connector/node", "@web-ai-connector/bridge", "web-ai-connector"]],
+  "fixed": [
+    [
+      "@ultimate-ai-connector/core",
+      "@ultimate-ai-connector/bridge-client",
+      "@ultimate-ai-connector/browser",
+      "@ultimate-ai-connector/node",
+      "@ultimate-ai-connector/bridge",
+      "ultimate-ai-connector"
+    ]
+  ],
   "linked": [],
   "access": "public",
   "baseBranch": "main",

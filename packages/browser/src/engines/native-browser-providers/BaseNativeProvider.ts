@@ -1,4 +1,4 @@
-import { GenerateOptions, GenerateResponse } from '@web-ai-connector/core';
+import { GenerateOptions, GenerateResponse } from '@ultimate-ai-connector/core';
 
 /**
  * Abstract base class for browser-native AI providers

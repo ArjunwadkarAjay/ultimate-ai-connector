@@ -44,7 +44,7 @@ test('image generation explains why it is unavailable instead of failing silentl
 });
 
 test('a failed model download is reported in the panel', async ({ page }) => {
-    test.skip(process.env.WEB_AI_CONNECTOR_E2E_INFERENCE === '1', 'only meaningful when the model host is unreachable');
+    test.skip(process.env.ULTIMATE_AI_CONNECTOR_E2E_INFERENCE === '1', 'only meaningful when the model host is unreachable');
     await page.route(/huggingface\.co|hf\.co/, route => route.abort());
     await openStudio(page);
     await page.getByTestId('panel-embeddings').getByRole('button', { name: 'Rank documents' }).click();
@@ -59,8 +59,8 @@ test('a custom Hugging Face model can be chosen per task', async ({ page }) => {
     await expect(page.getByTestId('error-embeddings')).toContainText('is not a task-catalog id, a Hugging Face repo, a folder URL or a local folder');
 });
 
-test.describe('real models (WEB_AI_CONNECTOR_E2E_INFERENCE=1)', () => {
-    test.skip(process.env.WEB_AI_CONNECTOR_E2E_INFERENCE !== '1', 'downloads real models from huggingface.co');
+test.describe('real models (ULTIMATE_AI_CONNECTOR_E2E_INFERENCE=1)', () => {
+    test.skip(process.env.ULTIMATE_AI_CONNECTOR_E2E_INFERENCE !== '1', 'downloads real models from huggingface.co');
     test.setTimeout(15 * 60_000);
 
     test('embeddings rank the relevant document first', async ({ page }) => {

@@ -48,9 +48,9 @@ function normaliseOrigin(origin: string): string {
     }
 }
 
-/** Cache Storage names used by web-ai-connector and the libraries it drives (never touches other caches). */
+/** Cache Storage names used by ultimate-ai-connector and the libraries it drives (never touches other caches). */
 export const MODEL_CACHE_NAMES = {
-    tasks: 'web-ai-connector/tasks',
-    hashes: 'web-ai-connector/hashes',
+    tasks: 'ultimate-ai-connector/tasks',
+    hashes: 'ultimate-ai-connector/hashes',
     webllm: ['webllm/model', 'webllm/config', 'webllm/wasm'],
 } as const;

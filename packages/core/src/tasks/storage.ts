@@ -3,7 +3,7 @@ import { MODEL_CACHE_NAMES, readSharedFile, resolveHubSha256, ResolvedSharing, s
 const MAX_VERIFY_BYTES = 512 * 1024 * 1024;
 
 /**
- * A transformers.js custom cache (`env.customCache`) that keeps files in web-ai-connector's own Cache
+ * A transformers.js custom cache (`env.customCache`) that keeps files in ultimate-ai-connector's own Cache
  * Storage and, only when sharing is enabled, also in Cross-Origin Storage with the allowed origins.
  * Hugging Face LFS files are addressed by the SHA-256 published in their pointer file.
  */

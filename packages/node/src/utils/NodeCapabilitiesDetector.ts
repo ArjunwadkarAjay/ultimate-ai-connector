@@ -1,4 +1,4 @@
-import { AbstractCapabilitiesDetector, DeviceProfile, PerformanceEstimator } from '@web-ai-connector/core';
+import { AbstractCapabilitiesDetector, DeviceProfile, PerformanceEstimator } from '@ultimate-ai-connector/core';
 import { readFileSync } from 'fs';
 import * as os from 'os';
 
@@ -41,10 +41,10 @@ export class NodeCapabilitiesDetector extends AbstractCapabilitiesDetector {
     /**
      * Memory available to this process in GB. Inside Docker/Kubernetes this is the cgroup limit,
      * not the host's RAM (os.totalmem() reports the host and would select models that get OOM-killed).
-     * `WEB_AI_CONNECTOR_MEMORY_GB` overrides detection.
+     * `ULTIMATE_AI_CONNECTOR_MEMORY_GB` overrides detection.
      */
     getMemoryGB(): number {
-        const override = Number(this.system.env.WEB_AI_CONNECTOR_MEMORY_GB);
+        const override = Number(this.system.env.ULTIMATE_AI_CONNECTOR_MEMORY_GB);
         if (Number.isFinite(override) && override > 0) return override;
         const total = this.system.totalMemoryBytes();
         const limit = this.system.constrainedMemoryBytes() ?? readCgroupMemoryLimit(this.system);
@@ -52,9 +52,9 @@ export class NodeCapabilitiesDetector extends AbstractCapabilitiesDetector {
         return effective / GiB;
     }
 
-    /** CPUs available, honouring cgroup CPU quotas (`docker --cpus`). `WEB_AI_CONNECTOR_CPUS` overrides detection. */
+    /** CPUs available, honouring cgroup CPU quotas (`docker --cpus`). `ULTIMATE_AI_CONNECTOR_CPUS` overrides detection. */
     getLogicalCores(): number {
-        const override = Number(this.system.env.WEB_AI_CONNECTOR_CPUS);
+        const override = Number(this.system.env.ULTIMATE_AI_CONNECTOR_CPUS);
         if (Number.isFinite(override) && override >= 1) return Math.floor(override);
         const parallelism = Math.max(1, this.system.availableParallelism());
         const quota = readCgroupCpuQuota(this.system);

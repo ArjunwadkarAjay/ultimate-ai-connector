@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseCli } from '../../src/acp/cli.js';
 
-describe('web-ai-connector-acp options', () => {
+describe('ultimate-ai-connector-acp options', () => {
     it('runs the device-routed model by default, with model choices', () => {
-        expect(parseCli([])).toMatchObject({ title: 'web-ai-connector', engine: { model: undefined, family: undefined, tierModels: undefined, logger: false } });
+        expect(parseCli([])).toMatchObject({ title: 'ultimate-ai-connector', engine: { model: undefined, family: undefined, tierModels: undefined, logger: false } });
         const options = parseCli(['--family', 'qwen', '--tier-models', '0=smollm2-135m-instruct,4=qwen2.5-7b-instruct', '--task-model', 'speech-to-text=whisper-small', '--system-prompt', 'Be brief.', '--title=Team AI']);
         expect(options).toMatchObject({
             title: 'Team AI', systemPrompt: 'Be brief.',
@@ -11,12 +11,12 @@ describe('web-ai-connector-acp options', () => {
         });
         const env: Record<string, string | undefined> = {};
         parseCli(['--model', 'smollm2-360m-instruct', '--cache-dir', '/models'], env);
-        expect(env).toEqual({ WEB_AI_CONNECTOR_TASKS_CACHE_DIR: '/models', WEB_AI_CONNECTOR_CACHE_DIR: '/models' });
+        expect(env).toEqual({ ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR: '/models', ULTIMATE_AI_CONNECTOR_CACHE_DIR: '/models' });
     });
 
     it('uses the user\'s API key from the environment with --byok', () => {
         expect(parseCli(['--byok', 'anthropic', '--model', 'claude-x'], { ANTHROPIC_API_KEY: 'sk-ant' })).toEqual({
-            title: 'web-ai-connector (anthropic)', systemPrompt: undefined,
+            title: 'ultimate-ai-connector (anthropic)', systemPrompt: undefined,
             engine: { forceEngine: 'http-api', apiConfig: { provider: 'anthropic', apiKey: 'sk-ant', baseUrl: undefined, modelName: 'claude-x' }, logger: false },
         });
         expect(parseCli(['--byok', 'openai-compatible', '--base-url', 'http://localhost:11434/v1', '--model', 'llama3.2'], {}).engine.apiConfig)

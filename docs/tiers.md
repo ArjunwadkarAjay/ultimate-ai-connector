@@ -1,12 +1,12 @@
 # Tier System
 
-web-ai-connector sorts every device into a tier from 0 to 4. Each tier has an ordered list of models in the [model catalog](./models.md). The router tries them best-first and loads the first one that fits the device's memory.
+ultimate-ai-connector sorts every device into a tier from 0 to 4. Each tier has an ordered list of models in the [model catalog](./models.md). The router tries them best-first and loads the first one that fits the device's memory.
 
 Browsers and Node have **different rules**, because a browser tab and a server process have very different memory models.
 
 ## Browser tiers
 
-Browsers expose very little hardware information. `navigator.deviceMemory` is rounded and **capped at 8**, and Safari and Firefox do not expose it at all (web-ai-connector assumes 4 GB). Memory alone can therefore only reach tier 2; WebGPU decides tiers 3 and 4.
+Browsers expose very little hardware information. `navigator.deviceMemory` is rounded and **capped at 8**, and Safari and Firefox do not expose it at all (ultimate-ai-connector assumes 4 GB). Memory alone can therefore only reach tier 2; WebGPU decides tiers 3 and 4.
 
 | Tier | Device | Rule | First choice (fallbacks follow) | Engine |
 |:---:|---|---|---|---|
@@ -30,9 +30,9 @@ Node reads the **container memory limit** (cgroup v1/v2 via `process.constrained
 | 3 | ≤ ~11.4 GB | Qwen2.5 7B (Phi-3.5 mini at 6 GB) |
 | 4 | larger | Llama 3.1 8B |
 
-You can override detection with `WEB_AI_CONNECTOR_MEMORY_GB` and `WEB_AI_CONNECTOR_CPUS`.
+You can override detection with `ULTIMATE_AI_CONNECTOR_MEMORY_GB` and `ULTIMATE_AI_CONNECTOR_CPUS`.
 
-The exact expectations for every device class are in [`tests/fixtures/device-matrix.ts`](https://github.com/ArjunwadkarAjay/web-ai-connector/blob/main/tests/fixtures/device-matrix.ts). Unit, container and browser tests all check against it; see [Testing](./testing.md).
+The exact expectations for every device class are in [`tests/fixtures/device-matrix.ts`](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/blob/main/tests/fixtures/device-matrix.ts). Unit, container and browser tests all check against it; see [Testing](./testing.md).
 
 ## Signals the browser router uses
 

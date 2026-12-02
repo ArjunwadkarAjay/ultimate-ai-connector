@@ -16,7 +16,7 @@ export default function report(): void {
     const machine = existsSync(path.join(DIR, 'machine.json')) ? JSON.parse(readFileSync(path.join(DIR, 'machine.json'), 'utf8')) : {};
     const s = machine.summary ?? {};
     const lines = [
-        '# web-ai-connector benchmarks',
+        '# ultimate-ai-connector benchmarks',
         '',
         `Machine: tier ${machine.tier} · ${s.browser ?? ''} · GPU ${s.gpu ?? 'unknown'} (${machine.hasWebGPU ? 'hardware WebGPU' : 'no hardware WebGPU'}) · ${s.memoryGB}GB · ${s.cores} cores${machine.cpuThrottle > 1 ? ` · CPU throttled ${machine.cpuThrottle}×` : ''} · ${machine.date}`,
         '',

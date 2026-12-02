@@ -1,5 +1,5 @@
 /**
- * The device matrix: every device class web-ai-connector promises to support, and the tier, model and
+ * The device matrix: every device class ultimate-ai-connector promises to support, and the tier, model and
  * engine the router must pick for it. The same table drives three test layers:
  *
  *   1. Unit tests (vitest)          — real capability detectors with stubbed platform APIs

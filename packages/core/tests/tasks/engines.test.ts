@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_TASK_CATALOG, getTaskModel, TaskUnsupportedError } from '@web-ai-connector/core';
+import { DEFAULT_TASK_CATALOG, getTaskModel, TaskUnsupportedError } from '@ultimate-ai-connector/core';
 import { createTaskEngine, getTaskSupport, ImageGenerator, progressReporter, detectProfile, cosineSimilarity, encodeWav } from '../../src/tasks/index.js';
 import { detector, fakeTransformers, FakeRawImage, gpuProfile } from './fakeTransformers.js';
 

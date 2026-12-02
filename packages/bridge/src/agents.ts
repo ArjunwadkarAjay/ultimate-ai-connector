@@ -2,7 +2,7 @@ import { readFile } from 'fs/promises';
 import { createRequire } from 'module';
 import os from 'os';
 import path from 'path';
-import { AgentDetectionHost, findInstalledAgents } from '@web-ai-connector/core';
+import { AgentDetectionHost, findInstalledAgents } from '@ultimate-ai-connector/core';
 
 /** An agent the bridge can start, as shown to the web page (never the command line). */
 export interface BridgeAgent {
@@ -17,18 +17,18 @@ export function publicAgent(agent: BridgeAgent) {
     return { name: agent.name, displayName: agent.displayName };
 }
 
-/** `web-ai-connector-acp` from @web-ai-connector/node, when it is installed next to the bridge. */
+/** `ultimate-ai-connector-acp` from @ultimate-ai-connector/node, when it is installed next to the bridge. */
 export function connectorAgents(env: Record<string, string | undefined> = process.env, resolve: (id: string) => string = createRequire(import.meta.url).resolve): BridgeAgent[] {
     let bin: string;
     try {
         // The package's main entry is dist/index.js; the agent command sits next to it.
-        bin = path.join(path.dirname(resolve('@web-ai-connector/node')), 'bin', 'web-ai-connector-acp.js');
+        bin = path.join(path.dirname(resolve('@ultimate-ai-connector/node')), 'bin', 'ultimate-ai-connector-acp.js');
     } catch {
         return [];
     }
     const agents: BridgeAgent[] = [{ name: 'on-device', displayName: 'On-device models (this computer)', command: process.execPath, args: [bin] }];
     // Your API key, used from this computer: the key stays in your environment, never in the web page.
-    const model = env.WEB_AI_CONNECTOR_BYOK_MODEL;
+    const model = env.ULTIMATE_AI_CONNECTOR_BYOK_MODEL;
     if (model && env.ANTHROPIC_API_KEY) {
         agents.push({ name: 'byok', displayName: `Your Anthropic key (${model})`, command: process.execPath, args: [bin, '--byok', 'anthropic', '--model', model] });
     } else if (model && (env.OPENAI_API_KEY || env.OPENAI_BASE_URL)) {
@@ -39,8 +39,8 @@ export function connectorAgents(env: Record<string, string | undefined> = proces
     return agents;
 }
 
-/** Agents the user listed in ~/.config/web-ai-connector/agents.json: [{ name, displayName?, command, args? }]. */
-export async function configuredAgents(file = path.join(os.homedir(), '.config', 'web-ai-connector', 'agents.json')): Promise<BridgeAgent[]> {
+/** Agents the user listed in ~/.config/ultimate-ai-connector/agents.json: [{ name, displayName?, command, args? }]. */
+export async function configuredAgents(file = path.join(os.homedir(), '.config', 'ultimate-ai-connector', 'agents.json')): Promise<BridgeAgent[]> {
     let raw: string;
     try {
         raw = await readFile(file, 'utf8');
@@ -64,7 +64,7 @@ export interface DiscoverOptions {
     extra?: BridgeAgent[];
 }
 
-/** Every agent the bridge can offer: installed known agents, WebAIConnector, and configured ones. */
+/** Every agent the bridge can offer: installed known agents, UltimateAIConnector, and configured ones. */
 export async function discoverAgents(options: DiscoverOptions = {}): Promise<BridgeAgent[]> {
     const found = new Map<string, BridgeAgent>();
     for (const agent of await findInstalledAgents(options.host)) found.set(agent.name, agent);

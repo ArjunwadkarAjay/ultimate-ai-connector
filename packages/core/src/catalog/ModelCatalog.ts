@@ -173,7 +173,7 @@ export function getCatalogModel(catalog: ModelCatalog, id: string): CatalogModel
 
 export interface GgufUrlOptions {
     /**
-     * Replace the repository owner with your own Hugging Face organisation, e.g. `web-ai-connector`.
+     * Replace the repository owner with your own Hugging Face organisation, e.g. `ultimate-ai-connector`.
      * Use this after mirroring the catalog's files so downloads only come from accounts you control.
      */
     mirrorOrg?: string;

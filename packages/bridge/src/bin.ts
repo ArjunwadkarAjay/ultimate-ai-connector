@@ -6,6 +6,6 @@ runBridgeCli().then(stop => {
     process.on('SIGINT', shutdown);
     process.on('SIGTERM', shutdown);
 }).catch(error => {
-    console.error(`web-ai-connector-bridge: ${error?.message ?? error}`);
+    console.error(`ultimate-ai-connector-bridge: ${error?.message ?? error}`);
     process.exit(1);
 });

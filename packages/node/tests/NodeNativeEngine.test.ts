@@ -109,7 +109,7 @@ vi.mock('node-llama-cpp', () => ({ getLlama: llama.getLlama, LlamaChatSession: l
 
 import { DEFAULT_PARALLEL_SEQUENCES, NodeNativeEngine, toChatHistory } from '../src/engines/NodeNativeEngine.js';
 
-const modelPath = path.join(os.tmpdir(), 'web-ai-connector-native-engine-test.gguf');
+const modelPath = path.join(os.tmpdir(), 'ultimate-ai-connector-native-engine-test.gguf');
 fs.writeFileSync(modelPath, 'fake');
 
 async function ready() {

@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-const INFERENCE = !!process.env.WEB_AI_CONNECTOR_E2E_INFERENCE;
+const INFERENCE = !!process.env.ULTIMATE_AI_CONNECTOR_E2E_INFERENCE;
 
 /** Block the model hosts, so tests are fast and prove the apps fail gracefully offline. */
 async function blockModelHosts(page: Page) {
@@ -92,7 +92,7 @@ test.describe('image upscaler', () => {
     });
 
     test('upscales a real image (downloads the model)', async ({ page }) => {
-        test.skip(!INFERENCE, 'set WEB_AI_CONNECTOR_E2E_INFERENCE=1');
+        test.skip(!INFERENCE, 'set ULTIMATE_AI_CONNECTOR_E2E_INFERENCE=1');
         test.setTimeout(600_000);
         await openApp(page, './image-upscaler/');
         await page.getByTestId('model').selectOption('swin2sr-lightweight-x2');
@@ -139,7 +139,7 @@ test.describe('voice to text', () => {
     });
 
     test('transcribes real audio and offers subtitles (downloads the model)', async ({ page }) => {
-        test.skip(!INFERENCE, 'set WEB_AI_CONNECTOR_E2E_INFERENCE=1');
+        test.skip(!INFERENCE, 'set ULTIMATE_AI_CONNECTOR_E2E_INFERENCE=1');
         test.setTimeout(600_000);
         await openApp(page, './voice-to-text/');
         await page.getByTestId('model').selectOption('whisper-tiny');

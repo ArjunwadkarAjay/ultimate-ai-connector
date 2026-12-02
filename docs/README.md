@@ -1,6 +1,6 @@
 ---
 home: true
-heroText: web-ai-connector
+heroText: ultimate-ai-connector
 tagline: Universal AI Connector. One API for on-device models, your own API key and the AI agent on your computer, in the browser and in Node.js.
 actionText: Get Started →
 actionLink: /getting-started
@@ -28,7 +28,7 @@ features:
 ## Quick Example
 
 ```typescript
-import { BrowserEngine } from '@web-ai-connector/browser';
+import { BrowserEngine } from '@ultimate-ai-connector/browser';
 
 const ai = new BrowserEngine({
     family: 'llama',            // the Llama lineup: one model per device tier
@@ -46,10 +46,10 @@ console.log(result.content, text, sharper.width);
 
 ## Core Standalone
 
-Use `@web-ai-connector/core` for types, model registry, and the HTTP API engine — without any browser or Node.js dependencies:
+Use `@ultimate-ai-connector/core` for types, model registry, and the HTTP API engine — without any browser or Node.js dependencies:
 
 ```typescript
-import { HttpApiEngine } from '@web-ai-connector/core';
+import { HttpApiEngine } from '@ultimate-ai-connector/core';
 
 const api = new HttpApiEngine();
 await api.initialize({

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TaskRouter } from '@web-ai-connector/core';
+import { TaskRouter } from '@ultimate-ai-connector/core';
 import { createTaskEngine, cropRgb, pasteRgb, planTiles } from '../../src/tasks/index.js';
 import { detector, FakeRawImage, fakeTransformers, gpuProfile } from './fakeTransformers.js';
 

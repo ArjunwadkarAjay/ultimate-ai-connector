@@ -1,7 +1,7 @@
-# web-ai-connector
+# ultimate-ai-connector
 
-[![CI](https://github.com/ArjunwadkarAjay/web-ai-connector/actions/workflows/ci.yml/badge.svg)](https://github.com/ArjunwadkarAjay/web-ai-connector/actions/workflows/ci.yml)
-[![npm version](https://img.shields.io/npm/v/web-ai-connector.svg)](https://www.npmjs.com/package/web-ai-connector)
+[![CI](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/actions/workflows/ci.yml/badge.svg)](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/ultimate-ai-connector.svg)](https://www.npmjs.com/package/ultimate-ai-connector)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 **Universal AI Connector.** One API for on-device models, your users' own API keys, and the AI agent already on their computer, in the browser and in Node.js. The library profiles the device, picks a model that fits from a curated, licence-checked catalog, and runs it on the best available backend: WebGPU, WASM or llama.cpp.
@@ -11,7 +11,7 @@
 - ✅ **Deterministic and safe models**: a pinned catalog (commit SHA + sha256) with one model per device tier, not a live search. Pick a family (`family: 'llama'`) or a model per tier (`tierModels`) ([models](docs/models.md))
 - ✅ **One engine for every task**: text, speech-to-text, TTS, embeddings, image Q&A, detection, upscaling, image generation, video-to-text. Each task has its own device-routed model ([tasks](docs/tasks.md))
 - ✅ **Bring your own key**: Anthropic, OpenAI, Gemini, Grok, or any OpenAI- or Anthropic-compatible server, through the same API
-- ✅ **The user's own agent**: OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI or Pi on their computer, through the open Agent Client Protocol (`npx @web-ai-connector/bridge` for web apps) ([agents](docs/agents.md))
+- ✅ **The user's own agent**: OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI or Pi on their computer, through the open Agent Client Protocol (`npx @ultimate-ai-connector/bridge` for web apps) ([agents](docs/agents.md))
 - ✅ **Private by default**: models are cached only for your site; opt-in sharing via Cross-Origin Storage ([storage](docs/storage.md))
 - ✅ **Bring any model**: a Hugging Face repo, a URL, a local file or a WebLLM id via one `model` option
 - ✅ **Tested on every device class**: unit, real-Chromium and real-Docker device matrices, plus per-tier benchmarks with real models ([testing](docs/testing.md), [benchmarks](docs/benchmarks.md))
@@ -21,17 +21,17 @@
 ## Install
 
 ```bash
-npm install web-ai-connector @web-ai-connector/browser   # web apps: WebGPU + WASM
-npm install web-ai-connector @web-ai-connector/node      # servers: llama.cpp (also Bun, Deno)
-npm install @web-ai-connector/core                       # just the router, catalog and cloud APIs (no native deps)
+npm install ultimate-ai-connector @ultimate-ai-connector/browser   # web apps: WebGPU + WASM
+npm install ultimate-ai-connector @ultimate-ai-connector/node      # servers: llama.cpp (also Bun, Deno)
+npm install @ultimate-ai-connector/core                       # just the router, catalog and cloud APIs (no native deps)
 ```
 
 ## Quick start
 
 ```typescript
-import { WebAIConnector } from 'web-ai-connector';
+import { UltimateAIConnector } from 'ultimate-ai-connector';
 
-const ai = new WebAIConnector();
+const ai = new UltimateAIConnector();
 
 // No initialize() needed: the first call loads a model that fits this device.
 const { content } = await ai.generate('What is a neural network?', { systemPrompt: 'Answer in two sentences.' });
@@ -47,7 +47,7 @@ Serve your page with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin
 ```typescript
 new BrowserEngine({ model: 'bartowski/Llama-3.2-3B-Instruct-GGUF' });                  // any Hugging Face GGUF repo
 new BrowserEngine({ forceEngine: 'http-api', apiConfig: { provider: 'anthropic', apiKey: userKey, modelName: 'claude-sonnet-4-5' } });
-new BrowserEngine({ forceEngine: 'acp', agent: { name: 'opencode', pairingCode } });     // after: npx @web-ai-connector/bridge --allow-origin <your site>
+new BrowserEngine({ forceEngine: 'acp', agent: { name: 'opencode', pairingCode } });     // after: npx @ultimate-ai-connector/bridge --allow-origin <your site>
 new BrowserEngine({ forceEngine: 'acp', agent: { name: 'claude', pairingCode }, apiConfig, fallback: ['http-api', 'device'] }); // try in order
 ```
 
@@ -81,11 +81,12 @@ One pnpm workspace; every package is published to npm separately.
 
 | Path | Package | What it is |
 |---|---|---|
-| `packages/core` | `@web-ai-connector/core` | Engine, router, model catalog, tasks, storage policy, cloud APIs, ACP client |
-| `packages/browser` | `@web-ai-connector/browser` | `BrowserEngine`: WebGPU, WASM, built-in browser AI |
-| `packages/node` | `@web-ai-connector/node` | `NodeEngine` (llama.cpp, ONNX Runtime) and `web-ai-connector-acp` |
-| `packages/bridge` | `@web-ai-connector/bridge` | Lets a web app use the user's local AI agent |
-| `packages/web-ai-connector` | `web-ai-connector` | Entry package: one import for browser or Node |
+| `packages/core` | `@ultimate-ai-connector/core` | Engine, router, model catalog, tasks, storage policy, cloud APIs, ACP client |
+| `packages/browser` | `@ultimate-ai-connector/browser` | `BrowserEngine`: WebGPU, WASM, built-in browser AI |
+| `packages/node` | `@ultimate-ai-connector/node` | `NodeEngine` (llama.cpp, ONNX Runtime) and `ultimate-ai-connector-acp` |
+| `packages/bridge` | `@ultimate-ai-connector/bridge` | Lets a web app use the user's local AI agent |
+| `packages/bridge-client` | `@ultimate-ai-connector/bridge-client` | SDK for any app to find, pair with and prompt the bridge (no inference engines) |
+| `packages/ultimate-ai-connector` | `ultimate-ai-connector` | Entry package: one import for browser or Node |
 | `apps/` | not published | Playground, image upscaler, voice to text, Express backend example |
 | `docs/` | not published | Documentation site (VuePress) |
 | `tests/` | not published | Device matrix, browser e2e, containers, real models, benchmarks |

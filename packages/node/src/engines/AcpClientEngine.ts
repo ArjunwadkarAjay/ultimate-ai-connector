@@ -14,16 +14,16 @@ import {
     KNOWN_AGENTS,
     loadAcpSdk,
     resolveKnownAgent,
-} from '@web-ai-connector/core';
+} from '@ultimate-ai-connector/core';
 
-/** The `web-ai-connector-acp` command of this package, run with the current Node binary. */
+/** The `ultimate-ai-connector-acp` command of this package, run with the current Node binary. */
 export function connectorAgentLaunch(args: string[] = []): AgentLaunch {
-    const bin = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'web-ai-connector-acp.js');
+    const bin = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'ultimate-ai-connector-acp.js');
     return { command: process.execPath, args: [bin, ...args] };
 }
 
 /**
- * How to start the agent: an explicit command, web-ai-connector itself ('on-device' or 'byok'), or a known
+ * How to start the agent: an explicit command, ultimate-ai-connector itself ('on-device' or 'byok'), or a known
  * agent found on this machine. Throws with install help when it is missing.
  */
 export async function resolveAgentLaunch(agent: AgentConfig, host?: AgentDetectionHost): Promise<AgentLaunch> {
@@ -81,7 +81,7 @@ export async function spawnAgent(agent: AgentConfig, host?: AgentDetectionHost):
 
 /** A fresh folder per session, so an agent cannot touch the app's files unless you pass `agent.cwd`. */
 async function temporaryWorkspace(): Promise<string> {
-    return mkdtemp(path.join(os.tmpdir(), 'web-ai-connector-agent-'));
+    return mkdtemp(path.join(os.tmpdir(), 'ultimate-ai-connector-agent-'));
 }
 
 /** forceEngine 'acp' in Node: any ACP agent started as a subprocess. */

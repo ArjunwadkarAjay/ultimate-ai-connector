@@ -25,6 +25,6 @@ body:
   - type: input
     id: version
     attributes:
-      label: web-ai-connector version
+      label: ultimate-ai-connector version
     validations:
       required: true

@@ -1,4 +1,4 @@
-import { AbstractInferenceEngine, GenerateOptions, GenerateResponse, Engine, InitializeOptions } from '@web-ai-connector/core';
+import { AbstractInferenceEngine, GenerateOptions, GenerateResponse, Engine, InitializeOptions } from '@ultimate-ai-connector/core';
 import { WorkerMessenger } from '../utils/WorkerMessenger.js';
 import { resolveSharedModel, SharedOutcome } from '../utils/sharedModelLoader.js';
 import { 
@@ -6,7 +6,7 @@ import {
     DEFAULT_CONTEXT_SIZE, 
     DEFAULT_KV_CACHE_DTYPE,
     DEFAULT_FLASH_ATTENTION
-} from '@web-ai-connector/core';
+} from '@ultimate-ai-connector/core';
 
 /** wllama version the default CDN wasm URLs point at. Must match the installed @wllama/wllama. */
 export const WLLAMA_VERSION = '2.3.7';

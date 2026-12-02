@@ -1,4 +1,4 @@
-import type { DeviceTier } from '@web-ai-connector/core';
+import type { DeviceTier } from '@ultimate-ai-connector/core';
 
 /** Parse "0=smollm2-360m-instruct,4=owner/repo" (used by TIER_MODELS and `--tier-models`). */
 export function parseTierModels(value: string | undefined, label = 'TIER_MODELS'): Partial<Record<DeviceTier, string>> | undefined {

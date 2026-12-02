@@ -28,7 +28,7 @@ Every case also records:
 - **Cached load**: a second load from the browser's cache (OPFS / Cache Storage), with no network.
 - **Peak memory**: from `performance.measureUserAgentSpecificMemory()`, which needs cross-origin isolation (the playground has it). It includes reserved WASM memory and excludes GPU memory.
 
-Inputs are public files in `Xenova/transformers.js-docs` on Hugging Face. Set `WEB_AI_CONNECTOR_BENCH_INPUTS` to serve them yourself.
+Inputs are public files in `Xenova/transformers.js-docs` on Hugging Face. Set `ULTIMATE_AI_CONNECTOR_BENCH_INPUTS` to serve them yourself.
 
 ### Budgets
 
@@ -68,8 +68,8 @@ From the repository root:
 pnpm bench                                             # this machine, headless Chromium
 pnpm bench:phone                                       # 4× CPU throttling ≈ a mid-range phone (reported, never failed)
 pnpm bench:gpu                                         # your installed Chrome, headed, with its real GPU (tiers 3–4)
-WEB_AI_CONNECTOR_BENCH_ONLY=text,speech-to-text pnpm bench     # a subset: category, model id or case id
-WEB_AI_CONNECTOR_BENCH_INPUTS=https://my-cdn/inputs/ pnpm bench  # self-hosted jfk.wav and cats.jpg
+ULTIMATE_AI_CONNECTOR_BENCH_ONLY=text,speech-to-text pnpm bench     # a subset: category, model id or case id
+ULTIMATE_AI_CONNECTOR_BENCH_INPUTS=https://my-cdn/inputs/ pnpm bench  # self-hosted jfk.wav and cats.jpg
 ```
 
 The first run downloads every model (several GB). It needs `huggingface.co`, its download host (`us.aws.cdn.hf.co`) and `cdn.jsdelivr.net`, which serves the wllama WASM binaries.

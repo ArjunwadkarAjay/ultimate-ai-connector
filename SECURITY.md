@@ -6,7 +6,7 @@ Security fixes go into the latest published release (currently the `0.1.x` beta 
 
 ## Reporting a vulnerability
 
-**Please do not open a public issue.** Report privately through [GitHub Security Advisories](https://github.com/ArjunwadkarAjay/web-ai-connector/security/advisories/new). Include steps to reproduce, the affected package and version, and the impact.
+**Please do not open a public issue.** Report privately through [GitHub Security Advisories](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/security/advisories/new). Include steps to reproduce, the affected package and version, and the impact.
 
 You can expect an acknowledgement within 3 working days and a fix or mitigation plan within 14 days for confirmed issues. We will credit you in the advisory unless you prefer otherwise.
 

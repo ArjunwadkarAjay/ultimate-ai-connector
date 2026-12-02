@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { HttpApiEngine } from '@web-ai-connector/core';
+import { HttpApiEngine } from '@ultimate-ai-connector/core';
 import { createNodeEngine, loadNodeTransformers, NodeEngine } from '../src/NodeEngine.js';
 import { NodeNativeEngine } from '../src/engines/NodeNativeEngine.js';
 import { NodeCapabilitiesDetector, NodeSystemInfo } from '../src/utils/NodeCapabilitiesDetector.js';

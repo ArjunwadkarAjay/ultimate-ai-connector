@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
-import type { ChatMessage, GenerateOptions, InitializeProgress } from '@web-ai-connector/core';
-import { loadAcpSdk } from '@web-ai-connector/core';
+import type { ChatMessage, GenerateOptions, InitializeProgress } from '@ultimate-ai-connector/core';
+import { loadAcpSdk } from '@ultimate-ai-connector/core';
 
 /** The parts of NodeEngine the agent uses (a fake can stand in for tests). */
 export interface AgentEngine {
@@ -27,7 +27,7 @@ interface SessionState {
 }
 
 /**
- * web-ai-connector as an ACP agent: an editor or any ACP client sends prompts, and web-ai-connector answers with
+ * ultimate-ai-connector as an ACP agent: an editor or any ACP client sends prompts, and ultimate-ai-connector answers with
  * its device-routed model (or the user's API key in `--byok` mode). Images are captioned and audio
  * is transcribed on the device, then given to the text model as context.
  */
@@ -36,14 +36,14 @@ export async function createConnectorAgent(engine: AgentEngine, options: Connect
     const sessions = new Map<string, SessionState>();
     const log = options.log ?? (() => undefined);
 
-    return acp.agent({ name: 'web-ai-connector' })
+    return acp.agent({ name: 'ultimate-ai-connector' })
         .onRequest(acp.methods.agent.initialize, async () => ({
             protocolVersion: acp.PROTOCOL_VERSION,
             agentCapabilities: {
                 loadSession: false,
                 promptCapabilities: { image: Boolean(engine.caption), audio: Boolean(engine.transcribe), embeddedContext: true },
             },
-            agentInfo: { name: 'web-ai-connector', title: options.title ?? 'web-ai-connector', version: options.version ?? '0.1.0' },
+            agentInfo: { name: 'ultimate-ai-connector', title: options.title ?? 'ultimate-ai-connector', version: options.version ?? '0.1.0' },
             authMethods: [],
         }))
         .onRequest(acp.methods.agent.session.new, async () => {

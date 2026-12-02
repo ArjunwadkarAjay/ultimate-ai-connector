@@ -59,9 +59,9 @@ function fakeSocketClass(behaviour: 'agent' | 'refuse' | 'error') {
 }
 
 describe('bridge client', () => {
-    it('reads the pairing code from a #web-ai-connector-pair link', () => {
-        expect(pairingCodeFromLocation({ hash: '#web-ai-connector-pair=AB12-CD34' })).toBe('AB12-CD34');
-        expect(pairingCodeFromLocation({ hash: '#tab=x&web-ai-connector-pair=XY' })).toBe('XY');
+    it('reads the pairing code from a #ultimate-ai-connector-pair link', () => {
+        expect(pairingCodeFromLocation({ hash: '#ultimate-ai-connector-pair=AB12-CD34' })).toBe('AB12-CD34');
+        expect(pairingCodeFromLocation({ hash: '#tab=x&ultimate-ai-connector-pair=XY' })).toBe('XY');
         expect(pairingCodeFromLocation({ hash: '' })).toBeUndefined();
         expect(pairingCodeFromLocation(undefined)).toBeUndefined();
     });
@@ -76,8 +76,8 @@ describe('bridge client', () => {
     });
 
     it('explains why it cannot connect', async () => {
-        await expect(bridgeTransport({ name: 'x', pairingCode: 'C' }, { WebSocket: fakeSocketClass('refuse').FakeSocket })).rejects.toThrow('The web-ai-connector bridge refused the connection: Wrong or missing pairing code. Start it on this computer with: npx @web-ai-connector/bridge');
-        await expect(bridgeTransport({ name: 'x', pairingCode: 'C' }, { WebSocket: fakeSocketClass('error').FakeSocket })).rejects.toThrow(/Could not connect to the web-ai-connector bridge at ws:\/\/127\.0\.0\.1:7457/);
+        await expect(bridgeTransport({ name: 'x', pairingCode: 'C' }, { WebSocket: fakeSocketClass('refuse').FakeSocket })).rejects.toThrow('The ultimate-ai-connector bridge refused the connection: Wrong or missing pairing code. Start it on this computer with: npx @ultimate-ai-connector/bridge');
+        await expect(bridgeTransport({ name: 'x', pairingCode: 'C' }, { WebSocket: fakeSocketClass('error').FakeSocket })).rejects.toThrow(/Could not connect to the ultimate-ai-connector bridge at ws:\/\/127\.0\.0\.1:7457/);
         await expect(bridgeTransport({ pairingCode: 'C' }, { WebSocket: fakeSocketClass('agent').FakeSocket })).rejects.toThrow('choose an agent by name');
         await expect(bridgeTransport({ name: 'x' }, { WebSocket: fakeSocketClass('agent').FakeSocket })).rejects.toThrow('Enter the pairing code');
         await expect(bridgeTransport({ name: 'x', pairingCode: 'C' }, { WebSocket: undefined })).rejects.toThrow(/WebSocket is not available|bridge/);
@@ -86,7 +86,7 @@ describe('bridge client', () => {
     it('finds the bridge and its agents without ever throwing', async () => {
         const ok = vi.fn(async (url: string, init?: any) => {
             if (url.endsWith('/health')) return new Response('{}');
-            return init?.headers?.['X-Web-AI-Connector-Pairing'] === 'GOOD' ? new Response(JSON.stringify({ agents: [{ name: 'opencode', displayName: 'OpenCode' }] })) : new Response('{}', { status: 401 });
+            return init?.headers?.['X-Ultimate-AI-Connector-Pairing'] === 'GOOD' ? new Response(JSON.stringify({ agents: [{ name: 'opencode', displayName: 'OpenCode' }] })) : new Response('{}', { status: 401 });
         });
         expect(await findLocalBridge({ fetcher: ok as any, pairingCode: 'GOOD' })).toEqual({ available: true, paired: true, agents: [{ name: 'opencode', displayName: 'OpenCode' }] });
         expect(ok.mock.calls[0][0]).toBe('http://127.0.0.1:7457/health');

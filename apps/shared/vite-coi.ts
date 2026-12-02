@@ -17,7 +17,7 @@ export const crossOriginIsolationHeaders = {
 // Typed loosely: each app may resolve its own copy of Vite, whose Plugin types are not interchangeable.
 export function crossOriginIsolation(): any {
     return {
-        name: 'web-ai-connector-cross-origin-isolation',
+        name: 'ultimate-ai-connector-cross-origin-isolation',
         config: () => ({ server: { headers: crossOriginIsolationHeaders }, preview: { headers: crossOriginIsolationHeaders } }),
         generateBundle() {
             this.emitFile({

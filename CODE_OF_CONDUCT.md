@@ -6,6 +6,6 @@ In short: be respectful and inclusive, assume good intent, give constructive fee
 
 ## Reporting
 
-Report unacceptable behaviour privately to the maintainers through a [GitHub Security Advisory](https://github.com/ArjunwadkarAjay/web-ai-connector/security/advisories/new) marked "Code of Conduct", or by contacting a maintainer directly. All reports are reviewed promptly and kept confidential.
+Report unacceptable behaviour privately to the maintainers through a [GitHub Security Advisory](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/security/advisories/new) marked "Code of Conduct", or by contacting a maintainer directly. All reports are reviewed promptly and kept confidential.
 
 Maintainers may remove, edit or reject contributions that do not follow this code, and may temporarily or permanently ban contributors for repeated or severe violations, following the Contributor Covenant enforcement guidelines.

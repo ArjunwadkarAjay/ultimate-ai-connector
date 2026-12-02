@@ -1,16 +1,16 @@
 # API Reference
 
-The primary goal of web-ai-connector is to keep your code clean and platform-agnostic. `BrowserEngine`, `NodeEngine` and `WebAIConnector` (the entry package's name for whichever fits the runtime) are **one engine for every task**: text generation plus speech, vision, embeddings, upscaling and image generation. Each task loads its own model on first use.
+The primary goal of ultimate-ai-connector is to keep your code clean and platform-agnostic. `BrowserEngine`, `NodeEngine` and `UltimateAIConnector` (the entry package's name for whichever fits the runtime) are **one engine for every task**: text generation plus speech, vision, embeddings, upscaling and image generation. Each task loads its own model on first use.
 
 ## Entry Points
 
 | Package | Import | Description |
 |---------|--------|-------------|
-| `web-ai-connector` | `WebAIConnector` | `BrowserEngine` in browsers and workers, `NodeEngine` in Node, Bun and Deno |
-| `@web-ai-connector/browser` | `BrowserEngine` | Every task in the browser (WebGPU / WASM / built-in AI for text, transformers.js for the rest) |
-| `@web-ai-connector/node` | `NodeEngine` | Every task in Node.js (llama.cpp for text, ONNX Runtime for the rest) |
-| `@web-ai-connector/core` | `HttpApiEngine`, `AcpEngine`, `findLocalBridge`, `SmartRouter`, `TaskRouter`, `DEFAULT_MODEL_CATALOG`, `KNOWN_AGENTS`, `toSamples`, … | Platform-agnostic utilities |
-| `@web-ai-connector/bridge` | `npx @web-ai-connector/bridge` | Lets a web page use an agent installed on the user's computer ([agents](./agents.md)) |
+| `ultimate-ai-connector` | `UltimateAIConnector` | `BrowserEngine` in browsers and workers, `NodeEngine` in Node, Bun and Deno |
+| `@ultimate-ai-connector/browser` | `BrowserEngine` | Every task in the browser (WebGPU / WASM / built-in AI for text, transformers.js for the rest) |
+| `@ultimate-ai-connector/node` | `NodeEngine` | Every task in Node.js (llama.cpp for text, ONNX Runtime for the rest) |
+| `@ultimate-ai-connector/core` | `HttpApiEngine`, `AcpEngine`, `findLocalBridge`, `SmartRouter`, `TaskRouter`, `DEFAULT_MODEL_CATALOG`, `KNOWN_AGENTS`, `toSamples`, … | Platform-agnostic utilities |
+| `@ultimate-ai-connector/bridge` | `npx @ultimate-ai-connector/bridge` | Lets a web page use an agent installed on the user's computer ([agents](./agents.md)) |
 
 ---
 

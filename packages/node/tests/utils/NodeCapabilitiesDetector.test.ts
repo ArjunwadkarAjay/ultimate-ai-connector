@@ -63,12 +63,12 @@ describe('NodeCapabilitiesDetector', () => {
         expect(new NodeCapabilitiesDetector(system({ availableParallelism: () => 0 })).getLogicalCores()).toBe(1);
     });
 
-    it('lets WEB_AI_CONNECTOR_MEMORY_GB and WEB_AI_CONNECTOR_CPUS override detection', () => {
-        const detector = new NodeCapabilitiesDetector(system({ env: { WEB_AI_CONNECTOR_MEMORY_GB: '6', WEB_AI_CONNECTOR_CPUS: '3' } }));
+    it('lets ULTIMATE_AI_CONNECTOR_MEMORY_GB and ULTIMATE_AI_CONNECTOR_CPUS override detection', () => {
+        const detector = new NodeCapabilitiesDetector(system({ env: { ULTIMATE_AI_CONNECTOR_MEMORY_GB: '6', ULTIMATE_AI_CONNECTOR_CPUS: '3' } }));
         expect(detector.getMemoryGB()).toBe(6);
         expect(detector.getLogicalCores()).toBe(3);
         expect(detector.getRecommendedThreadCount()).toBe(2);
-        const invalid = new NodeCapabilitiesDetector(system({ env: { WEB_AI_CONNECTOR_MEMORY_GB: 'abc', WEB_AI_CONNECTOR_CPUS: '0' } }));
+        const invalid = new NodeCapabilitiesDetector(system({ env: { ULTIMATE_AI_CONNECTOR_MEMORY_GB: 'abc', ULTIMATE_AI_CONNECTOR_CPUS: '0' } }));
         expect(invalid.getMemoryGB()).toBe(16);
         expect(invalid.getLogicalCores()).toBe(8);
     });

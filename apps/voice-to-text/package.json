@@ -3,15 +3,15 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Example: private speech-to-text in the browser with web-ai-connector",
+  "description": "Example: private speech-to-text in the browser with ultimate-ai-connector",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@web-ai-connector/browser": "workspace:*",
-    "web-ai-connector": "workspace:*"
+    "@ultimate-ai-connector/browser": "workspace:*",
+    "ultimate-ai-connector": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.3.0",

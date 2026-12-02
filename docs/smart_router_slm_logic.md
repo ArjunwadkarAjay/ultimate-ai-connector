@@ -151,7 +151,7 @@ Browsers do not give web pages unlimited access to RAM.
 Why does the website UI freeze when generating text?
 
 - **The Cause:** JavaScript is single-threaded. If model inference runs on the main UI thread, the browser cannot paint frames or register clicks.
-- **The Solution:** The SLM engine **must** be isolated in a **Web Worker**. web-ai-connector's browser engines do this automatically via the `WorkerMessenger` system.
+- **The Solution:** The SLM engine **must** be isolated in a **Web Worker**. ultimate-ai-connector's browser engines do this automatically via the `WorkerMessenger` system.
 - **WebGPU:** GPU-accelerated inference offloads matrix math to the GPU, but the CPU still coordinates. Heavy GPU usage can cause OS-level compositing lag.
 
 ### 3. KV Cache and Context Management
@@ -160,7 +160,7 @@ As conversations grow longer, the KV Cache grows:
 
 - Standard Transformers: KV Cache grows linearly with context length, attention memory grows quadratically.
 - **RWKV/Mamba:** KV Cache is O(1) — constant memory regardless of context length. This is why they are preferred for Tier 0.
-- **Prevention:** web-ai-connector clamps context windows per tier to prevent KV Cache explosion:
+- **Prevention:** ultimate-ai-connector clamps context windows per tier to prevent KV Cache explosion:
     1. Tier 0: 2048 tokens max
     2. Tier 1–2: 4096 tokens max
     3. Tier 3–4: 8192 tokens max

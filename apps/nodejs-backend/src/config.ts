@@ -1,5 +1,5 @@
 import dotenv from 'dotenv';
-import type { ApiConfig, DeviceTier } from '@web-ai-connector/core';
+import type { ApiConfig, DeviceTier } from '@ultimate-ai-connector/core';
 dotenv.config();
 
 function int(name: string, fallback: number): number {
@@ -7,7 +7,7 @@ function int(name: string, fallback: number): number {
     return Number.isFinite(value) ? value : fallback;
 }
 
-import { parseTierModels } from '@web-ai-connector/node';
+import { parseTierModels } from '@ultimate-ai-connector/node';
 export { parseTierModels };
 
 const origins = (process.env.ALLOWED_ORIGINS || '*').split(',').map(s => s.trim()).filter(Boolean);

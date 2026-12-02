@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const packages = ['core', 'browser', 'node', 'bridge', 'web-ai-connector'];
+const packages = ['bridge-client', 'core', 'browser', 'node', 'bridge', 'ultimate-ai-connector'];
 const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' });
 
 const out = mkdtempSync(path.join(tmpdir(), 'wac-pack-'));
@@ -35,12 +35,12 @@ try {
     writeFileSync(path.join(proj, 'package.json'), JSON.stringify({ name: 'smoke', private: true, type: 'module' }));
     run('npm', ['install', '--no-audit', '--no-fund', '--omit=optional', ...tarballs], proj);
 
-    const entries = ['@web-ai-connector/core', '@web-ai-connector/browser', '@web-ai-connector/node', '@web-ai-connector/bridge', 'web-ai-connector'];
+    const entries = ['@ultimate-ai-connector/bridge-client', '@ultimate-ai-connector/core', '@ultimate-ai-connector/browser', '@ultimate-ai-connector/node', '@ultimate-ai-connector/bridge', 'ultimate-ai-connector'];
     for (const spec of entries) {
         const probe = `import(${JSON.stringify(spec)}).then(m => { if (!Object.keys(m).length) throw new Error('no exports'); console.log('ok ${spec}', Object.keys(m).length, 'exports'); })`;
         console.log(run('node', ['--input-type=module', '-e', probe], proj).trim());
     }
-    for (const bin of ['web-ai-connector-bridge', 'web-ai-connector-acp']) {
+    for (const bin of ['ultimate-ai-connector-bridge', 'ultimate-ai-connector-acp']) {
         const p = path.join(proj, 'node_modules', '.bin', bin);
         if (!readFileSync(p, 'utf8')) throw new Error(`missing bin ${bin}`);
         console.log(`ok bin ${bin}`);

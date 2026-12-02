@@ -1,7 +1,7 @@
 {
-    "name": "@web-ai-connector/browser",
+    "name": "@ultimate-ai-connector/browser",
     "version": "0.1.0-beta.2",
-    "description": "web-ai-connector for the web: one engine for text (WebGPU/WASM), speech, vision, embeddings and images, on the device.",
+    "description": "ultimate-ai-connector for the web: one engine for text (WebGPU/WASM), speech, vision, embeddings and images, on the device.",
     "author": "Ajay Arjunwadkar",
     "license": "MIT",
     "type": "module",
@@ -32,12 +32,12 @@
     },
     "repository": {
         "type": "git",
-        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector.git",
+        "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector.git",
         "directory": "packages/browser"
     },
-    "homepage": "https://arjunwadkarajay.github.io/web-ai-connector/",
+    "homepage": "https://arjunwadkarajay.github.io/ultimate-ai-connector/",
     "bugs": {
-        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector/issues"
+        "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector/issues"
     },
     "keywords": [
         "ai",
@@ -47,13 +47,13 @@
         "wasm",
         "browser-ai",
         "local-inference",
-        "web-ai-connector"
+        "ultimate-ai-connector"
     ],
     "engines": {
         "node": ">=20.0.0"
     },
     "dependencies": {
-        "@web-ai-connector/core": "workspace:^",
+        "@ultimate-ai-connector/core": "workspace:^",
         "@mlc-ai/web-llm": "^0.2.80",
         "@wllama/wllama": "2.3.7",
         "@huggingface/transformers": "^4.3.2"

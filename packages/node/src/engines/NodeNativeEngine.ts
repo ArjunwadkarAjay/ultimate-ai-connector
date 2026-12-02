@@ -1,4 +1,4 @@
-import { AbstractInferenceEngine, ChatMessage, GenerateOptions, GenerateResponse, InitializeOptions } from '@web-ai-connector/core';
+import { AbstractInferenceEngine, ChatMessage, GenerateOptions, GenerateResponse, InitializeOptions } from '@ultimate-ai-connector/core';
 import { ModelDownloader } from '../utils/ModelDownloader.js';
 
 /** Max parallel generations (each uses one llama.cpp context sequence). */

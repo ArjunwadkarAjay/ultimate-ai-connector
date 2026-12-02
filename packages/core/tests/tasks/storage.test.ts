@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MODEL_CACHE_NAMES } from '@web-ai-connector/core';
+import { MODEL_CACHE_NAMES } from '@ultimate-ai-connector/core';
 import { createTaskModelCache } from '../../src/tasks/storage.js';
 import { createTaskEngine } from '../../src/tasks/index.js';
 import { fakeCaches, fakeCrossOriginStorage, sha256 } from '../../../../tests/fixtures/fakeBrowserStorage.js';
@@ -17,7 +17,7 @@ async function scopeWith(body: string) {
 }
 
 describe('task model cache (transformers.js custom cache)', () => {
-    it('site-only: keeps everything in web-ai-connector\'s own Cache Storage', async () => {
+    it('site-only: keeps everything in ultimate-ai-connector\'s own Cache Storage', async () => {
         const { scope, stores, cos, fetcher } = await scopeWith('weights');
         const cache = createTaskModelCache({ mode: 'site-only' }, scope, fetcher);
         await cache.put(LFS_URL, new Response('weights'));
@@ -59,7 +59,7 @@ describe('task engines: storage settings', () => {
         try {
             const engine = createTaskEngine('embeddings', { transformers: fake.module, capabilitiesDetector: detector() as any });
             await engine.initialize();
-            expect(fake.pipelines[0].env).toMatchObject({ cacheKey: 'web-ai-connector/tasks', experimental_useCrossOriginStorage: false, useCustomCache: false });
+            expect(fake.pipelines[0].env).toMatchObject({ cacheKey: 'ultimate-ai-connector/tasks', experimental_useCrossOriginStorage: false, useCustomCache: false });
             expect(fake.module.env.cacheKey).toBeUndefined();
             expect(engine.getResolvedConfig()!.storage).toEqual({ sharing: 'site-only', persisted: true });
             expect(persist).toHaveBeenCalled();
@@ -98,19 +98,19 @@ describe('task engines: storage settings', () => {
         expect(fake.pipelines[1].env).toMatchObject({ useFSCache: false, cacheDir: '/tmp/x' });
     });
 
-    it('Node defaults to ~/.cache/web-ai-connector/tasks (or WEB_AI_CONNECTOR_TASKS_CACHE_DIR), not node_modules', async () => {
+    it('Node defaults to ~/.cache/ultimate-ai-connector/tasks (or ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR), not node_modules', async () => {
         const fake = fakeTransformers();
         const engine = createTaskEngine('embeddings', { transformers: fake.module, capabilitiesDetector: detector() as any, platform: 'node' });
         await engine.initialize();
-        expect(String(fake.pipelines[0].env.cacheDir)).toMatch(/\.cache[\\/]web-ai-connector[\\/]tasks$/);
-        process.env.WEB_AI_CONNECTOR_TASKS_CACHE_DIR = '/srv/models';
+        expect(String(fake.pipelines[0].env.cacheDir)).toMatch(/\.cache[\\/]ultimate-ai-connector[\\/]tasks$/);
+        process.env.ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR = '/srv/models';
         try {
             const custom = createTaskEngine('embeddings', { transformers: fake.module, capabilitiesDetector: detector() as any, platform: 'node' });
             await custom.initialize();
             expect(fake.pipelines[1].env.cacheDir).toBe('/srv/models');
             expect(custom.getResolvedConfig()!.storage).toEqual({ sharing: 'site-only', cacheDir: '/srv/models' });
         } finally {
-            delete process.env.WEB_AI_CONNECTOR_TASKS_CACHE_DIR;
+            delete process.env.ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR;
         }
     });
 });

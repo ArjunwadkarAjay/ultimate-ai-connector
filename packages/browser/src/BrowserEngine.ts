@@ -1,4 +1,4 @@
-import { SmartModeEngine, SmartEngineOptions, AbstractInferenceEngine, Engine, HttpApiEngine } from '@web-ai-connector/core';
+import { SmartModeEngine, SmartEngineOptions, AbstractInferenceEngine, Engine, HttpApiEngine } from '@ultimate-ai-connector/core';
 import { BrowserCapabilitiesDetector } from './utils/BrowserCapabilitiesDetector.js';
 import { WebGPUEngine } from './engines/WebGPUEngine.js';
 import { WASMEngine } from './engines/WASMEngine.js';

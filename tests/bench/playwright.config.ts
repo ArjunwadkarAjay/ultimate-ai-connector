@@ -5,11 +5,11 @@ import { defineConfig, devices } from '@playwright/test';
  * Bench tab. Downloads models on first run (needs network).
  *
  *   pnpm bench                                   # this machine, headless Chromium
- *   WEB_AI_CONNECTOR_BENCH_CPU_THROTTLE=4 pnpm bench    # emulate a slow phone CPU (reported, never failed)
- *   WEB_AI_CONNECTOR_BENCH_CHANNEL=chrome HEADED=1 pnpm bench   # your installed Chrome with its real GPU
- *   WEB_AI_CONNECTOR_BENCH_ONLY=text,embeddings pnpm bench      # subset by category or case id
+ *   ULTIMATE_AI_CONNECTOR_BENCH_CPU_THROTTLE=4 pnpm bench    # emulate a slow phone CPU (reported, never failed)
+ *   ULTIMATE_AI_CONNECTOR_BENCH_CHANNEL=chrome HEADED=1 pnpm bench   # your installed Chrome with its real GPU
+ *   ULTIMATE_AI_CONNECTOR_BENCH_ONLY=text,embeddings pnpm bench      # subset by category or case id
  */
-const channel = process.env.WEB_AI_CONNECTOR_BENCH_CHANNEL;
+const channel = process.env.ULTIMATE_AI_CONNECTOR_BENCH_CHANNEL;
 
 export default defineConfig({
     testDir: '.',

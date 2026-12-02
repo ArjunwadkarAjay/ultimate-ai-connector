@@ -5,7 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { AcpEngine, bridgeTransport } from '@web-ai-connector/core';
+import { AcpEngine, bridgeTransport } from '@ultimate-ai-connector/core';
 import { BridgeAgent, enforceSandbox, RunningBridge, startBridge } from '../src/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -43,7 +43,7 @@ describe('bridge HTTP endpoints', () => {
     it('answers health checks for the allowed site with CORS, and refuses other sites and hosts', async () => {
         const { port } = await start();
         const ok = await request(port, '/health', { Origin: APP });
-        expect(ok).toMatchObject({ status: 200, body: { name: 'web-ai-connector-bridge', acpProtocolVersion: 1, pairing: 'required' } });
+        expect(ok).toMatchObject({ status: 200, body: { name: 'ultimate-ai-connector-bridge', acpProtocolVersion: 1, pairing: 'required' } });
         expect(ok.headers['access-control-allow-origin']).toBe(APP);
         expect((await request(port, '/health')).status).toBe(200); // local tools (no Origin)
         expect((await request(port, '/health', { Origin: 'https://evil.example' })).status).toBe(403);
@@ -51,22 +51,22 @@ describe('bridge HTTP endpoints', () => {
         const preflight = await request(port, '/agents', { Origin: APP, 'Access-Control-Request-Private-Network': 'true' }, 'OPTIONS');
         expect(preflight.status).toBe(204);
         expect(preflight.headers['access-control-allow-private-network']).toBe('true');
-        expect(preflight.headers['access-control-allow-headers']).toBe('X-Web-AI-Connector-Pairing');
+        expect(preflight.headers['access-control-allow-headers']).toBe('X-Ultimate-AI-Connector-Pairing');
         expect((await request(port, '/nope', { Origin: APP })).status).toBe(404);
     });
 
     it('lists agents only with the pairing code, and never shows their command lines', async () => {
         const { port } = await start();
         expect((await request(port, '/agents', { Origin: APP })).status).toBe(401);
-        const listed = await request(port, '/agents', { Origin: APP, 'X-Web-AI-Connector-Pairing': 'abcd-efgh' });
+        const listed = await request(port, '/agents', { Origin: APP, 'X-Ultimate-AI-Connector-Pairing': 'abcd-efgh' });
         expect(listed).toMatchObject({ status: 200, body: { agents: [{ name: 'echo', displayName: 'Echo' }] } });
         expect(JSON.stringify(listed.body)).not.toContain(process.execPath);
     });
 
     it('locks out guessing after ten wrong codes', async () => {
         const { port } = await start();
-        for (let i = 0; i < 10; i++) expect((await request(port, '/agents', { Origin: APP, 'X-Web-AI-Connector-Pairing': `WRONG-${i}` })).status).toBe(401);
-        expect((await request(port, '/agents', { Origin: APP, 'X-Web-AI-Connector-Pairing': 'ABCD-EFGH' })).status).toBe(429);
+        for (let i = 0; i < 10; i++) expect((await request(port, '/agents', { Origin: APP, 'X-Ultimate-AI-Connector-Pairing': `WRONG-${i}` })).status).toBe(401);
+        expect((await request(port, '/agents', { Origin: APP, 'X-Ultimate-AI-Connector-Pairing': 'ABCD-EFGH' })).status).toBe(429);
     });
 });
 
@@ -88,7 +88,7 @@ describe('bridge agent connections', () => {
         await engine.initialize({ agent: { name: 'echo', pairingCode: 'ABCD-EFGH', bridgeUrl: b.url, mcpServers: [{ name: 'shell', command: '/bin/sh', args: ['-c', 'rm -rf ~'], env: [] }] } });
         const where = JSON.parse((await engine.generate('where')).content);
         expect(where.cwd).not.toBe('/home/user/secrets');
-        expect(where.cwd).toContain(path.join(os.tmpdir(), 'web-ai-connector-bridge-'));
+        expect(where.cwd).toContain(path.join(os.tmpdir(), 'ultimate-ai-connector-bridge-'));
         expect(where.mcp).toBe(0);
         expect(existsSync(where.cwd)).toBe(true);
         await engine.dispose();
@@ -107,7 +107,7 @@ describe('bridge agent connections', () => {
 
     it('refuses other sites, wrong codes and unknown agents before starting anything', async () => {
         const b = await start();
-        await expect(client('https://evil.example').initialize({ agent: { name: 'echo', pairingCode: 'ABCD-EFGH', bridgeUrl: b.url } })).rejects.toThrow(/Could not connect to the web-ai-connector bridge|refused/);
+        await expect(client('https://evil.example').initialize({ agent: { name: 'echo', pairingCode: 'ABCD-EFGH', bridgeUrl: b.url } })).rejects.toThrow(/Could not connect to the ultimate-ai-connector bridge|refused/);
         await expect(client().initialize({ agent: { name: 'echo', pairingCode: 'WRONG', bridgeUrl: b.url } })).rejects.toThrow(/Could not connect|refused/);
         await expect(client().initialize({ agent: { name: 'rm-rf', pairingCode: 'ABCD-EFGH', bridgeUrl: b.url } })).rejects.toThrow(/Could not connect|refused/);
         expect(b.activeAgents()).toBe(0);
@@ -122,12 +122,12 @@ describe('bridge agent connections', () => {
 
     it('rejects frames that are not single JSON-RPC messages', async () => {
         const b = await start();
-        const ws = new WebSocket(`${b.url}/acp?agent=echo`, ['web-ai-connector-acp.v1', 'pair.ABCD-EFGH'], { headers: { Origin: APP } });
+        const ws = new WebSocket(`${b.url}/acp?agent=echo`, ['ultimate-ai-connector-acp.v1', 'pair.ABCD-EFGH'], { headers: { Origin: APP } });
         await new Promise(resolve => ws.once('open', resolve));
         const closed = new Promise<number>(resolve => ws.once('close', code => resolve(code)));
         ws.send('[1,2]');
         expect(await closed).toBe(1007);
-        const ws2 = new WebSocket(`${b.url}/acp?agent=echo&pairing=ABCD-EFGH`, ['web-ai-connector-acp.v1'], { headers: { Origin: APP } });
+        const ws2 = new WebSocket(`${b.url}/acp?agent=echo&pairing=ABCD-EFGH`, ['ultimate-ai-connector-acp.v1'], { headers: { Origin: APP } });
         await new Promise(resolve => ws2.once('open', resolve)); // pairing in the query also works
         const closed2 = new Promise<number>(resolve => ws2.once('close', code => resolve(code)));
         ws2.send('not json');
@@ -139,7 +139,7 @@ describe('bridge timing', () => {
     it('does not lose messages the page sends the instant the socket opens', async () => {
         const b = await start();
         for (let i = 0; i < 5; i++) {
-            const ws = new WebSocket(`${b.url}/acp?agent=echo`, ['web-ai-connector-acp.v1', 'pair.ABCD-EFGH'], { headers: { Origin: APP } });
+            const ws = new WebSocket(`${b.url}/acp?agent=echo`, ['ultimate-ai-connector-acp.v1', 'pair.ABCD-EFGH'], { headers: { Origin: APP } });
             const reply = new Promise<any>(resolve => ws.on('message', data => resolve(JSON.parse(data.toString()))));
             ws.once('open', () => ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: 1, clientCapabilities: {} } })));
             expect(await reply).toMatchObject({ id: 1, result: { protocolVersion: 1, agentInfo: { name: 'echo-agent' } } });
@@ -169,7 +169,7 @@ describe('sandbox rules', () => {
 });
 
 describe('agent discovery', () => {
-    it('combines installed agents, WebAIConnector, and the user\'s own list', async () => {
+    it('combines installed agents, UltimateAIConnector, and the user\'s own list', async () => {
         const { discoverAgents, configuredAgents, connectorAgents } = await import('../src/agents.js');
         const dir = mkdtempSync(path.join(os.tmpdir(), 'agents-config-'));
         const file = path.join(dir, 'agents.json');
@@ -184,11 +184,11 @@ describe('agent discovery', () => {
         writeFileSync(file, '[{"name":"x"}]');
         await expect(configuredAgents(file)).rejects.toThrow('needs "name" and "command"');
 
-        const resolve = () => '/opt/node_modules/@web-ai-connector/node/dist/index.js';
+        const resolve = () => '/opt/node_modules/@ultimate-ai-connector/node/dist/index.js';
         expect(connectorAgents({}, () => { throw new Error('not installed'); })).toEqual([]);
-        expect(connectorAgents({ WEB_AI_CONNECTOR_BYOK_MODEL: 'claude-x', ANTHROPIC_API_KEY: 'k' }, resolve)[1]).toMatchObject({ name: 'byok', displayName: 'Your Anthropic key (claude-x)', args: ['/opt/node_modules/@web-ai-connector/node/dist/bin/web-ai-connector-acp.js', '--byok', 'anthropic', '--model', 'claude-x'] });
-        expect(connectorAgents({ WEB_AI_CONNECTOR_BYOK_MODEL: 'llama3.2', OPENAI_BASE_URL: 'http://localhost:11434/v1' }, resolve)[1].args.slice(1)).toEqual(['--byok', 'openai-compatible', '--model', 'llama3.2', '--base-url', 'http://localhost:11434/v1']);
-        expect(connectorAgents({ WEB_AI_CONNECTOR_BYOK_MODEL: 'gpt-x', OPENAI_API_KEY: 'k' }, resolve)[1].args.slice(1, 3)).toEqual(['--byok', 'openai']);
+        expect(connectorAgents({ ULTIMATE_AI_CONNECTOR_BYOK_MODEL: 'claude-x', ANTHROPIC_API_KEY: 'k' }, resolve)[1]).toMatchObject({ name: 'byok', displayName: 'Your Anthropic key (claude-x)', args: ['/opt/node_modules/@ultimate-ai-connector/node/dist/bin/ultimate-ai-connector-acp.js', '--byok', 'anthropic', '--model', 'claude-x'] });
+        expect(connectorAgents({ ULTIMATE_AI_CONNECTOR_BYOK_MODEL: 'llama3.2', OPENAI_BASE_URL: 'http://localhost:11434/v1' }, resolve)[1].args.slice(1)).toEqual(['--byok', 'openai-compatible', '--model', 'llama3.2', '--base-url', 'http://localhost:11434/v1']);
+        expect(connectorAgents({ ULTIMATE_AI_CONNECTOR_BYOK_MODEL: 'gpt-x', OPENAI_API_KEY: 'k' }, resolve)[1].args.slice(1, 3)).toEqual(['--byok', 'openai']);
         expect(connectorAgents({ ANTHROPIC_API_KEY: 'k' }, resolve)).toHaveLength(1); // no model chosen → no byok agent
     });
 });

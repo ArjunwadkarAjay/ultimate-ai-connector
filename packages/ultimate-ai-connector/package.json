@@ -1,7 +1,7 @@
 {
-    "name": "web-ai-connector",
+    "name": "ultimate-ai-connector",
     "version": "0.1.0-beta.2",
-    "description": "Run small AI models locally in the browser or Node.js with one engine: text, speech, vision, embeddings and images. Install with @web-ai-connector/browser (web apps) or @web-ai-connector/node (servers).",
+    "description": "Run small AI models locally in the browser or Node.js with one engine: text, speech, vision, embeddings and images. Install with @ultimate-ai-connector/browser (web apps) or @ultimate-ai-connector/node (servers).",
     "author": "Ajay Arjunwadkar",
     "license": "MIT",
     "type": "module",
@@ -49,12 +49,12 @@
     },
     "repository": {
         "type": "git",
-        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector.git",
-        "directory": "packages/web-ai-connector"
+        "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector.git",
+        "directory": "packages/ultimate-ai-connector"
     },
-    "homepage": "https://arjunwadkarajay.github.io/web-ai-connector/",
+    "homepage": "https://arjunwadkarajay.github.io/ultimate-ai-connector/",
     "bugs": {
-        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector/issues"
+        "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector/issues"
     },
     "keywords": [
         "ai",
@@ -67,30 +67,30 @@
         "llama-cpp",
         "browser-ai",
         "node-ai",
-        "web-ai-connector",
+        "ultimate-ai-connector",
         "small-language-model"
     ],
     "engines": {
         "node": ">=20.0.0"
     },
     "dependencies": {
-        "@web-ai-connector/core": "workspace:^"
+        "@ultimate-ai-connector/core": "workspace:^"
     },
     "sideEffects": false,
     "peerDependencies": {
-        "@web-ai-connector/browser": ">=0.1.0-0",
-        "@web-ai-connector/node": ">=0.1.0-0"
+        "@ultimate-ai-connector/browser": ">=0.1.0-0",
+        "@ultimate-ai-connector/node": ">=0.1.0-0"
     },
     "peerDependenciesMeta": {
-        "@web-ai-connector/browser": {
+        "@ultimate-ai-connector/browser": {
             "optional": true
         },
-        "@web-ai-connector/node": {
+        "@ultimate-ai-connector/node": {
             "optional": true
         }
     },
     "devDependencies": {
-        "@web-ai-connector/browser": "workspace:*",
-        "@web-ai-connector/node": "workspace:*"
+        "@ultimate-ai-connector/browser": "workspace:*",
+        "@ultimate-ai-connector/node": "workspace:*"
     }
 }

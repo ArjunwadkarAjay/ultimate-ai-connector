@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../site');
-const base = (process.env.BASE_PATH ?? '/web-ai-connector/').replace(/\/?$/, '/');
+const base = (process.env.BASE_PATH ?? '/ultimate-ai-connector/').replace(/\/?$/, '/');
 const port = Number(process.env.PORT ?? 5180);
 const headers = process.argv.includes('--headers');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };

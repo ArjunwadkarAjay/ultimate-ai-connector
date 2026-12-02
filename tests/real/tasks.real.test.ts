@@ -5,11 +5,11 @@
 import os from 'os';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
-import { NodeEngine } from '@web-ai-connector/node';
+import { NodeEngine } from '@ultimate-ai-connector/node';
 
-const enabled = process.env.WEB_AI_CONNECTOR_E2E_INFERENCE === '1';
+const enabled = process.env.ULTIMATE_AI_CONNECTOR_E2E_INFERENCE === '1';
 const CATS = 'https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/cats.jpg';
-const cacheDir = path.join(os.tmpdir(), 'web-ai-connector-real-models');
+const cacheDir = path.join(os.tmpdir(), 'ultimate-ai-connector-real-models');
 
 // One engine for every task, as an app would use it.
 const engine = (tasks: ConstructorParameters<typeof NodeEngine>[0]['tasks'] = {}) => new NodeEngine({ logger: false, taskCacheDir: cacheDir, tasks });
@@ -53,7 +53,7 @@ describe.skipIf(!enabled)('real task models (Node, CPU)', () => {
     });
 
     it('loads an LLM straight from a Hugging Face repo the user names', async () => {
-        process.env.WEB_AI_CONNECTOR_CACHE_DIR = cacheDir;
+        process.env.ULTIMATE_AI_CONNECTOR_CACHE_DIR = cacheDir;
         const llm = new NodeEngine({ logger: false, model: 'bartowski/SmolLM2-135M-Instruct-GGUF' });
         await llm.initialize();
         const config = llm.getResolvedConfig()!;

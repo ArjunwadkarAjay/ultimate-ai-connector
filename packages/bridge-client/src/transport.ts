@@ -1,12 +1,25 @@
-import type { AgentConfig } from '../engine.js';
-import type { AcpTransport } from './AcpEngine.js';
+/** A bidirectional ACP message stream (the SDK's `Stream`), plus how to close the transport under it. */
+export interface AcpTransport {
+    stream: { writable: WritableStream<any>; readable: ReadableStream<any> };
+    close(): void | Promise<void>;
+}
 
-/** Where `npx @web-ai-connector/bridge` listens by default. */
+/** How to reach one agent through the bridge. */
+export interface BridgeAgent {
+    /** The agent's name as listed by the bridge, e.g. 'opencode'. */
+    name?: string;
+    /** The bridge address. Default ws://127.0.0.1:7457 */
+    bridgeUrl?: string;
+    /** The pairing code the bridge printed (or read from a #ultimate-ai-connector-pair= link). */
+    pairingCode?: string;
+}
+
+/** Where `npx @ultimate-ai-connector/bridge` listens by default. */
 export const DEFAULT_BRIDGE_URL = 'ws://127.0.0.1:7457';
 /** WebSocket subprotocol the bridge speaks; the pairing code rides along as `pair.<code>`. */
-export const BRIDGE_SUBPROTOCOL = 'web-ai-connector-acp.v1';
+export const BRIDGE_SUBPROTOCOL = 'ultimate-ai-connector-acp.v1';
 
-const START_HINT = 'Start it on this computer with: npx @web-ai-connector/bridge --allow-origin <this site>';
+const START_HINT = 'Start it on this computer with: npx @ultimate-ai-connector/bridge --allow-origin <this site>';
 
 /** A WebSocket constructor (the browser's, or `ws` in Node with an Origin header). */
 export interface WebSocketLikeConstructor {
@@ -24,9 +37,9 @@ export interface BridgeConnectOptions {
     socketOptions?: unknown;
 }
 
-/** The pairing code from a `#web-ai-connector-pair=CODE` link, if the page was opened with one. */
+/** The pairing code from a `#ultimate-ai-connector-pair=CODE` link, if the page was opened with one. */
 export function pairingCodeFromLocation(location: { hash?: string } | undefined = (globalThis as any).location): string | undefined {
-    const match = /(?:^#|&)web-ai-connector-pair=([A-Za-z0-9-]+)/.exec(location?.hash ?? '');
+    const match = /(?:^#|&)ultimate-ai-connector-pair=([A-Za-z0-9-]+)/.exec(location?.hash ?? '');
     return match?.[1];
 }
 
@@ -38,12 +51,12 @@ function httpBase(bridgeUrl: string): string {
  * Open an ACP connection to an agent through the local bridge. The bridge starts the agent and
  * forwards each ACP message as one WebSocket text frame.
  */
-export function bridgeTransport(agent: AgentConfig, options: BridgeConnectOptions = {}): Promise<AcpTransport> {
+export function bridgeTransport(agent: BridgeAgent, options: BridgeConnectOptions = {}): Promise<AcpTransport> {
     const WebSocketImpl = options.WebSocket ?? (globalThis as any).WebSocket as WebSocketLikeConstructor | undefined;
     if (!WebSocketImpl) return Promise.reject(new Error('WebSocket is not available here'));
     if (!agent.name) return Promise.reject(new Error('Through the bridge, choose an agent by name, e.g. { name: "opencode" }'));
     const pairing = agent.pairingCode ?? pairingCodeFromLocation();
-    if (!pairing) return Promise.reject(new Error('Enter the pairing code shown by the web-ai-connector bridge (agent.pairingCode)'));
+    if (!pairing) return Promise.reject(new Error('Enter the pairing code shown by the ultimate-ai-connector bridge (agent.pairingCode)'));
     const base = (agent.bridgeUrl ?? DEFAULT_BRIDGE_URL).replace(/\/+$/, '');
     const url = `${base}/acp?agent=${encodeURIComponent(agent.name)}`;
 
@@ -73,10 +86,10 @@ export function bridgeTransport(agent: AgentConfig, options: BridgeConnectOption
             }
         });
         socket.addEventListener('error', () => {
-            if (!opened) reject(new Error(`Could not connect to the web-ai-connector bridge at ${base} (not running, wrong pairing code, this site not allowed, or the browser blocked local access). ${START_HINT}`));
+            if (!opened) reject(new Error(`Could not connect to the ultimate-ai-connector bridge at ${base} (not running, wrong pairing code, this site not allowed, or the browser blocked local access). ${START_HINT}`));
         });
         socket.addEventListener('close', event => {
-            if (!opened) reject(new Error(`The web-ai-connector bridge refused the connection${event?.reason ? `: ${event.reason}` : ''}. ${START_HINT}`));
+            if (!opened) reject(new Error(`The ultimate-ai-connector bridge refused the connection${event?.reason ? `: ${event.reason}` : ''}. ${START_HINT}`));
             try {
                 controller.close();
             } catch {
@@ -110,11 +123,11 @@ export async function findLocalBridge(options: { bridgeUrl?: string; pairingCode
     } catch {
         // A bridge started for other sites answers without CORS headers (so other sites cannot even
         // tell it is running), which the browser reports exactly like a bridge that is not running.
-        return { available: false, paired: false, agents: [], reason: `Cannot reach the web-ai-connector bridge: it is not running, it was started for a different site, or the browser blocked access to this computer. ${START_HINT}` };
+        return { available: false, paired: false, agents: [], reason: `Cannot reach the ultimate-ai-connector bridge: it is not running, it was started for a different site, or the browser blocked access to this computer. ${START_HINT}` };
     }
     if (!pairing) return { available: true, paired: false, agents: [], reason: 'Enter the pairing code shown by the bridge.' };
     try {
-        const response = await timeout(fetcher(`${base}/agents`, { headers: { 'X-Web-AI-Connector-Pairing': pairing } }));
+        const response = await timeout(fetcher(`${base}/agents`, { headers: { 'X-Ultimate-AI-Connector-Pairing': pairing } }));
         if (!response.ok) return { available: true, paired: false, agents: [], reason: response.status === 429 ? 'Too many wrong codes; wait a minute.' : 'The pairing code was not accepted.' };
         const body = await response.json();
         return { available: true, paired: true, agents: body.agents ?? [] };

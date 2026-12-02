@@ -1,4 +1,4 @@
-// web-ai-connector-acp with a fake engine (no model download), for the agent ↔ agent round trip.
+// ultimate-ai-connector-acp with a fake engine (no model download), for the agent ↔ agent round trip.
 import { Readable, Writable } from 'node:stream';
 import * as acp from '@agentclientprotocol/sdk';
 import { createConnectorAgent } from '../../../dist/acp/ConnectorAcpAgent.js';

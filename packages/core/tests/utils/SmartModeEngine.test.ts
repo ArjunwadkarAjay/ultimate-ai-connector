@@ -112,10 +112,10 @@ describe('SmartModeEngine — catalog routing', () => {
     });
 
     it('passes sha256 and size for pinned catalogs and rewrites URLs to a mirror', async () => {
-        const { engine, engines } = harness({ catalog: pinnedCatalog(), mirrorOrg: 'web-ai-connector' });
+        const { engine, engines } = harness({ catalog: pinnedCatalog(), mirrorOrg: 'ultimate-ai-connector' });
         await engine.initialize();
         const init = engines[0].initialize.mock.calls[0][0] as any;
-        expect(init.modelUrl).toBe(`https://huggingface.co/web-ai-connector/Qwen2.5-1.5B-Instruct-GGUF/resolve/${'c'.repeat(40)}/qwen2.5-1.5b-instruct-q4_k_m.gguf?download=true`);
+        expect(init.modelUrl).toBe(`https://huggingface.co/ultimate-ai-connector/Qwen2.5-1.5B-Instruct-GGUF/resolve/${'c'.repeat(40)}/qwen2.5-1.5b-instruct-q4_k_m.gguf?download=true`);
         expect(init.modelSha256).toBe('d'.repeat(64));
         expect(init.modelSizeBytes).toBe(getCatalogModel(DEFAULT_MODEL_CATALOG, 'qwen2.5-1.5b-instruct')!.gguf!.sizeBytes);
     });
@@ -182,7 +182,7 @@ describe('SmartModeEngine — catalog routing', () => {
             },
         });
         await expect(engine.initialize()).rejects.toThrow('init failed');
-        expect(logger.warn).toHaveBeenCalledWith('[web-ai-connector] Engine dispose failed', expect.any(Error));
+        expect(logger.warn).toHaveBeenCalledWith('[ultimate-ai-connector] Engine dispose failed', expect.any(Error));
     });
 
     it('honours forceEngine passed to initialize()', async () => {
@@ -402,7 +402,7 @@ describe('SmartModeEngine — remote catalogs', () => {
     it('loads a catalog from catalogUrl', async () => {
         const remote = { ...pinnedCatalog(), version: 'remote-1' };
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => remote }));
-        const { engine } = harness({ catalogUrl: 'https://huggingface.co/web-ai-connector/catalog/resolve/main/models.json' });
+        const { engine } = harness({ catalogUrl: 'https://huggingface.co/ultimate-ai-connector/catalog/resolve/main/models.json' });
         await engine.initialize();
         expect(engine.getResolvedConfig()!.catalogVersion).toBe('remote-1');
     });
@@ -672,10 +672,10 @@ describe('SmartModeEngine — local agents (ACP) and fallbacks', () => {
 });
 
 describe('SmartModeEngine — agent wording', () => {
-    it('describes where prompts go for web-ai-connector itself and for your own key', async () => {
+    it('describes where prompts go for ultimate-ai-connector itself and for your own key', async () => {
         const local = harness({ forceEngine: 'acp', agent: { name: 'on-device' } });
         await local.engine.initialize();
-        expect(local.engine.getResolvedConfig()!.warnings).toContain('Prompts go to web-ai-connector running on this computer.');
+        expect(local.engine.getResolvedConfig()!.warnings).toContain('Prompts go to ultimate-ai-connector running on this computer.');
         const byok = harness({ forceEngine: 'acp', agent: { name: 'byok' } });
         await byok.engine.initialize();
         expect(byok.engine.getResolvedConfig()!.warnings).toContain('Prompts go to your AI provider with your API key, from this computer.');

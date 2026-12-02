@@ -65,7 +65,7 @@ export interface SmartEngineOptions extends InitializeOptions {
     taskCatalog?: TaskCatalog;
     /** transformers.js for the speech/vision/image tasks. BrowserEngine and NodeEngine provide it. */
     transformers?: TransformersModule | TransformersLoader;
-    /** Node: where task models are cached. Default: $WEB_AI_CONNECTOR_TASKS_CACHE_DIR or ~/.cache/web-ai-connector/tasks */
+    /** Node: where task models are cached. Default: $ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR or ~/.cache/ultimate-ai-connector/tasks */
     taskCacheDir?: string;
     prioritizeSpeed?: boolean;
     /** Platform the wrapper runs on. Browser and Node use different tiers. Default: browser. */
@@ -157,7 +157,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
                 try {
                     await this.doInitialize({ ...options, forceEngine: next === 'device' ? undefined : next });
                     this.resolvedConfig?.warnings.unshift(`Fell back to ${next} (${failures.join('; ')}).`);
-                    this.logger.warn(`[web-ai-connector] Fell back to ${next}: ${failures.join('; ')}`);
+                    this.logger.warn(`[ultimate-ai-connector] Fell back to ${next}: ${failures.join('; ')}`);
                     return;
                 } catch (nextError) {
                     failures.push(`${next}: ${(nextError as Error)?.message ?? nextError}`);
@@ -220,7 +220,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         }
         let plan = await this.plan(profile, platform, catalog, opts, opts.forceEngine ?? requestedEngine, warnings, hfReference);
         if (tierPicked && plan.urlSource !== 'webllm-catalog') plan = { ...plan, urlSource: 'tier-override' };
-        this.logger.info(`[web-ai-connector] ${TIER_NAMES[plan.config.tier]} → ${plan.config.model.name} on ${plan.config.engine}`);
+        this.logger.info(`[ultimate-ai-connector] ${TIER_NAMES[plan.config.tier]} → ${plan.config.model.name} on ${plan.config.engine}`);
 
         if (opts.dryRun) {
             this.resolvedConfig = this.buildResolvedConfig(plan, profile, catalog, warnings, false);
@@ -235,7 +235,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
             await this.disposeActive();
             if (!canFallBack) throw error;
             const reason = error instanceof Error ? error.message : String(error);
-            this.logger.warn(`[web-ai-connector] WebGPU load failed (${reason}); falling back to WASM.`);
+            this.logger.warn(`[ultimate-ai-connector] WebGPU load failed (${reason}); falling back to WASM.`);
             warnings.push(`WebGPU load failed (${reason}); fell back to WASM.`);
             plan = await this.plan({ ...profile, capabilities: { ...profile.capabilities, hasWebGPU: false } },
                 platform, catalog, opts, 'wasm', warnings, hfReference);
@@ -382,7 +382,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
             } catch (error) {
                 const reason = error instanceof Error ? error.message : String(error);
                 warnings.push(`Hugging Face search failed (${reason}); used the catalog model instead.`);
-                this.logger.warn(`[web-ai-connector] Hugging Face search failed (${reason}); using catalog model.`);
+                this.logger.warn(`[ultimate-ai-connector] Hugging Face search failed (${reason}); using catalog model.`);
             }
         }
 
@@ -453,7 +453,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         if (engine === 'acp') {
             const agentName = opts.agent!.name ?? opts.agent!.command;
             warnings.push(agentName === 'on-device'
-                ? 'Prompts go to web-ai-connector running on this computer.'
+                ? 'Prompts go to ultimate-ai-connector running on this computer.'
                 : agentName === 'byok'
                     ? 'Prompts go to your AI provider with your API key, from this computer.'
                     : `Prompts go to the ${agentName} agent on this computer, which may send them to its own cloud model.`);
@@ -497,7 +497,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         } catch (error) {
             const reason = error instanceof Error ? error.message : String(error);
             warnings.push(`Remote catalog unavailable (${reason}); using bundled catalog ${DEFAULT_MODEL_CATALOG.version}.`);
-            this.logger.warn(`[web-ai-connector] Remote catalog unavailable (${reason}); using bundled catalog.`);
+            this.logger.warn(`[ultimate-ai-connector] Remote catalog unavailable (${reason}); using bundled catalog.`);
             return DEFAULT_MODEL_CATALOG;
         }
     }
@@ -579,7 +579,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
             try {
                 await engine.dispose();
             } catch (error) {
-                this.logger.warn('[web-ai-connector] Engine dispose failed', error);
+                this.logger.warn('[ultimate-ai-connector] Engine dispose failed', error);
             }
         }
     }
@@ -590,7 +590,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         const tasks = [...this.taskEngines.values()];
         this.taskEngines.clear();
         this.taskOptions.clear();
-        await Promise.all(tasks.map(engine => engine.dispose().catch(error => this.logger.warn('[web-ai-connector] Task engine dispose failed', error))));
+        await Promise.all(tasks.map(engine => engine.dispose().catch(error => this.logger.warn('[ultimate-ai-connector] Task engine dispose failed', error))));
     }
 
     // ── Speech, vision and image tasks ─────────────────────────────────────────────────────────
@@ -611,7 +611,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
             if (errors.length) throw new Error(`its tasks section is invalid: ${errors.slice(0, 3).join('; ')}`);
             return tasks as TaskCatalog;
         }).catch(error => {
-            this.logger.warn(`[web-ai-connector] Task models from the remote catalog are unavailable (${error instanceof Error ? error.message : error}); using the bundled ones.`);
+            this.logger.warn(`[ultimate-ai-connector] Task models from the remote catalog are unavailable (${error instanceof Error ? error.message : error}); using the bundled ones.`);
             return undefined;
         });
         return this.remoteTaskCatalog;

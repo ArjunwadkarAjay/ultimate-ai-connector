@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { WebAIConnector } from 'web-ai-connector';
-import type { ModelTask, TaskResolvedConfig, TaskSupport } from 'web-ai-connector';
+import { UltimateAIConnector } from 'ultimate-ai-connector';
+import type { ModelTask, TaskResolvedConfig, TaskSupport } from 'ultimate-ai-connector';
 import { AudioLines, Eye, FileVideo, Image as ImageIcon, Loader2, Mic, Search, Sparkles, Square, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,18 +23,18 @@ const TASK_LABELS: Record<string, string> = {
 };
 
 /**
- * One web-ai-connector engine per panel (so each panel can use its own model), created on first use.
+ * One ultimate-ai-connector engine per panel (so each panel can use its own model), created on first use.
  * The same engine runs every task: `engine.transcribe()`, `engine.caption()`, `engine.generateImage()`, …
  */
 function useTaskEngine<T extends ModelTask>(task: T) {
-    const engineRef = useRef<{ engine: WebAIConnector; model?: string } | null>(null);
+    const engineRef = useRef<{ engine: UltimateAIConnector; model?: string } | null>(null);
     const [customModel, setCustomModel] = useState('');
     const [loading, setLoading] = useState(false);
     const [progress, setProgress] = useState<string>('');
     const [config, setConfig] = useState<TaskResolvedConfig | null>(null);
     const [error, setError] = useState<string>('');
 
-    const run = async <R,>(work: (engine: WebAIConnector) => Promise<R>): Promise<R | undefined> => {
+    const run = async <R,>(work: (engine: UltimateAIConnector) => Promise<R>): Promise<R | undefined> => {
         setError('');
         setLoading(true);
         try {
@@ -42,7 +42,7 @@ function useTaskEngine<T extends ModelTask>(task: T) {
             let current = engineRef.current;
             if (!current || current.model !== wanted) {
                 await current?.engine.dispose();
-                const engine = new WebAIConnector({ logger: false, storage: storageOptions(), tasks: { [task]: { model: wanted } } });
+                const engine = new UltimateAIConnector({ logger: false, storage: storageOptions(), tasks: { [task]: { model: wanted } } });
                 current = { engine, model: wanted };
                 engineRef.current = current;
                 setConfig(await engine.prepare(task, { onProgress: p => setProgress(`${Math.round(p.progress * 100)}% ${p.text}`) }));
@@ -237,7 +237,7 @@ export function Studio() {
     const [supportError, setSupportError] = useState('');
 
     useEffect(() => {
-        new WebAIConnector({ logger: false }).getTaskSupport().then(setSupport).catch(e => setSupportError(String(e?.message ?? e)));
+        new UltimateAIConnector({ logger: false }).getTaskSupport().then(setSupport).catch(e => setSupportError(String(e?.message ?? e)));
     }, []);
 
     return (

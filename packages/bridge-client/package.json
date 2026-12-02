@@ -1,0 +1,57 @@
+{
+    "name": "@ultimate-ai-connector/bridge-client",
+    "version": "0.1.0-beta.2",
+    "description": "SDK for talking to the ultimate-ai-connector bridge from any web or Node app: find the bridge, pair, and prompt the AI agent on the user's computer (OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI, Pi) over the Agent Client Protocol. No inference engines included.",
+    "author": "Ajay Arjunwadkar",
+    "license": "MIT",
+    "type": "module",
+    "main": "dist/index.js",
+    "module": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js",
+            "default": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE"
+    ],
+    "scripts": {
+        "build": "tsc -b",
+        "clean": "rm -rf dist tsconfig.tsbuildinfo",
+        "test": "vitest run"
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector.git",
+        "directory": "packages/bridge-client"
+    },
+    "homepage": "https://arjunwadkarajay.github.io/ultimate-ai-connector/",
+    "bugs": {
+        "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector/issues"
+    },
+    "dependencies": {
+        "@agentclientprotocol/sdk": "2.4.0"
+    },
+    "keywords": [
+        "ai",
+        "agent",
+        "acp",
+        "agent-client-protocol",
+        "bridge",
+        "sdk",
+        "local-ai"
+    ],
+    "sideEffects": false,
+    "devDependencies": {
+        "@types/ws": "8.18.2",
+        "ws": "8.22.2"
+    }
+}

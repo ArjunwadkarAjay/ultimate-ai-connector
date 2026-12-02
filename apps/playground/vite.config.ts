@@ -13,7 +13,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    exclude: ["@web-ai-connector/browser", "@wllama/wllama", "@huggingface/transformers"]
+    exclude: ["@ultimate-ai-connector/browser", "@wllama/wllama", "@huggingface/transformers"]
   },
   worker: {
     format: 'es'

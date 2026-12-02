@@ -10,8 +10,8 @@ import { FailureLimiter, hostAllowed, newPairingCode, normaliseOrigin, originAll
 
 export const BRIDGE_VERSION = '0.1.0';
 export const DEFAULT_BRIDGE_PORT = 7457;
-export const WS_SUBPROTOCOL = 'web-ai-connector-acp.v1';
-const PAIRING_HEADER = 'x-web-ai-connector-pairing';
+export const WS_SUBPROTOCOL = 'ultimate-ai-connector-acp.v1';
+const PAIRING_HEADER = 'x-ultimate-ai-connector-pairing';
 
 export interface BridgeOptions {
     /** Web origins allowed to connect, e.g. ['https://app.example.com']. Required. */
@@ -62,7 +62,7 @@ export async function startBridge(options: BridgeOptions): Promise<RunningBridge
         const origin = req.headers.origin;
         if (origin && originAllowed(origin, allowOrigins)) {
             res.setHeader('Access-Control-Allow-Origin', normaliseOrigin(origin));
-            res.setHeader('Access-Control-Allow-Headers', 'X-Web-AI-Connector-Pairing');
+            res.setHeader('Access-Control-Allow-Headers', 'X-Ultimate-AI-Connector-Pairing');
             res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
             res.setHeader('Access-Control-Max-Age', '600');
             // Older Chrome Private Network Access preflights (Local Network Access uses a permission prompt instead).
@@ -87,7 +87,7 @@ export async function startBridge(options: BridgeOptions): Promise<RunningBridge
         }
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
         if (req.method === 'GET' && url.pathname === '/health') {
-            return send(res, 200, { name: 'web-ai-connector-bridge', version: BRIDGE_VERSION, acpProtocolVersion: 1, pairing: 'required' });
+            return send(res, 200, { name: 'ultimate-ai-connector-bridge', version: BRIDGE_VERSION, acpProtocolVersion: 1, pairing: 'required' });
         }
         if (req.method === 'GET' && url.pathname === '/agents') {
             if (limiter.locked()) return send(res, 429, { error: 'Too many wrong pairing codes; wait a minute' });
@@ -156,7 +156,7 @@ export async function startBridge(options: BridgeOptions): Promise<RunningBridge
         const temporary = !options.workspace;
         // Decide the folder synchronously-visible to the handler above (session/new is rewritten to it).
         let workspace = options.workspace ?? '';
-        if (temporary) workspace = await mkdtemp(path.join(os.tmpdir(), 'web-ai-connector-bridge-'));
+        if (temporary) workspace = await mkdtemp(path.join(os.tmpdir(), 'ultimate-ai-connector-bridge-'));
         if (ws.readyState !== WebSocket.OPEN) {
             if (temporary) await rm(workspace, { recursive: true, force: true }).catch(() => undefined);
             return;

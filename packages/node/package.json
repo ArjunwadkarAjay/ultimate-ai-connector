@@ -1,7 +1,7 @@
 {
-    "name": "@web-ai-connector/node",
+    "name": "@ultimate-ai-connector/node",
     "version": "0.1.0-beta.2",
-    "description": "web-ai-connector for Node.js: one engine for text (llama.cpp) and on-device speech, vision, embeddings and images.",
+    "description": "ultimate-ai-connector for Node.js: one engine for text (llama.cpp) and on-device speech, vision, embeddings and images.",
     "author": "Ajay Arjunwadkar",
     "license": "MIT",
     "type": "module",
@@ -32,12 +32,12 @@
     },
     "repository": {
         "type": "git",
-        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector.git",
+        "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector.git",
         "directory": "packages/node"
     },
-    "homepage": "https://arjunwadkarajay.github.io/web-ai-connector/",
+    "homepage": "https://arjunwadkarajay.github.io/ultimate-ai-connector/",
     "bugs": {
-        "url": "https://github.com/ArjunwadkarAjay/web-ai-connector/issues"
+        "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector/issues"
     },
     "keywords": [
         "ai",
@@ -48,19 +48,19 @@
         "gguf",
         "rwkv",
         "local-inference",
-        "web-ai-connector"
+        "ultimate-ai-connector"
     ],
     "engines": {
         "node": ">=20.0.0"
     },
     "dependencies": {
-        "@web-ai-connector/core": "workspace:^",
+        "@ultimate-ai-connector/core": "workspace:^",
         "node-llama-cpp": "^3.0.0",
         "@huggingface/transformers": "^4.3.2",
         "@agentclientprotocol/sdk": "2.4.0"
     },
     "sideEffects": false,
     "bin": {
-        "web-ai-connector-acp": "dist/bin/web-ai-connector-acp.js"
+        "ultimate-ai-connector-acp": "dist/bin/ultimate-ai-connector-acp.js"
     }
 }

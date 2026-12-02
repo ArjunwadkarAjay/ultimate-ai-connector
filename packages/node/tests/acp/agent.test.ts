@@ -31,13 +31,13 @@ async function talk(engine: AgentEngine, work: (ctx: any) => Promise<any>, optio
     return { result, updates };
 }
 
-describe('web-ai-connector as an ACP agent', () => {
+describe('ultimate-ai-connector as an ACP agent', () => {
     it('announces what it accepts', async () => {
         const { result } = await talk(fakeEngine().engine, ctx => ctx.request(acp.methods.agent.initialize, { protocolVersion: 1, clientCapabilities: {} }));
         expect(result).toEqual({
             protocolVersion: 1,
             agentCapabilities: { loadSession: false, promptCapabilities: { image: true, audio: true, embeddedContext: true } },
-            agentInfo: { name: 'web-ai-connector', title: 'web-ai-connector', version: '0.1.0' },
+            agentInfo: { name: 'ultimate-ai-connector', title: 'ultimate-ai-connector', version: '0.1.0' },
             authMethods: [],
         });
         const textOnly = await talk({ generateStream: fakeEngine().engine.generateStream }, ctx => ctx.request(acp.methods.agent.initialize, { protocolVersion: 1, clientCapabilities: {} }));

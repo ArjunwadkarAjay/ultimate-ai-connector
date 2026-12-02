@@ -168,7 +168,7 @@ export function ChatApp({
                             <div className="w-16 h-16 bg-primary/10 text-primary rounded-2xl flex items-center justify-center mb-6 shadow-sm border border-primary/20">
                                 <span className="font-bold text-4xl" style={{ fontFamily: 'Georgia, serif' }}>µ</span>
                             </div>
-                            <h2 className="text-2xl font-bold tracking-tight mb-2">Welcome to web-ai-connector</h2>
+                            <h2 className="text-2xl font-bold tracking-tight mb-2">Welcome to ultimate-ai-connector</h2>
                             <p className="text-muted-foreground max-w-md mx-auto mb-8 text-sm leading-relaxed">
                                 A zero-config, universal bridge that allows any web application to run Small Language Models (SLMs) locally in the browser with one line of code.
                             </p>

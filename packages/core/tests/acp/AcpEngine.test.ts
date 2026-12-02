@@ -23,7 +23,7 @@ describe('AcpEngine (Agent Client Protocol v1)', () => {
         const onProgress = vi.fn();
         const engine = new AcpEngine(agent.transport, () => '/work');
         await engine.initialize({ agent: { name: 'fake', onUpdate }, onProgress });
-        expect(agent.seen.initialize).toMatchObject({ protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'web-ai-connector' } });
+        expect(agent.seen.initialize).toMatchObject({ protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'ultimate-ai-connector' } });
         expect(engine.getAgentInfo()).toEqual({ name: 'fake-agent', title: 'Fake Agent', version: '1.2.3', protocolVersion: 1, promptCapabilities: { image: true } });
         expect(onProgress).toHaveBeenLastCalledWith({ progress: 1, text: 'Connected to Fake Agent' });
 
@@ -108,7 +108,7 @@ describe('AcpEngine (Agent Client Protocol v1)', () => {
     it('explains setup problems', async () => {
         await expect(new AcpEngine(fakeAgent().transport).initialize({})).rejects.toThrow("forceEngine 'acp' needs `agent`");
         const wrongVersion = new AcpEngine(fakeAgent({ protocolVersion: 2 }).transport);
-        await expect(wrongVersion.initialize({ agent: { name: 'v2-agent' } })).rejects.toThrow('Could not start v2-agent over ACP: fake-agent speaks ACP version 2; web-ai-connector supports version 1');
+        await expect(wrongVersion.initialize({ agent: { name: 'v2-agent' } })).rejects.toThrow('Could not start v2-agent over ACP: fake-agent speaks ACP version 2; ultimate-ai-connector supports version 1');
         const broken = new AcpEngine(async () => { throw new Error('spawn opencode ENOENT'); });
         await expect(broken.initialize({ agent: { command: 'opencode' } })).rejects.toThrow('spawn opencode ENOENT');
         await expect(new AcpEngine(fakeAgent().transport).generateStream('x').next()).rejects.toThrow('ACP engine not initialized');

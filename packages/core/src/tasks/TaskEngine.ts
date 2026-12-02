@@ -47,7 +47,7 @@ export interface TaskEngineOptions {
     mirrorOrg?: string;
     /** Hub base URL for self-hosted mirrors (transformers.js `env.remoteHost`). */
     hubBaseUrl?: string;
-    /** Node: where downloaded models are cached. Default: $WEB_AI_CONNECTOR_TASKS_CACHE_DIR or ~/.cache/web-ai-connector/tasks */
+    /** Node: where downloaded models are cached. Default: $ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR or ~/.cache/ultimate-ai-connector/tasks */
     cacheDir?: string;
     /** Browser storage: site-only (default), shared via Cross-Origin Storage, or shared with listed origins; persistence; caching. */
     storage?: ModelStorageOptions;
@@ -314,10 +314,10 @@ export async function withPinnedRevision<T>(t: any, revision: string, load: () =
 /** Node default for task models: outside node_modules so reinstalls keep them. */
 export async function defaultNodeTaskCacheDir(): Promise<string> {
     const env = (globalThis as any).process?.env ?? {};
-    if (env.WEB_AI_CONNECTOR_TASKS_CACHE_DIR) return env.WEB_AI_CONNECTOR_TASKS_CACHE_DIR;
+    if (env.ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR) return env.ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR;
     const osModule = 'node:os';
     const pathModule = 'node:path';
     const os: typeof import('os') = await import(/* @vite-ignore */ osModule);
     const path: typeof import('path') = await import(/* @vite-ignore */ pathModule);
-    return path.join(os.homedir(), '.cache', 'web-ai-connector', 'tasks');
+    return path.join(os.homedir(), '.cache', 'ultimate-ai-connector', 'tasks');
 }

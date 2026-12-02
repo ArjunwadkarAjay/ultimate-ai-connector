@@ -1,7 +1,7 @@
 import { AddressInfo } from 'net';
 import type { Server } from 'http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { GenerateOptions } from '@web-ai-connector/core';
+import type { GenerateOptions } from '@ultimate-ai-connector/core';
 import { createApp } from '../src/app.js';
 import { config as baseConfig } from '../src/config.js';
 import { ChatEngine, EngineManager } from '../src/engine-manager.js';

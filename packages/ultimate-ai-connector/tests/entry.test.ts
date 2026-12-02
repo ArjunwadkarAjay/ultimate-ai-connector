@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(__dirname, '..');
 const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 
-describe('web-ai-connector entry package', () => {
+describe('ultimate-ai-connector entry package', () => {
     it('maps every runtime to the right platform build', () => {
         const main = pkg.exports['.'];
         for (const condition of ['browser', 'worker', 'default']) expect(main[condition].default).toBe('./lib/browser.js');
@@ -29,9 +29,9 @@ describe('web-ai-connector entry package', () => {
     });
 
     it('installs only the platform the app needs (optional peers, no bundled platforms)', () => {
-        expect(pkg.dependencies).toEqual({ '@web-ai-connector/core': 'workspace:^' });
+        expect(pkg.dependencies).toEqual({ '@ultimate-ai-connector/core': 'workspace:^' });
         expect(pkg.optionalDependencies).toBeUndefined();
-        for (const peer of ['@web-ai-connector/browser', '@web-ai-connector/node']) {
+        for (const peer of ['@ultimate-ai-connector/browser', '@ultimate-ai-connector/node']) {
             expect(pkg.peerDependenciesMeta[peer].optional).toBe(true);
         }
     });

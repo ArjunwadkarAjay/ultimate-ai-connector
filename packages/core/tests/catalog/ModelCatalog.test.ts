@@ -161,8 +161,8 @@ describe('ModelCatalog', () => {
     it('builds revision-pinned download URLs and supports a mirror organisation', () => {
         const gguf = { repo: 'Qwen/Qwen2.5-0.5B-Instruct-GGUF', revision: 'abc', file: 'sub dir/model q4.gguf', sizeBytes: 1 };
         expect(getGgufUrl(gguf)).toBe('https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/abc/sub%20dir/model%20q4.gguf?download=true');
-        expect(getGgufUrl(gguf, { mirrorOrg: 'web-ai-connector', hubBaseUrl: 'https://hf-mirror.example/' }))
-            .toBe('https://hf-mirror.example/web-ai-connector/Qwen2.5-0.5B-Instruct-GGUF/resolve/abc/sub%20dir/model%20q4.gguf?download=true');
+        expect(getGgufUrl(gguf, { mirrorOrg: 'ultimate-ai-connector', hubBaseUrl: 'https://hf-mirror.example/' }))
+            .toBe('https://hf-mirror.example/ultimate-ai-connector/Qwen2.5-0.5B-Instruct-GGUF/resolve/abc/sub%20dir/model%20q4.gguf?download=true');
     });
 
     it('converts catalog entries to ModelSpecs for each format', () => {
@@ -178,7 +178,7 @@ describe('ModelCatalog', () => {
 
         it('fetches and validates a remote catalog', async () => {
             const fetcher = ok(DEFAULT_MODEL_CATALOG);
-            const catalog: ModelCatalog = await loadRemoteCatalog('https://huggingface.co/web-ai-connector/catalog/resolve/main/models.json', fetcher);
+            const catalog: ModelCatalog = await loadRemoteCatalog('https://huggingface.co/ultimate-ai-connector/catalog/resolve/main/models.json', fetcher);
             expect(catalog.version).toBe(DEFAULT_MODEL_CATALOG.version);
             expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('models.json'), { headers: { Accept: 'application/json' } });
         });

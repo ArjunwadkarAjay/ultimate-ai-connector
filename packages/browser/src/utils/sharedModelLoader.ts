@@ -7,7 +7,7 @@ import {
     resolveSharing,
     sha256Hex,
     writeSharedFile,
-} from '@web-ai-connector/core';
+} from '@ultimate-ai-connector/core';
 
 export type SharedOutcome = 'off' | 'hit' | 'stored' | 'unavailable' | 'no-hash';
 

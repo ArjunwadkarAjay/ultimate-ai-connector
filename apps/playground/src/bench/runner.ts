@@ -1,4 +1,4 @@
-import type { DeviceTier } from '@web-ai-connector/core';
+import type { DeviceTier } from '@ultimate-ai-connector/core';
 import { BenchCase, BenchMetrics, BenchResult, buildCases, evaluate, Machine, round, skipReason } from './cases';
 
 /** Public sample inputs (11s JFK speech clip, two-cats photo). Override `inputsBaseUrl` to self-host. */

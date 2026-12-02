@@ -1,11 +1,11 @@
 # Speech, Vision, Search & Image Generation
 
-The same engine that generates text also runs speech, vision, embeddings, upscaling and image generation. There is nothing extra to install: `@web-ai-connector/browser` and `@web-ai-connector/node` include transformers.js, and they load it only when a task is first used.
+The same engine that generates text also runs speech, vision, embeddings, upscaling and image generation. There is nothing extra to install: `@ultimate-ai-connector/browser` and `@ultimate-ai-connector/node` include transformers.js, and they load it only when a task is first used.
 
 ```ts
-import { WebAIConnector } from 'web-ai-connector'; // BrowserEngine in browsers, NodeEngine in Node
+import { UltimateAIConnector } from 'ultimate-ai-connector'; // BrowserEngine in browsers, NodeEngine in Node
 
-const ai = new WebAIConnector();
+const ai = new UltimateAIConnector();
 const { text } = await ai.transcribe(audioBlob);
 const answer = await ai.ask(photo, 'What is in this picture?');
 const sharper = await ai.upscale(photo);
@@ -57,7 +57,7 @@ Image input: a URL, a file path (Node), a Blob/File, a canvas, an `<img>`, or Im
 Each task has **one default model per device tier**. Choose differently per task with the `tasks` option:
 
 ```ts
-const ai = new WebAIConnector({
+const ai = new UltimateAIConnector({
     tasks: {
         'speech-to-text': { family: 'moonshine' },                                    // a family lineup from the catalog
         embeddings: { tierModels: { 0: 'all-minilm-l6-v2', 4: 'multilingual-e5-small' } }, // your pick per tier
@@ -82,7 +82,7 @@ const ai = new WebAIConnector({
 As with text models, the model can live anywhere, and you can describe it so routing and loading are exact. Pass an object with a `source` and any details you know:
 
 ```ts
-const ai = new WebAIConnector({
+const ai = new UltimateAIConnector({
     tasks: {
         // A folder on any static host or CDN, laid out like a Hugging Face repo (config.json, onnx/…)
         'speech-to-text': {
@@ -153,7 +153,7 @@ img.src = URL.createObjectURL(await result.toBlob());
 On-device generation uses Janus-Pro 1B on WebGPU (about a 1.5GB download, tier 3+). It is experimental: expect tens of seconds per 384×384 image on a mid-range GPU. Elsewhere, configure an OpenAI-compatible Images API, or use `prefer: 'cloud'`:
 
 ```ts
-const ai = new WebAIConnector({
+const ai = new UltimateAIConnector({
     tasks: { 'text-to-image': { apiConfig: { provider: 'openai', apiKey, modelName: 'gpt-image-1' } } },
 });
 const image = await ai.generateImage('a lighthouse at dawn, watercolour');
@@ -163,7 +163,7 @@ With the cloud fallback, prompts leave the device. `getTaskConfig('text-to-image
 
 ## Advanced: the task engines themselves
 
-`ai.task('speech-to-text')` returns the underlying engine (created but not loaded), for example to call `initialize()` and `dispose()` on one task's model only. `createTaskEngine(task, options)` from `@web-ai-connector/core` builds one without the main engine. You then pass `transformers: () => import('@huggingface/transformers')` yourself.
+`ai.task('speech-to-text')` returns the underlying engine (created but not loaded), for example to call `initialize()` and `dispose()` on one task's model only. `createTaskEngine(task, options)` from `@ultimate-ai-connector/core` builds one without the main engine. You then pass `transformers: () => import('@huggingface/transformers')` yourself.
 
 ## Licences
 

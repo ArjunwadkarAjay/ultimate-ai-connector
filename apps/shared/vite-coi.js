@@ -13,7 +13,7 @@ export var crossOriginIsolationHeaders = {
  */
 export function crossOriginIsolation() {
     return {
-        name: 'web-ai-connector-cross-origin-isolation',
+        name: 'ultimate-ai-connector-cross-origin-isolation',
         config: function () { return ({ server: { headers: crossOriginIsolationHeaders }, preview: { headers: crossOriginIsolationHeaders } }); },
         apply: function () { return true; },
         generateBundle: function () {

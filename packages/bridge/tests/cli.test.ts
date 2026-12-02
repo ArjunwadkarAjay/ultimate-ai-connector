@@ -20,12 +20,12 @@ describe('bridge command line', () => {
         const stop = await runBridgeCli(['--allow-origin', 'https://app.example.com', '--port', '0', '--agents', 'nothing-installed', '--pairing-code', 'ABCD-EFGH'], line => lines.push(line));
         expect(lines[0]).toMatch(/No ACP agents found/);
         expect(lines).toContain('Pairing code: ABCD-EFGH');
-        expect(lines).toContain('Or open: https://app.example.com/#web-ai-connector-pair=ABCD-EFGH');
-        expect(lines.find(l => l.startsWith('web-ai-connector bridge on ws://127.0.0.1:'))).toBeTruthy();
+        expect(lines).toContain('Or open: https://app.example.com/#ultimate-ai-connector-pair=ABCD-EFGH');
+        expect(lines.find(l => l.startsWith('ultimate-ai-connector bridge on ws://127.0.0.1:'))).toBeTruthy();
         await stop();
         const help: string[] = [];
         await (await runBridgeCli(['--help'], line => help.push(line)))();
-        expect(help[0]).toMatch(/^Usage: npx @web-ai-connector\/bridge/);
+        expect(help[0]).toMatch(/^Usage: npx @ultimate-ai-connector\/bridge/);
     });
 });
 

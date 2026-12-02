@@ -1,5 +1,5 @@
-import { AbstractInferenceEngine, GenerateOptions, GenerateResponse, Engine, InitializeOptions, ResolvedWebGPUModel } from '@web-ai-connector/core';
-import { DEFAULT_WEBLLM_MODEL_ID } from '@web-ai-connector/core';
+import { AbstractInferenceEngine, GenerateOptions, GenerateResponse, Engine, InitializeOptions, ResolvedWebGPUModel } from '@ultimate-ai-connector/core';
+import { DEFAULT_WEBLLM_MODEL_ID } from '@ultimate-ai-connector/core';
 import { WorkerMessenger } from '../utils/WorkerMessenger.js';
 
 export class WebGPUEngine extends AbstractInferenceEngine {

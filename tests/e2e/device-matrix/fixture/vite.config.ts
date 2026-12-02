@@ -11,10 +11,10 @@ export default defineConfig({
     root: __dirname,
     resolve: {
         alias: {
-            '@web-ai-connector/browser': path.join(root, 'packages/browser/dist/index.js'),
+            '@ultimate-ai-connector/browser': path.join(root, 'packages/browser/dist/index.js'),
         },
     },
     server: { port: 4173, strictPort: true, headers: crossOriginIsolation, fs: { allow: [root] } },
-    optimizeDeps: { exclude: ['@web-ai-connector/browser', '@wllama/wllama'] },
+    optimizeDeps: { exclude: ['@ultimate-ai-connector/browser', '@wllama/wllama'] },
     worker: { format: 'es' },
 });
