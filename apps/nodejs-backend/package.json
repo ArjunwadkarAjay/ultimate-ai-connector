@@ -1,7 +1,7 @@
 {
     "name": "nodejs-backend",
     "version": "1.0.0",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "description": "Express.js backend powered by ultimate-ai-connector Smart Router for automatic SLM selection",
     "type": "module",
     "main": "dist/index.js",

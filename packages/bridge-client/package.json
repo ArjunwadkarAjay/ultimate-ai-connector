@@ -3,7 +3,7 @@
     "version": "0.1.0-beta.2",
     "description": "SDK for talking to the ultimate-ai-connector bridge from any web or Node app: find the bridge, pair, and prompt the AI agent on the user's computer (OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI, Pi) over the Agent Client Protocol. No inference engines included.",
     "author": "Ajay Arjunwadkar",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "type": "module",
     "main": "dist/index.js",
     "module": "dist/index.js",

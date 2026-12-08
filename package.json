@@ -1,7 +1,7 @@
 {
     "name": "ultimate-ai-connector-monorepo",
     "version": "0.1.0-beta.2",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "private": true,
     "type": "module",
     "description": "Universal AI Connector: one API for on-device models, the user's own API key and the AI agent on their computer, in the browser and in Node.js",

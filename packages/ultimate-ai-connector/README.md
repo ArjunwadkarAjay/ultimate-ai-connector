@@ -22,4 +22,4 @@ Each task loads its own model the first time it is used, so an app that only tra
 
 Edge runtimes (Cloudflare Workers, Vercel Edge) are not supported and fail with a clear error. Use `@ultimate-ai-connector/core` there for the platform-independent parts.
 
-MIT. Model weights are licensed separately by their authors.
+Apache-2.0. Model weights are licensed separately by their authors.

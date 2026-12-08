@@ -3,7 +3,7 @@
     "version": "0.1.0-beta.2",
     "description": "ultimate-ai-connector for the web: one engine for text (WebGPU/WASM), speech, vision, embeddings and images, on the device.",
     "author": "Ajay Arjunwadkar",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "type": "module",
     "main": "dist/index.js",
     "module": "dist/index.js",

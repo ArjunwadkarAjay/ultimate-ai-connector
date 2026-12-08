@@ -16,4 +16,4 @@ The bridge prints the agents it found and a pairing code. Enter the code in the 
 
 Options: `--port`, `--agents opencode,claude`, `--pairing-code`, `--help`. To add your own agents, list them in `~/.config/ultimate-ai-connector/agents.json`. To offer your own API key as the `byok` agent, set `ULTIMATE_AI_CONNECTOR_BYOK_MODEL` plus `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY` / `OPENAI_BASE_URL`. The key stays in your terminal.
 
-Docs: [Local agents (ACP) and bring your own key](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/blob/main/docs/agents.md). MIT.
+Docs: [Local agents (ACP) and bring your own key](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/blob/main/docs/agents.md). Apache-2.0.

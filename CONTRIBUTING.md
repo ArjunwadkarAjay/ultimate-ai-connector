@@ -47,7 +47,7 @@ See [docs/models.md](docs/models.md#adding-a-model). Only models whose licence a
 
 - Small, focused PRs with a clear description of what changed and why.
 - Conventional-style commit subjects are appreciated (`fix(node): …`, `feat(core): …`).
-- By contributing you agree your work is licensed under the project's [MIT License](LICENSE).
+- By contributing you agree your work is licensed under the project's [Apache License 2.0](LICENSE).
 
 ## Code of Conduct
 
