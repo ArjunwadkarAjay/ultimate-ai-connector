@@ -31,7 +31,7 @@ Models are loaded from a curated catalog pinned to Hugging Face commits. Each mo
 
 ## License
 
-MIT. Model weights are licensed separately by their authors.
+Apache-2.0. Model weights are licensed separately by their authors.
 
 ## Your user's key, or their own agent
 

@@ -3,7 +3,7 @@
     "version": "0.1.0-beta.2",
     "description": "Run small AI models locally in the browser or Node.js with one engine: text, speech, vision, embeddings and images. Install with @ultimate-ai-connector/browser (web apps) or @ultimate-ai-connector/node (servers).",
     "author": "Ajay Arjunwadkar",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "type": "module",
     "main": "./lib/node.js",
     "module": "./lib/browser.js",

@@ -2,7 +2,7 @@
     "name": "image-upscaler",
     "private": true,
     "version": "0.1.0",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "type": "module",
     "description": "Example: on-device photo upscaling (super-resolution) in the browser with ultimate-ai-connector",
     "scripts": {

@@ -2,7 +2,7 @@
     "name": "voice-to-text",
     "private": true,
     "version": "0.1.0",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "type": "module",
     "description": "Example: private speech-to-text in the browser with ultimate-ai-connector",
     "scripts": {

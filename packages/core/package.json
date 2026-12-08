@@ -3,7 +3,7 @@
     "version": "0.1.0-beta.2",
     "description": "Platform-agnostic engine interfaces, SmartRouter, ModelRegistry, and HttpApiEngine for ultimate-ai-connector.",
     "author": "Ajay Arjunwadkar",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "type": "module",
     "main": "dist/index.js",
     "module": "dist/index.js",

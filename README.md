@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/actions/workflows/ci.yml/badge.svg)](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/ultimate-ai-connector.svg)](https://www.npmjs.com/package/ultimate-ai-connector)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
 **Universal AI Connector.** One API for on-device models, your users' own API keys, and the AI agent already on their computer, in the browser and in Node.js. The library profiles the device, picks a model that fits from a curated, licence-checked catalog, and runs it on the best available backend: WebGPU, WASM or llama.cpp.
 
@@ -106,4 +106,4 @@ Browser e2e (`pnpm test:e2e`, `pnpm test:e2e:playground`), containers (`pnpm tes
 
 ## License
 
-[MIT](./LICENSE) © Ajay Arjunwadkar. Model weights are licensed separately by their authors.
+[Apache-2.0](./LICENSE) © Ajay Arjunwadkar. See [NOTICE](./NOTICE). Model weights are licensed separately by their authors.
