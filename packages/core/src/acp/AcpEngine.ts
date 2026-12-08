@@ -5,6 +5,8 @@ import { promptBlocks } from './prompt.js';
 export interface AcpTransport {
     stream: { writable: WritableStream<any>; readable: ReadableStream<any> };
     close(): void | Promise<void>;
+    /** Why the agent may have failed (e.g. the last lines it wrote to stderr), added to start-up errors. */
+    diagnostics?(): string | undefined | Promise<string | undefined>;
 }
 
 /** Opens a transport to the agent: a subprocess's stdio in Node, a WebSocket to the bridge in browsers. */
@@ -61,8 +63,7 @@ export class AcpEngine extends AbstractInferenceEngine {
                     options: (params.options ?? []).map((o: any) => ({ optionId: o.optionId, name: o.name, kind: o.kind })),
                     raw: params,
                 });
-                const valid = choice && (params.options ?? []).some((o: any) => o.optionId === choice);
-                return valid ? { outcome: { outcome: 'selected', optionId: choice } } : { outcome: { outcome: 'cancelled' } };
+                return permissionOutcome(params.options ?? [], choice);
             });
         this.connection = app.connect(this.transport.stream as any);
         this.context = this.connection.agent;
@@ -85,8 +86,10 @@ export class AcpEngine extends AbstractInferenceEngine {
                 throw new Error(`${this.info.name} speaks ACP version ${response.protocolVersion}; ultimate-ai-connector supports version ${acp.PROTOCOL_VERSION}`);
             }
         } catch (error) {
+            // Read the agent's own explanation (e.g. "not logged in") before the transport is closed.
+            const details = await this.transport?.diagnostics?.();
             await this.dispose();
-            throw new Error(`Could not start ${agentLabel(this.agent)} over ACP: ${(error as Error)?.message ?? error}`);
+            throw new Error(`Could not start ${agentLabel(this.agent)} over ACP: ${(error as Error)?.message ?? error}${details ? ` (${details})` : ''}`);
         }
         options.onProgress?.({ progress: 1, text: `Connected to ${this.info.title ?? this.info.name}` });
         this.initialized = true;
@@ -184,6 +187,18 @@ export class AcpEngine extends AbstractInferenceEngine {
     async clearCache(): Promise<void> {
         // Agents keep their own state; nothing is cached by ultimate-ai-connector.
     }
+}
+
+/**
+ * The answer to `session/request_permission`. A valid choice from the app is used as is. Otherwise the
+ * request is refused by selecting the agent's own reject option (`reject_once`, else `reject_always`), so
+ * the agent sees a normal "no" and goes on with the turn. `cancelled` is only for a turn the user cancelled,
+ * and is used here only when the agent offers no reject option.
+ */
+export function permissionOutcome(options: Array<{ optionId: string; kind?: string }>, choice: string | undefined) {
+    if (choice && options.some(o => o.optionId === choice)) return { outcome: { outcome: 'selected' as const, optionId: choice } };
+    const reject = options.find(o => o.kind === 'reject_once') ?? options.find(o => o.kind === 'reject_always');
+    return reject ? { outcome: { outcome: 'selected' as const, optionId: reject.optionId } } : { outcome: { outcome: 'cancelled' as const } };
 }
 
 export function agentLabel(agent: AgentConfig): string {

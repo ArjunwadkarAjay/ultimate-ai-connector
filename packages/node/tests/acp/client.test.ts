@@ -45,7 +45,7 @@ describe('AcpClientEngine (Node, agent as a subprocess)', () => {
         expect((await resolveAgentLaunch({ name: 'byok' })).args.slice(1)).toEqual(['--byok']);
         await expect(spawnAgent({ command: '/definitely/not/an-agent' })).rejects.toThrow(/Could not start \/definitely\/not\/an-agent/);
         const crashing = new AcpClientEngine();
-        await expect(crashing.initialize({ agent: { ...echoAgent, args: [...echoAgent.args, 'crash'] } })).rejects.toThrow(/Could not start/);
+        await expect(crashing.initialize({ agent: { ...echoAgent, args: [...echoAgent.args, 'crash'] } })).rejects.toThrow(/Could not start .*exited with code 3: agent: not logged in/);
     });
 
     it('talks to ultimate-ai-connector itself over ACP (agent ↔ agent)', async () => {

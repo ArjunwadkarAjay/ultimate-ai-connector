@@ -109,6 +109,8 @@ const { content } = await ai.generate('Hello!');
 
 There are no default model names: providers retire them often, so `modelName` is always yours to choose. Add `headers` for gateways that need extra headers (for example OpenRouter's `HTTP-Referer`).
 
+**Errors:** failed requests throw `ApiRequestError`, with `status` (the HTTP status) and, for rate limits, `retryAfterSeconds` from the provider's `Retry-After` header. A rejected key (401), a key without access (403) and a rate limit (429) come with a plain hint for the user. Errors a provider sends after the stream has started (Anthropic `overloaded_error`, OpenRouter error chunks) are raised too. An Anthropic refusal (`stop_reason: "refusal"`) is an error, not an empty reply.
+
 **Keys in browsers:**
 - **Use only the user's own key in a page.** A key in your page's code is visible to every visitor; serve those calls from your server instead.
 - ultimate-ai-connector never stores keys. Whether to remember one (for example in `sessionStorage`) is your app's choice; the playground keeps it in memory unless the user ticks "remember in this tab".
