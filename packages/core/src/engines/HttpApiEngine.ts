@@ -58,7 +58,7 @@ export class HttpApiEngine extends AbstractInferenceEngine {
                     throw new Error(`Unsupported provider: ${this.apiConfig.provider}`);
             }
         } catch (error: any) {
-            throw new Error(`API generation failed: ${error.message}`);
+            throw withPrefix('API generation failed', error);
         }
 
         return {
@@ -92,7 +92,7 @@ export class HttpApiEngine extends AbstractInferenceEngine {
                     throw new Error(`Unsupported provider for streaming: ${this.apiConfig.provider}`);
             }
         } catch (error: any) {
-            throw new Error(`API streaming failed: ${error.message}`);
+            throw withPrefix('API streaming failed', error);
         }
     }
 
@@ -136,10 +136,7 @@ export class HttpApiEngine extends AbstractInferenceEngine {
             signal: options.signal
         });
 
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`OpenAI/Grok API Error (${response.status}): ${errorText}`);
-        }
+        if (!response.ok) throw await httpError('OpenAI/Grok', response);
 
         const data = await response.json();
         return data.choices?.[0]?.message?.content || '';
@@ -170,44 +167,13 @@ export class HttpApiEngine extends AbstractInferenceEngine {
             signal: options.signal
         });
 
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`OpenAI/Grok API Error (${response.status}): ${errorText}`);
-        }
+        if (!response.ok) throw await httpError('OpenAI/Grok', response);
 
-        if (!response.body) throw new Error('ReadableStream not supported in this environment');
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-
-        try {
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                const chunk = decoder.decode(value, { stream: true });
-                buffer += chunk;
-
-                const lines = buffer.split('\n');
-                buffer = lines.pop() || '';
-
-                for (const line of lines) {
-                    const trimmed = line.trim();
-                    if (trimmed === 'data: [DONE]') return;
-                    if (trimmed.startsWith('data: ')) {
-                        try {
-                            const data = JSON.parse(trimmed.slice(6));
-                            const content = data.choices?.[0]?.delta?.content;
-                            if (content) yield content;
-                        } catch (e) {
-                            // Ignore malformed SSE lines.
-                        }
-                    }
-                }
-            }
-        } finally {
-            reader.releaseLock();
+        for await (const event of readSse(response)) {
+            // OpenRouter and some compatible servers report failures inside the stream.
+            if (event?.error) throw new ApiRequestError(`OpenAI/Grok API Error (stream): ${event.error.message ?? JSON.stringify(event.error)}`, typeof event.error.code === 'number' ? event.error.code : undefined);
+            const content = event?.choices?.[0]?.delta?.content;
+            if (content) yield content;
         }
     }
 
@@ -276,13 +242,16 @@ export class HttpApiEngine extends AbstractInferenceEngine {
             signal: options.signal
         });
 
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Anthropic API Error (${response.status}): ${errorText}`);
-        }
+        if (!response.ok) throw await httpError('Anthropic', response);
 
         const data = await response.json();
-        return data.content?.[0]?.text || '';
+        if (data.stop_reason === 'refusal') throw new ApiRequestError('Anthropic API Error: the model declined this request (stop_reason "refusal")');
+        // Join every text block: a reply can start with a thinking block or have several text blocks.
+        // Compatible gateways sometimes leave out `type` on text blocks, so a block with only `text` counts too.
+        return (Array.isArray(data.content) ? data.content : [])
+            .filter((b: { type?: string; text?: unknown }) => b?.type === 'text' || (b?.type === undefined && typeof b?.text === 'string'))
+            .map((b: { text?: string }) => b.text ?? '')
+            .join('');
     }
 
     private async *handleAnthropicStream(text: string, options: GenerateOptions): AsyncGenerator<string, void, unknown> {
@@ -306,47 +275,17 @@ export class HttpApiEngine extends AbstractInferenceEngine {
             signal: options.signal
         });
 
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Anthropic API Error (${response.status}): ${errorText}`);
-        }
+        if (!response.ok) throw await httpError('Anthropic', response);
 
-        if (!response.body) throw new Error('ReadableStream not supported');
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-
-        try {
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                const chunk = decoder.decode(value, { stream: true });
-                buffer += chunk;
-
-                const lines = buffer.split('\n');
-                buffer = lines.pop() || '';
-
-                for (const line of lines) {
-                    const trimmed = line.trim();
-                    if (!trimmed || !trimmed.startsWith('data: ')) continue;
-
-                    const dataStr = trimmed.slice(6);
-                    if (dataStr === '[DONE]') return;
-
-                    try {
-                        const event = JSON.parse(dataStr);
-                        if (event.type === 'content_block_delta' && event.delta?.type === 'text_delta') {
-                            yield event.delta.text;
-                        }
-                    } catch (e) {
-                        // Ignore parse errors for incomplete chunks
-                    }
-                }
+        for await (const event of readSse(response)) {
+            if (event?.type === 'content_block_delta' && event.delta?.type === 'text_delta') yield event.delta.text;
+            else if (event?.type === 'message_delta' && event.delta?.stop_reason === 'refusal') {
+                throw new ApiRequestError('Anthropic API Error: the model declined this request (stop_reason "refusal")');
+            } else if (event?.type === 'error') {
+                // Errors after the stream started (e.g. overloaded_error) arrive as an event, not an HTTP status.
+                const type = event.error?.type;
+                throw new ApiRequestError(`Anthropic API Error (stream): ${type ? `${type}: ` : ''}${event.error?.message ?? 'unknown error'}`, type === 'overloaded_error' ? 529 : undefined);
             }
-        } finally {
-            reader.releaseLock();
         }
     }
 
@@ -372,10 +311,7 @@ export class HttpApiEngine extends AbstractInferenceEngine {
             signal: options.signal
         });
 
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Gemini API Error (${response.status}): ${errorText}`);
-        }
+        if (!response.ok) throw await httpError('Gemini', response);
 
         const data = await response.json();
         return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -403,10 +339,7 @@ export class HttpApiEngine extends AbstractInferenceEngine {
             signal: options.signal
         });
 
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Gemini API Error (${response.status}): ${errorText}`);
-        }
+        if (!response.ok) throw await httpError('Gemini', response);
 
         for await (const event of readSse(response)) {
             const text = event?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('');
@@ -474,6 +407,35 @@ export async function* readSse(response: Response): AsyncGenerator<any, void, un
     } finally {
         reader.releaseLock();
     }
+}
+
+/** A provider request that failed. `status` is the HTTP status when there is one (429 = rate limited). */
+export class ApiRequestError extends Error {
+    constructor(message: string, readonly status?: number, readonly retryAfterSeconds?: number) {
+        super(message);
+        this.name = 'ApiRequestError';
+    }
+}
+
+/** The provider's error body, with a plain hint for the failures users can fix themselves. */
+async function httpError(provider: string, response: Response): Promise<ApiRequestError> {
+    const body = (await response.text().catch(() => '')).slice(0, 2000);
+    const retryHeader = response.headers?.get?.('retry-after');
+    const retryAfter = retryHeader && /^\d+$/.test(retryHeader.trim()) ? Number(retryHeader) : undefined;
+    const hint = response.status === 401
+        ? ' The API key was rejected: check that it is correct and still active.'
+        : response.status === 403
+            ? ' The API key is not allowed to use this model or endpoint.'
+            : response.status === 429
+                ? ` Rate limited by ${provider}${retryAfter !== undefined ? `; retry after ${retryAfter}s` : '; wait and retry'}.`
+                : '';
+    return new ApiRequestError(`${provider} API Error (${response.status}): ${body}${hint}`, response.status, retryAfter);
+}
+
+/** Add context to an error and keep its status (and abort errors as they are). */
+function withPrefix(prefix: string, error: any): Error {
+    const message = `${prefix}: ${error?.message ?? error}`;
+    return error instanceof ApiRequestError ? new ApiRequestError(message, error.status, error.retryAfterSeconds) : new Error(message);
 }
 
 function isBrowser(): boolean {

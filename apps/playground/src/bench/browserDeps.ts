@@ -33,11 +33,16 @@ export const browserDeps: BenchDeps = {
     async memoryMB() {
         const p = performance as any;
         if (typeof p.measureUserAgentSpecificMemory === 'function' && (globalThis as any).crossOriginIsolated) {
-            const measurement = await Promise.race([
-                p.measureUserAgentSpecificMemory(),
-                new Promise(resolve => setTimeout(() => resolve(null), 20_000)),
-            ]) as { bytes: number } | null;
-            if (measurement) return Math.round(measurement.bytes / 1024 / 1024);
+            try {
+                const measurement = await Promise.race([
+                    p.measureUserAgentSpecificMemory(),
+                    new Promise(resolve => setTimeout(() => resolve(null), 20_000)),
+                ]) as { bytes: number } | null;
+                if (measurement) return Math.round(measurement.bytes / 1024 / 1024);
+            } catch {
+                // Chrome can expose the method yet refuse to measure ("not available", e.g. in headless CI):
+                // memory is an optional metric, so fall back instead of failing the run.
+            }
         }
         return p.memory?.usedJSHeapSize ? Math.round(p.memory.usedJSHeapSize / 1024 / 1024) : undefined;
     },

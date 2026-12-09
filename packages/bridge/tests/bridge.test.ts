@@ -146,6 +146,23 @@ describe('bridge timing', () => {
             ws.close();
         }
     });
+
+    it('drops a page that stops answering pings and stops its agent', async () => {
+        const b = await start({ heartbeatMs: 50 });
+        // A live page (ws answers pings automatically) stays connected across several heartbeats.
+        const live = new WebSocket(`${b.url}/acp?agent=echo`, ['ultimate-ai-connector-acp.v1', 'pair.ABCD-EFGH'], { headers: { Origin: APP } });
+        await new Promise(resolve => live.once('open', resolve));
+        // A half-open page (laptop asleep): it never answers pings.
+        const silent = new WebSocket(`${b.url}/acp?agent=echo`, ['ultimate-ai-connector-acp.v1', 'pair.ABCD-EFGH'], { headers: { Origin: APP }, autoPong: false });
+        const closed = new Promise<void>(resolve => silent.once('close', () => resolve()));
+        await new Promise(resolve => silent.once('open', resolve));
+        await expect.poll(() => b.activeAgents()).toBe(2);
+        await closed;
+        await expect.poll(() => b.activeAgents()).toBe(1);
+        expect(live.readyState).toBe(WebSocket.OPEN);
+        live.close();
+        await expect.poll(() => b.activeAgents()).toBe(0);
+    });
 });
 
 describe('sandbox rules', () => {

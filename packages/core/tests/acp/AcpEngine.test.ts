@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AcpEngine, promptBlocks } from '../../src/index.js';
+import { AcpEngine, permissionOutcome, promptBlocks } from '../../src/index.js';
 import { fakeAgent } from './fakeAgent.js';
 
 describe('promptBlocks', () => {
@@ -78,7 +78,7 @@ describe('AcpEngine (Agent Client Protocol v1)', () => {
         const engine = new AcpEngine(denied.transport);
         await engine.initialize({ agent: { name: 'fake' } });
         await engine.generate('edit please');
-        expect(denied.seen.permission).toEqual({ outcome: { outcome: 'cancelled' } });
+        expect(denied.seen.permission).toEqual({ outcome: { outcome: 'selected', optionId: 'deny' } });
 
         const allowed = fakeAgent({ askPermission: true });
         const onPermissionRequest = vi.fn(async () => 'allow');
@@ -92,7 +92,14 @@ describe('AcpEngine (Agent Client Protocol v1)', () => {
         const invalid = new AcpEngine(bogus.transport);
         await invalid.initialize({ agent: { name: 'fake', onPermissionRequest: () => 'not-an-option' } });
         await invalid.generate('edit please');
-        expect(bogus.seen.permission).toEqual({ outcome: { outcome: 'cancelled' } });
+        expect(bogus.seen.permission).toEqual({ outcome: { outcome: 'selected', optionId: 'deny' } });
+    });
+
+    it('refuses with the reject option the agent offers, and cancels only when there is none', () => {
+        expect(permissionOutcome([{ optionId: 'a', kind: 'allow_once' }, { optionId: 'never', kind: 'reject_always' }, { optionId: 'no', kind: 'reject_once' }], undefined)).toEqual({ outcome: { outcome: 'selected', optionId: 'no' } });
+        expect(permissionOutcome([{ optionId: 'a', kind: 'allow_once' }, { optionId: 'never', kind: 'reject_always' }], undefined)).toEqual({ outcome: { outcome: 'selected', optionId: 'never' } });
+        expect(permissionOutcome([{ optionId: 'a', kind: 'allow_once' }], 'missing')).toEqual({ outcome: { outcome: 'cancelled' } });
+        expect(permissionOutcome([{ optionId: 'a', kind: 'allow_once' }], 'a')).toEqual({ outcome: { outcome: 'selected', optionId: 'a' } });
     });
 
     it('turns a refusal into an error and keeps max_tokens as the stop reason', async () => {
