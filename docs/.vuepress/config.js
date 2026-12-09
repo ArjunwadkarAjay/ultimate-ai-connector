@@ -43,6 +43,12 @@ export default defineUserConfig({
             {
                 text: 'Architecture',
                 children: [
+                    '/terms',
+                    '/adr/',
+                    '/c4/level-1-system-context',
+                    '/c4/level-2-containers',
+                    '/user-flows/',
+                    '/ears/',
                     '/router_llm_models',
                     '/smart_router_slm_logic'
                 ]
