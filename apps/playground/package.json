@@ -21,7 +21,7 @@
         "framer-motion": "^12.34.4",
         "lucide-react": "^0.576.0",
         "marked": "^15.0.0",
-        "pdfjs-dist": "^5.5.207",
+        "pdfjs-dist": "^6.5.438",
         "xlsx": "^0.18.5",
         "react": "^19.2.0",
         "react-dom": "^19.2.0",
