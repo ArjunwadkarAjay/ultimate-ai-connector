@@ -66,9 +66,10 @@ Requirements for this domain: [EARS](../ears/local-agents-bridge.md).
 
 - **3a.** The agent speaks another ACP version: initialization fails naming both versions.
 - **3b.** The agent cannot start: the bridge closes the socket and initialization fails.
-- **5a.** The agent asks for permission: refused unless `onPermissionRequest` picks a valid option.
+- **5a.** The agent asks for permission: unless `onPermissionRequest` picks a valid option, the engine selects the agent's own reject option, so the turn continues.
 - **5b.** The app aborts: the engine sends `session/cancel`.
 - **5c.** The agent ends with `refusal`: the engine throws.
+- **7a.** The page stops answering pings (laptop asleep, network changed): the bridge drops it after one missed heartbeat and stops the agent.
 
 ## UC-AGT-3: Use a local agent directly from a Node app
 
@@ -96,4 +97,4 @@ Requirements for this domain: [EARS](../ears/local-agents-bridge.md).
 
 - **1a.** Unknown agent name: the error lists known agents.
 - **1b.** Known agent not installed: the error gives its install command.
-- **2a.** The agent exits at start-up: initialization fails.
+- **2a.** The agent exits at start-up: initialization fails with its exit code and last stderr lines (for example "not logged in").

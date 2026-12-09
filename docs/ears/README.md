@@ -17,7 +17,7 @@ Every requirement traces to a use case in [user flows](../user-flows/README.md) 
 |---|---|---|
 | On-device text generation | [on-device-text.md](./on-device-text.md) | TXT-01–TXT-17 (17) |
 | AI tasks | [ai-tasks.md](./ai-tasks.md) | TSK-01–TSK-11 (11) |
-| Bring your own key (BYOK) | [bring-your-own-key.md](./bring-your-own-key.md) | KEY-01–KEY-11 (11) |
-| Local agents and the bridge | [local-agents-bridge.md](./local-agents-bridge.md) | AGT-01–AGT-22 (22) |
+| Bring your own key (BYOK) | [bring-your-own-key.md](./bring-your-own-key.md) | KEY-01–KEY-15 (16) |
+| Local agents and the bridge | [local-agents-bridge.md](./local-agents-bridge.md) | AGT-01–AGT-24 (24) |
 | The library as an ACP agent | [acp-agent-server.md](./acp-agent-server.md) | SRV-01–SRV-08 (8) |
 | Model storage and privacy | [model-storage.md](./model-storage.md) | STO-01–STO-11 (11) |

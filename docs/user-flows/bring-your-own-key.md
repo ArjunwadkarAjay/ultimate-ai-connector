@@ -34,8 +34,10 @@ Requirements for this domain: [EARS](../ears/bring-your-own-key.md).
 
 - **1a.** A required field is missing: initialization fails naming it.
 - **3a.** The request never reaches the provider: "Could not reach `<host>`"; in a browser the message explains CORS and suggests the bridge's `byok` agent or a server.
-- **4a.** The provider returns an HTTP error: the error carries the provider name, status and body.
+- **4a.** The provider returns an HTTP error: an `ApiRequestError` carries the provider name, body, `status` and `retryAfterSeconds`; 401, 403 and 429 add a plain hint for the user.
 - **4b.** The app aborts: the request is cancelled.
+- **4c.** The provider reports an error after the stream started (Anthropic `overloaded_error`, an OpenRouter error chunk): the engine throws instead of ending the reply early.
+- **4d.** Anthropic refuses (`stop_reason: "refusal"`): the engine throws instead of returning an empty reply.
 
 **Technology and data variations**
 

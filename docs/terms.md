@@ -29,6 +29,7 @@ Two tables:
 | **BYOK** (bring your own key) | Concept | Using the user's own provider key through `http-api`; keys are never stored. | [ADR-0007](./adr/0007-bring-your-own-key-direct-calls.md), `HttpApiEngine.ts` |
 | **Provider** | Concept | `anthropic`, `openai`, `gemini`, `grok`, `openai-compatible` (alias `custom`), `anthropic-compatible`. | `docs/configuration.md#bring-your-own-key-byok` |
 | **HttpApiEngine** | Module | Calls provider APIs directly (streaming via SSE) and maps prompts to each provider's format. | `packages/core/src/engines/HttpApiEngine.ts` |
+| **ApiRequestError** | Module | The error a failed provider request throws, with `status` and `retryAfterSeconds`. | `HttpApiEngine.ts` |
 | **ACP** (Agent Client Protocol) | Concept | Open JSON-RPC protocol between a client and an AI agent; this project uses v1. | [ADR-0008](./adr/0008-agent-client-protocol-for-local-agents.md), `docs/agents.md` |
 | **AcpEngine** | Module | Shared ACP client: initialize, sessions, streaming, cancel, permission requests. | `packages/core/src/acp/AcpEngine.ts` |
 | **Transport** | Concept | How `AcpEngine` reaches an agent: subprocess stdio (Node) or a WebSocket to the bridge (browser). | `AcpTransport` in `AcpEngine.ts`, `AcpClientEngine.ts`, `bridge-client/src/transport.ts` |
@@ -38,7 +39,8 @@ Two tables:
 | **Pairing link** | Concept | `https://<app>/#ultimate-ai-connector-pair=CODE`; the client reads the code from the URL fragment. | `bridge-client/src/transport.ts` (`pairingCodeFromLocation`) |
 | **Allowed origin** | Concept | A site the user named with `--allow-origin`; the only sites the bridge answers. | `security.ts` (`originAllowed`) |
 | **Sandbox workspace** | Concept | A new, empty temporary folder per bridge connection; session requests are rewritten to it. | `server.ts` (`enforceSandbox`) |
-| **Permission request** | Concept | An agent asking to act (edit, run). Refused unless the app passes `onPermissionRequest`. | `AcpEngine.ts` |
+| **Permission request** | Concept | An agent asking to act (edit, run). Refused unless the app's `onPermissionRequest` approves; a refusal selects the agent's own reject option. | `AcpEngine.ts` (`permissionOutcome`) |
+| **Heartbeat** | Concept | The bridge pings each page every `heartbeatMs` (15 s) and drops pages that stop answering, stopping their agents. | `packages/bridge/src/server.ts` |
 | **Bridge client SDK** | Module | `findLocalBridge` and `connectBridge`, usable without any inference engine. | [ADR-0014](./adr/0014-rename-and-bridge-client-sdk.md), `packages/bridge-client` |
 | **Connector ACP agent** | Module | `ultimate-ai-connector-acp`: this project served as an ACP agent for editors (on-device or `--byok`). | `packages/node/src/acp/ConnectorAcpAgent.ts`, `cli.ts` |
 | **Fallback chain** | Concept | `fallback: [...]`: backends tried in order after the requested one, each failure recorded in warnings. | [ADR-0011](./adr/0011-ordered-backend-fallback-chain.md) |
@@ -69,7 +71,7 @@ Repositories: **UAC** = this repository (ultimate-ai-connector); **ASA** = [ai-a
 | **Known agents** (Claude Code, Codex, OpenCode, Gemini CLI, Copilot CLI, Pi) | UAC, ASA | The coding agents both projects detect and start through their ACP adapters. | UAC: `KNOWN_AGENTS` in `acp/registry.ts` (adapters pinned). ASA: `AGENTS` in its bridge (overridable with `ASA_ACP_*` variables). |
 | **`claude-agent-acp`, `codex-acp`, `pi-acp`** | UAC, ASA, agentclientprotocol, pi-acp | ACP adapters for agents that do not speak ACP natively. | Both start them through `npx` when the agent's own CLI is installed. |
 | **Session** | UAC, ASA, ACP | ACP: one conversation with an agent (`sessionId`). ASA also uses it for a recorded coding-agent transcript it analyses. | UAC: one ACP session per `generate()` unless `keepSession`. ASA: both meanings; its importers read session files from each agent's folders. |
-| **Permission request** | UAC, ASA, ACP | An agent asking the client before it acts. | UAC: refused unless the app's `onPermissionRequest` approves. ASA: always refused (analysis is read-only). |
+| **Permission request** | UAC, ASA, ACP | An agent asking the client before it acts. | UAC: refused by selecting the agent's reject option unless the app's `onPermissionRequest` approves. ASA: always refused the same way (analysis is read-only); UAC adopted this from ASA. |
 | **MCP** (Model Context Protocol) | UAC, ASA, ACP | Tools and data servers given to an agent per session. | UAC: page-supplied MCP servers are stripped by the bridge unless `--allow-mcp-servers`. ASA: sessions start with no MCP servers. |
 | **Skills** | ASA | Folders with a `SKILL.md` that agents load (`.claude/skills`, `.agents/skills`, …). | ASA: its analysis skills (`asa-run-job`, …); the bridge reports whether they are visible. Not used in UAC. |
 | **Hugging Face (HF) repo / revision** | UAC, Hugging Face Hub | Model repositories and the commit they are pinned to. | UAC: catalog pins, `hf:owner/repo@commit` references, sha256 verification. |

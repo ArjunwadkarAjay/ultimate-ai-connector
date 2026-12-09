@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Each record explains one decision: the context, what was decided, and what follows from it. Records 0002–0015 were reconstructed from the project's commits so far and the code they introduced; the **Commit** column says where each decision first appears.
+Each record explains one decision: the context, what was decided, and what follows from it. Records 0002–0016 were reconstructed from the project's commits so far and the code they introduced; the **Commit** column says where each decision first appears.
 
 | ADR | Decision | Status | Date | Commit |
 |---|---|---|---|---|
@@ -19,6 +19,7 @@ Each record explains one decision: the context, what was decided, and what follo
 | [0013](./0013-changesets-release-static-site.md) | Release with Changesets; host docs and examples as a static site | Accepted | 2026-12-02 | e395592 |
 | [0014](./0014-rename-and-bridge-client-sdk.md) | Rename to ultimate-ai-connector and add a standalone bridge SDK | Accepted | 2026-12-02 | 9f6eb7b |
 | [0015](./0015-apache-2-license.md) | License under Apache-2.0 | Accepted | 2026-12-08 | d4d2f34, 59342e7 |
+| [0016](./0016-harden-acp-and-byok-connections.md) | Harden ACP and bring-your-own-key connections | Accepted | 2026-12-09 | fb5ff52, d3a8bb5 (PR #7) |
 
 ## Adding a record
 
