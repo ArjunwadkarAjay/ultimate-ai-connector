@@ -40,7 +40,7 @@
     },
     "dependencies": {
         "@ultimate-ai-connector/core": "workspace:^",
-        "ws": "8.22.2"
+        "ws": "8.23.1"
     },
     "optionalDependencies": {
         "@ultimate-ai-connector/node": "workspace:^"
