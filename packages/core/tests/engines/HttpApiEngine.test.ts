@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anthropicMessages, geminiContents, HttpApiEngine, openAIMessages, readSse } from '../../src/engines/HttpApiEngine.js';
+import { anthropicMessages, ApiRequestError, geminiContents, HttpApiEngine, openAIMessages, readSse } from '../../src/engines/HttpApiEngine.js';
 import type { ApiConfig } from '../../src/engine.js';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -120,6 +120,40 @@ describe('OpenAI-compatible providers', () => {
         expect(JSON.parse(fetchMock.mock.calls[0][1].body).stream).toBe(true);
     });
 
+    it('accepts SSE lines without a space after "data:" and keeps a last line with no newline', async () => {
+        const encoder = new TextEncoder();
+        fetchMock.mockResolvedValue(new Response(new ReadableStream({
+            start(controller) {
+                controller.enqueue(encoder.encode('data:{"choices":[{"delta":{"content":"a"}}]}\n'));
+                controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"b"}}]}'));
+                controller.close();
+            },
+        }), { status: 200 }));
+        expect(await collect((await engineFor({})).generateStream('x', {}))).toEqual(['a', 'b']);
+    });
+
+    it('raises errors a provider sends inside the stream', async () => {
+        fetchMock.mockResolvedValue(sse(['data: {"choices":[{"delta":{"content":"par"}}]}', 'data: {"error":{"message":"Provider returned error","code":502}}']));
+        const error = await collect((await engineFor({ provider: 'custom', baseUrl: 'https://openrouter.ai/api/v1' })).generateStream('x', {})).catch(e => e);
+        expect(error).toBeInstanceOf(ApiRequestError);
+        expect(error).toMatchObject({ status: 502, message: 'API streaming failed: OpenAI/Grok API Error (stream): Provider returned error' });
+    });
+
+    it('explains rejected keys and rate limits, and keeps the status for apps', async () => {
+        const engine = await engineFor({});
+        fetchMock.mockResolvedValueOnce(new Response('{"error":"invalid_api_key"}', { status: 401 }));
+        const unauthorized = await engine.generate('x', {}).catch(e => e);
+        expect(unauthorized).toBeInstanceOf(ApiRequestError);
+        expect(unauthorized.status).toBe(401);
+        expect(unauthorized.message).toMatch(/The API key was rejected: check that it is correct and still active\.$/);
+        fetchMock.mockResolvedValueOnce(new Response('busy', { status: 429, headers: { 'retry-after': '20' } }));
+        const limited = await collect(engine.generateStream('x', {})).catch(e => e);
+        expect(limited).toMatchObject({ status: 429, retryAfterSeconds: 20 });
+        expect(limited.message).toMatch(/Rate limited by OpenAI\/Grok; retry after 20s\.$/);
+        fetchMock.mockResolvedValueOnce(new Response('forbidden', { status: 403 }));
+        await expect(engine.generate('x', {})).rejects.toThrow('not allowed to use this model');
+    });
+
     it('fails clearly when the response has no body', async () => {
         fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
         await expect(collect((await engineFor({})).generateStream('x', {}))).rejects.toThrow(/ReadableStream not supported/);
@@ -128,7 +162,7 @@ describe('OpenAI-compatible providers', () => {
 
 describe('Anthropic', () => {
     it('sends system prompts in the system field and requires max_tokens', async () => {
-        fetchMock.mockResolvedValue(json({ content: [{ text: 'bonjour' }] }));
+        fetchMock.mockResolvedValue(json({ content: [{ type: 'text', text: 'bonjour' }] }));
         const engine = await engineFor({ provider: 'anthropic', baseUrl: 'https://proxy.example/' });
         const result = await engine.generate('next', { ...history, stop: 'END', topK: 5 });
         expect(result.content).toBe('bonjour');
@@ -165,6 +199,32 @@ describe('Anthropic', () => {
         await expect(collect(engine.generateStream('x', {}))).rejects.toThrow('Anthropic API Error (400)');
         fetchMock.mockResolvedValueOnce(new Response(null, { status: 200 }));
         await expect(collect(engine.generateStream('x', {}))).rejects.toThrow(/ReadableStream not supported/);
+    });
+
+    it('joins every text block and skips thinking blocks', async () => {
+        fetchMock.mockResolvedValue(json({ content: [{ type: 'thinking', thinking: 'hmm' }, { type: 'text', text: 'one ' }, { type: 'text', text: 'two' }], stop_reason: 'end_turn' }));
+        expect((await (await engineFor({ provider: 'anthropic' })).generate('x', {})).content).toBe('one two');
+    });
+
+    it('turns a refusal into an error instead of an empty reply', async () => {
+        const engine = await engineFor({ provider: 'anthropic' });
+        fetchMock.mockResolvedValueOnce(json({ content: [], stop_reason: 'refusal' }));
+        await expect(engine.generate('x', {})).rejects.toThrow('the model declined this request');
+        fetchMock.mockResolvedValueOnce(sse([
+            'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"I"}}',
+            'data: {"type":"message_delta","delta":{"stop_reason":"refusal"}}',
+        ]));
+        await expect(collect(engine.generateStream('x', {}))).rejects.toThrow('the model declined this request');
+    });
+
+    it('raises errors that arrive after the stream started', async () => {
+        fetchMock.mockResolvedValue(sse([
+            'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hal"}}',
+            'event: error',
+            'data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}',
+        ]));
+        const error = await collect((await engineFor({ provider: 'anthropic' })).generateStream('x', {})).catch(e => e);
+        expect(error).toMatchObject({ status: 529, message: 'API streaming failed: Anthropic API Error (stream): overloaded_error: Overloaded' });
     });
 });
 

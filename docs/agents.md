@@ -114,7 +114,7 @@ The bridge gives one website a narrow path into the user's computer:
 - **Pairing code.** It is printed in the terminal and sent with every connection. After 10 wrong codes, the bridge refuses everything for a minute.
 - **A sandbox folder.** Each connection's agent runs in a new, empty temporary folder, deleted afterwards. `session/new`, `session/load` and `session/resume` are rewritten to that folder, whatever the page asks for. `--workspace <dir>` chooses a folder instead.
 - **No commands from the page.** MCP servers sent by the page are removed: a stdio MCP server is a program the agent would run. `--allow-mcp-servers` turns this off.
-- **Nothing to read or edit.** ultimate-ai-connector tells agents it offers no file system and no terminal. If an agent asks permission to act anyway, the answer is no unless your app passes `agent.onPermissionRequest`.
+- **Nothing to read or edit.** ultimate-ai-connector tells agents it offers no file system and no terminal. If an agent asks permission to act anyway, the answer is no unless your app passes `agent.onPermissionRequest`. "No" selects the agent's own reject option, so the agent carries on with the turn instead of treating it as cancelled.
 - **One process per connection.** The agent stops when the page disconnects. The page only ever sees agent names, never command lines.
 
 ### Browsers

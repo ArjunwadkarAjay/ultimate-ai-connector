@@ -34,6 +34,11 @@ export interface BridgeOptions {
     allowMcpServers?: boolean;
     /** Largest ACP message accepted from the page (bytes). Default 32 MB (images, audio). */
     maxMessageBytes?: number;
+    /**
+     * How often (ms) to ping each page. A page that has not answered the previous ping is dropped and its
+     * agent stopped, so a laptop that slept or changed networks does not leave agents running. Default 15000; 0 turns it off.
+     */
+    heartbeatMs?: number;
     log?: (message: string) => void;
 }
 
@@ -107,6 +112,26 @@ export async function startBridge(options: BridgeOptions): Promise<RunningBridge
         handleProtocols: protocols => (protocols.has(WS_SUBPROTOCOL) ? WS_SUBPROTOCOL : false),
     });
 
+    // Drop half-open sockets (sleep, network change): closing the socket stops its agent.
+    const alive = new WeakMap<WebSocket, boolean>();
+    const heartbeatMs = options.heartbeatMs ?? 15_000;
+    const heartbeat = heartbeatMs > 0 ? setInterval(() => {
+        for (const client of wss.clients) {
+            if (alive.get(client) === false) {
+                log('dropped a page that stopped answering pings');
+                client.terminate();
+                continue;
+            }
+            alive.set(client, false);
+            try {
+                client.ping();
+            } catch {
+                // already closing
+            }
+        }
+    }, heartbeatMs) : undefined;
+    heartbeat?.unref?.();
+
     server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
         const reject = (status: number, message: string) => {
             socket.end(`HTTP/1.1 ${status} ${message}\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\n${message}`);
@@ -134,6 +159,8 @@ export async function startBridge(options: BridgeOptions): Promise<RunningBridge
         // Listen right away: the page sends `initialize` as soon as the socket opens, possibly before
         // the agent has started. Messages wait in `queue` until the agent's stdin is ready.
         const queue: string[] = [];
+        alive.set(ws, true);
+        ws.on('pong', () => alive.set(ws, true));
         let deliver: ((line: string) => void) | null = null;
         let stop: () => Promise<void> = async () => undefined;
         ws.on('message', (data, isBinary) => {
@@ -228,6 +255,7 @@ export async function startBridge(options: BridgeOptions): Promise<RunningBridge
         pairingCode,
         activeAgents: () => running.size,
         async close() {
+            if (heartbeat) clearInterval(heartbeat);
             await Promise.all([...running].map(stop => stop()));
             wss.close();
             await new Promise<void>(resolve => server.close(() => resolve()));

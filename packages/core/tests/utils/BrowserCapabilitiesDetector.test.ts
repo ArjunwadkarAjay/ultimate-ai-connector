@@ -4,6 +4,8 @@ import { ASSUMED_MEMORY_GB, BrowserCapabilitiesDetector, TAB_MEMORY_LIMIT_GB } f
 function scope(navigator: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
     return { navigator, WebAssembly, SharedArrayBuffer, crossOriginIsolated: true, ...extra };
 }
+/** The detector's Memory64 probe: a module declaring a 64-bit memory. */
+const MEMORY64_MODULE = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 5, 3, 1, 4, 1]);
 const detect = (s: any, opts = {}) => new BrowserCapabilitiesDetector({ scope: s, ...opts }).getProfile();
 
 const webgl = (renderer: string | null) => ({
@@ -23,8 +25,18 @@ describe('BrowserCapabilitiesDetector (core)', () => {
         const profile = await detect(scope({ hardwareConcurrency: 8 }));
         expect(profile.memoryGB).toBe(ASSUMED_MEMORY_GB);
         expect(profile.browser!.memoryReported).toBe(false);
-        expect(profile.capabilities).toMatchObject({ hasWebGPU: false, hasWasmSIMD: true, hasWasmThreads: true, hasWasmMemory64: true, hasWebNN: false });
+        // Memory64 depends on the runtime running the tests (Node 20's V8 has none), so compare with it.
+        expect(profile.capabilities).toMatchObject({ hasWebGPU: false, hasWasmSIMD: true, hasWasmThreads: true, hasWasmMemory64: WebAssembly.validate(MEMORY64_MODULE), hasWebNN: false });
         expect(profile.browserTabMemoryLimitGB).toBe(TAB_MEMORY_LIMIT_GB.desktop);
+    });
+
+    it('reports Memory64 from what the engine validates, and false when validation throws', async () => {
+        const supported = await detect(scope({}, { WebAssembly: { validate: (bytes: Uint8Array) => bytes.length === MEMORY64_MODULE.length } }));
+        expect(supported.capabilities.hasWasmMemory64).toBe(true);
+        const unsupported = await detect(scope({}, { WebAssembly: { validate: () => false } }));
+        expect(unsupported.capabilities.hasWasmMemory64).toBe(false);
+        const broken = await detect(scope({}, { WebAssembly: { validate: () => { throw new Error('no'); } } }));
+        expect(broken.capabilities.hasWasmMemory64).toBe(false);
     });
 
     it('needs cross-origin isolation for WASM threads', async () => {

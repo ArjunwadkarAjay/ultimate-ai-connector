@@ -69,6 +69,13 @@ export async function spawnAgent(agent: AgentConfig, host?: AgentDetectionHost):
     return {
         stream,
         pid: child.pid,
+        async diagnostics() {
+            // The stream can fail a moment before the process reports its exit and last stderr lines.
+            await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 500))]);
+            const tail = stderr.trim().split('\n').slice(-3).join(' | ');
+            const status = child.exitCode !== null ? `exited with code ${child.exitCode}` : child.signalCode ? `stopped by ${child.signalCode}` : '';
+            return [status, tail].filter(Boolean).join(': ') || undefined;
+        },
         async close() {
             child.stdin?.end();
             if (child.exitCode === null) child.kill('SIGTERM');
