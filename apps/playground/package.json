@@ -19,7 +19,7 @@
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "framer-motion": "^12.34.4",
-        "lucide-react": "^0.576.0",
+        "lucide-react": "^1.88.0",
         "marked": "^15.0.0",
         "pdfjs-dist": "^5.5.207",
         "xlsx": "^0.18.5",
