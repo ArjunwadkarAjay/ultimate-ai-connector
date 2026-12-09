@@ -47,7 +47,7 @@
     },
     "devDependencies": {
         "@types/ws": "8.18.2",
-        "@agentclientprotocol/sdk": "2.4.0"
+        "@agentclientprotocol/sdk": "2.12.1"
     },
     "keywords": [
         "ai",
