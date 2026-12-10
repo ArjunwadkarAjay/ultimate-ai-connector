@@ -14,6 +14,8 @@ export interface AccountConfig {
     appName?: string;
     /** Your site's URL (OpenRouter attribution). Browser default: the page's origin. */
     appUrl?: string;
+    /** Browser: the page the provider sends the user back to (it must load this library). Default: the current page. */
+    callbackUrl?: string;
     /** Keep the sign-in on this device so users stay signed in (default true). false: memory only. */
     remember?: boolean;
     /** Where sign-ins are kept. Browser default: localStorage (site only); Node: a 0600 file in the user's config folder. */
@@ -78,6 +80,8 @@ export interface SignInHost {
 }
 
 export interface SignInOptions {
+    /** Browser: where the provider returns (default: the current page). */
+    callbackUrl?: string;
     /** Node: path of the loopback callback (e.g. '/auth/callback'). */
     callbackPath?: string;
     /** Node: preferred loopback port; another free port is used when it is busy (0 = any). */

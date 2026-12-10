@@ -4,7 +4,8 @@
  * Lets that web app use an AI agent installed on this computer (OpenCode, Claude Code, Codex,
  * Gemini CLI, Copilot CLI, Pi, or ultimate-ai-connector) over the Agent Client Protocol.
  */
-import { discoverAgents } from './agents.js';
+import { spawn } from 'child_process';
+import { accountAgent, discoverAgents } from './agents.js';
 import { DEFAULT_BRIDGE_PORT, startBridge } from './server.js';
 import { normaliseOrigin } from './security.js';
 
@@ -18,6 +19,8 @@ export interface BridgeCliOptions {
 }
 
 const HELP = `Usage: npx @ultimate-ai-connector/bridge --allow-origin <https://your-app> [options]
+       npx @ultimate-ai-connector/bridge login chatgpt     Sign in with your ChatGPT plan on this computer
+       npx @ultimate-ai-connector/bridge logout chatgpt    Sign out
 
 Lets a web app you trust use an AI agent installed on this computer.
 
@@ -76,7 +79,31 @@ export function parseBridgeCli(argv: string[]): BridgeCliOptions | 'help' {
     return options;
 }
 
+/**
+ * `login <provider>` / `logout <provider>`: sign in or out of an account that runs on this computer
+ * (ChatGPT), in the terminal. Web pages can also ask for the sign-in through the bridge.
+ */
+export async function runAccountCommand(action: 'login' | 'logout', provider: string | undefined, run: (command: string, args: string[]) => Promise<number> = runInherited): Promise<number> {
+    if (!provider) throw new Error(`Usage: npx @ultimate-ai-connector/bridge ${action} chatgpt`);
+    const agent = accountAgent(provider);
+    if (!agent) throw new Error(`"${provider}" is not an account that signs in on this computer, or @ultimate-ai-connector/node is not installed next to the bridge.`);
+    return run(agent.command, [...agent.args, `--${action}`]);
+}
+
+function runInherited(command: string, args: string[]): Promise<number> {
+    return new Promise((resolve, reject) => {
+        const child = spawn(command, args, { stdio: 'inherit' });
+        child.once('error', reject);
+        child.once('exit', code => resolve(code ?? 1));
+    });
+}
+
 export async function runBridgeCli(argv: string[] = process.argv.slice(2), print: (line: string) => void = line => console.log(line)): Promise<() => Promise<void>> {
+    if (argv[0] === 'login' || argv[0] === 'logout') {
+        const code = await runAccountCommand(argv[0], argv[1]);
+        if (code !== 0) process.exitCode = code;
+        return async () => undefined;
+    }
     const parsed = parseBridgeCli(argv);
     if (parsed === 'help') {
         print(HELP);

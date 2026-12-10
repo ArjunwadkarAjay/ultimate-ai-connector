@@ -8,18 +8,21 @@
  *   ultimate-ai-connector-acp --byok anthropic --model <model>  the user's API key (ANTHROPIC_API_KEY)
  *   ultimate-ai-connector-acp --byok openai --model <model>     (OPENAI_API_KEY; OPENAI_BASE_URL for compatible servers)
  *   ultimate-ai-connector-acp --byok openai-compatible --base-url http://localhost:11434/v1 --model llama3.2
+ *   ultimate-ai-connector-acp --account chatgpt [--model <id>]  the user's own account (sign in through ACP authenticate)
  *
  * stdout carries the protocol; everything else is logged to stderr.
  */
 import { Readable, Writable } from 'stream';
 import type { ApiProvider } from '@ultimate-ai-connector/core';
-import { loadAcpSdk } from '@ultimate-ai-connector/core';
+import { getAccountProvider, KNOWN_ACCOUNTS, loadAcpSdk, SignInRequiredError } from '@ultimate-ai-connector/core';
 import { NodeEngine, NodeEngineOptions } from '../NodeEngine.js';
-import { createConnectorAgent } from './ConnectorAcpAgent.js';
+import { createConnectorAgent, type AgentAccount } from './ConnectorAcpAgent.js';
 import { parseTierModels } from '../utils/tierModels.js';
 
 export interface CliOptions {
     engine: NodeEngineOptions;
+    /** `--account <p> --login|--logout`: sign in or out in the terminal, then exit. */
+    accountAction?: 'login' | 'logout';
     systemPrompt?: string;
     title: string;
 }
@@ -47,8 +50,21 @@ export function parseCli(argv: string[], env: Record<string, string | undefined>
             taskModels[value.slice(0, at)] = { model: value.slice(at + 1) };
         } else flags.set(name, value);
     }
-    const known = ['model', 'family', 'tier-models', 'task-model', 'byok', 'base-url', 'system-prompt', 'cache-dir', 'title'];
+    const known = ['model', 'family', 'tier-models', 'task-model', 'byok', 'account', 'login', 'logout', 'base-url', 'system-prompt', 'cache-dir', 'title'];
     for (const name of flags.keys()) if (!known.includes(name)) throw new Error(`Unknown option --${name}. Options: ${known.map(k => `--${k}`).join(', ')}`);
+
+    const accountName = flags.get('account');
+    if (accountName) {
+        const provider = getAccountProvider(accountName);
+        if (!provider || accountName === 'true') throw new Error(`--account: use ${KNOWN_ACCOUNTS.filter(p => p.runsIn !== 'browser').map(p => p.name).join(', ')}`);
+        if (provider.runsIn === 'browser') throw new Error(`--account ${accountName}: ${provider.displayName} sign-in runs only in a web page`);
+        return {
+            accountAction: flags.has('login') ? 'login' : flags.has('logout') ? 'logout' : undefined,
+            title: flags.get('title') ?? `Your ${provider.displayName} account`,
+            systemPrompt: flags.get('system-prompt'),
+            engine: { forceEngine: 'account', account: { provider: provider.name, model: flags.get('model') ?? env.ULTIMATE_AI_CONNECTOR_ACCOUNT_MODEL, appName: 'ultimate-ai-connector' }, logger: false },
+        };
+    }
 
     const byok = flags.get('byok');
     if (byok) {
@@ -64,6 +80,7 @@ export function parseCli(argv: string[], env: Record<string, string | undefined>
             engine: { forceEngine: 'http-api', apiConfig: { provider, apiKey, baseUrl, modelName }, logger: false },
         };
     }
+    if (flags.has('login') || flags.has('logout')) throw new Error('--login and --logout need --account <provider>');
     if (env.ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR === undefined && flags.get('cache-dir')) env.ULTIMATE_AI_CONNECTOR_TASKS_CACHE_DIR = flags.get('cache-dir');
     if (flags.get('cache-dir')) env.ULTIMATE_AI_CONNECTOR_CACHE_DIR = flags.get('cache-dir');
     return {
@@ -91,12 +108,56 @@ export async function runAgentCli(argv: string[] = process.argv.slice(2)): Promi
     }
     const progress: { listener?: (info: { progress: number; text: string }) => void } = {};
     const engine = new NodeEngine({ ...options.engine, onProgress: info => progress.listener?.(info) });
-    const agent = await createConnectorAgent(engine, { title: options.title, systemPrompt: options.systemPrompt, progress, log });
+    if (options.accountAction) {
+        await runAccountAction(engine, options.accountAction, options.engine.account!.provider);
+        return;
+    }
+    const account = options.engine.forceEngine === 'account' ? await accountHooks(engine, options.engine.account!.provider, log) : undefined;
+    const agent = await createConnectorAgent(engine, { title: options.title, systemPrompt: options.systemPrompt, progress, log, account });
     const acp = await loadAcpSdk();
     const stream = acp.ndJsonStream(Writable.toWeb(process.stdout) as WritableStream<Uint8Array>, Readable.toWeb(process.stdin) as unknown as ReadableStream<Uint8Array>);
     const connection = agent.connect(stream);
-    log(`ready (${options.engine.forceEngine === 'http-api' ? options.title : 'on-device'})`);
+    log(`ready (${options.engine.forceEngine ? options.title : 'on-device'})`);
     await connection.closed;
     await engine.dispose();
 }
 
+
+/** `--account` mode: restore a saved sign-in now, and sign in or out when the client asks. */
+async function accountHooks(engine: NodeEngine, providerName: string, log: (message: string) => void): Promise<AgentAccount> {
+    const provider = getAccountProvider(providerName)!;
+    try {
+        await engine.initialize();
+    } catch (error) {
+        if (!(error instanceof SignInRequiredError)) log(`saved sign-in not usable: ${(error as Error)?.message ?? error}`);
+    }
+    const status = () => ({ signedIn: engine.isSignedIn(), account: engine.getAccount() });
+    return {
+        method: { id: provider.name, name: `Sign in with ${provider.displayName}`, description: provider.setup.user },
+        status,
+        async signIn() {
+            await engine.signIn();
+            return status();
+        },
+        signOut: () => engine.signOut(),
+    };
+}
+
+/** Sign in or out in the terminal (`--login` / `--logout`). */
+async function runAccountAction(engine: NodeEngine, action: 'login' | 'logout', providerName: string): Promise<void> {
+    const provider = getAccountProvider(providerName)!;
+    const say = (message: string) => process.stderr.write(`${message}\n`);
+    if (action === 'logout') {
+        try {
+            await engine.initialize();
+        } catch {
+            // Not signed in: signing out still clears anything saved.
+        }
+        await engine.signOut();
+        say(`Signed out of ${provider.displayName}.`);
+        return;
+    }
+    const account = await engine.signIn();
+    say(`Signed in to ${provider.displayName}${account?.email ? ` as ${account.email}` : account?.name ? ` as ${account.name}` : ''}.`);
+    await engine.dispose();
+}

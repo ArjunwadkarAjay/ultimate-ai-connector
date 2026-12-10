@@ -49,7 +49,7 @@ export abstract class OAuthPkceProvider implements AccountProvider {
                 redirectUri = uri;
                 return this.authorizationUrl(context, { redirectUri: uri, state, nonce, codeChallenge: pkce.challenge });
             },
-            { callbackPath: this.callbackPath, port: this.callbackPort, callbackHost: this.callbackHost, timeoutMs: context.config.signInTimeoutMs, onUrl: context.config.onSignInUrl },
+            { callbackUrl: context.config.callbackUrl, callbackPath: this.callbackPath, port: this.callbackPort, callbackHost: this.callbackHost, timeoutMs: context.config.signInTimeoutMs, onUrl: context.config.onSignInUrl },
         );
         const returnedState = callback.get('state');
         // Some providers leave out `state` on errors; when it is there it must match.

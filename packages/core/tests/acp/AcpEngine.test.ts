@@ -17,6 +17,24 @@ describe('promptBlocks', () => {
 });
 
 describe('AcpEngine (Agent Client Protocol v1)', () => {
+    it('signs in and out through the agent (ACP authenticate / logout)', async () => {
+        const agent = fakeAgent({ authMethod: 'chatgpt' });
+        const engine = new AcpEngine(agent.transport, () => '/work');
+        await engine.initialize({ agent: { name: 'fake' } });
+        expect(engine.getAgentInfo()).toMatchObject({ authMethods: [{ id: 'chatgpt', name: 'Sign in' }], meta: { signedIn: false } });
+        expect(await engine.authenticate()).toEqual({ signedIn: true });
+        expect(agent.seen.authenticated).toEqual(['chatgpt']);
+        await engine.logout();
+        expect(agent.seen.logouts).toBe(1);
+        await engine.dispose();
+
+        const plain = fakeAgent();
+        const other = new AcpEngine(plain.transport, () => '/work');
+        await other.initialize({ agent: { name: 'fake' } });
+        await expect(other.authenticate()).rejects.toThrow(/offers no sign-in method/);
+        await other.dispose();
+    });
+
     it('initialises, streams the agent\'s message chunks and reports the agent', async () => {
         const agent = fakeAgent({ reply: t => ['Hello ', 'from ', `the agent (${t})`] });
         const onUpdate = vi.fn();
@@ -24,7 +42,7 @@ describe('AcpEngine (Agent Client Protocol v1)', () => {
         const engine = new AcpEngine(agent.transport, () => '/work');
         await engine.initialize({ agent: { name: 'fake', onUpdate }, onProgress });
         expect(agent.seen.initialize).toMatchObject({ protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'ultimate-ai-connector' } });
-        expect(engine.getAgentInfo()).toEqual({ name: 'fake-agent', title: 'Fake Agent', version: '1.2.3', protocolVersion: 1, promptCapabilities: { image: true } });
+        expect(engine.getAgentInfo()).toEqual({ name: 'fake-agent', title: 'Fake Agent', version: '1.2.3', protocolVersion: 1, promptCapabilities: { image: true }, authMethods: [], meta: undefined });
         expect(onProgress).toHaveBeenLastCalledWith({ progress: 1, text: 'Connected to Fake Agent' });
 
         const chunks: string[] = [];
