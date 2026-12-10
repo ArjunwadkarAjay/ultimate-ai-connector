@@ -2,7 +2,7 @@ import { readFile } from 'fs/promises';
 import { createRequire } from 'module';
 import os from 'os';
 import path from 'path';
-import { AgentDetectionHost, findInstalledAgents } from '@ultimate-ai-connector/core';
+import { AgentDetectionHost, findInstalledAgents, KNOWN_ACCOUNTS } from '@ultimate-ai-connector/core';
 
 /** An agent the bridge can start, as shown to the web page (never the command line). */
 export interface BridgeAgent {
@@ -27,6 +27,11 @@ export function connectorAgents(env: Record<string, string | undefined> = proces
         return [];
     }
     const agents: BridgeAgent[] = [{ name: 'on-device', displayName: 'On-device models (this computer)', command: process.execPath, args: [bin] }];
+    // Accounts that sign in only on this computer (ChatGPT): the page asks the agent to sign in
+    // (ACP authenticate); the tokens stay in this computer's config folder.
+    for (const provider of KNOWN_ACCOUNTS.filter(p => p.runsIn === 'local')) {
+        agents.push({ name: provider.name, displayName: `Your ${provider.displayName} plan (sign in on this computer)`, command: process.execPath, args: [bin, '--account', provider.name] });
+    }
     // Your API key, used from this computer: the key stays in your environment, never in the web page.
     const model = env.ULTIMATE_AI_CONNECTOR_BYOK_MODEL;
     if (model && env.ANTHROPIC_API_KEY) {
@@ -73,4 +78,9 @@ export async function discoverAgents(options: DiscoverOptions = {}): Promise<Bri
     for (const agent of options.extra ?? []) found.set(agent.name, agent);
     const all = [...found.values()];
     return options.only ? all.filter(agent => options.only!.includes(agent.name)) : all;
+}
+
+/** The `ultimate-ai-connector-acp` launch for an account, for `bridge login` / `bridge logout`. */
+export function accountAgent(provider: string, env: Record<string, string | undefined> = process.env, resolve?: (id: string) => string): BridgeAgent | undefined {
+    return connectorAgents(env, resolve).find(agent => agent.name === provider);
 }

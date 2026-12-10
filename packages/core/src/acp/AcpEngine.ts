@@ -19,6 +19,10 @@ export interface AcpAgentInfo {
     version?: string;
     protocolVersion: number;
     promptCapabilities: { image?: boolean; audio?: boolean; embeddedContext?: boolean };
+    /** Ways the agent lets the user sign in (ACP `authenticate`), e.g. ultimate-ai-connector's `chatgpt` agent. */
+    authMethods: Array<{ id: string; name: string; description?: string | null }>;
+    /** The agent's `_meta` from `initialize` (extensions, e.g. sign-in status). */
+    meta?: Record<string, unknown>;
 }
 
 type Sdk = typeof import('@agentclientprotocol/sdk');
@@ -81,6 +85,8 @@ export class AcpEngine extends AbstractInferenceEngine {
                 version: response.agentInfo?.version ?? undefined,
                 protocolVersion: response.protocolVersion,
                 promptCapabilities: response.agentCapabilities?.promptCapabilities ?? {},
+                authMethods: (response.authMethods ?? []).map((m: any) => ({ id: m.id, name: m.name, description: m.description })),
+                meta: response._meta ?? undefined,
             };
             if (response.protocolVersion !== acp.PROTOCOL_VERSION) {
                 throw new Error(`${this.info.name} speaks ACP version ${response.protocolVersion}; ultimate-ai-connector supports version ${acp.PROTOCOL_VERSION}`);
@@ -93,6 +99,26 @@ export class AcpEngine extends AbstractInferenceEngine {
         }
         options.onProgress?.({ progress: 1, text: `Connected to ${this.info.title ?? this.info.name}` });
         this.initialized = true;
+    }
+
+    /**
+     * Sign the user in with the agent (ACP `authenticate`). The agent runs the sign-in on its own
+     * computer, e.g. by opening the system browser. Resolves with the agent's `_meta` reply.
+     */
+    async authenticate(methodId?: string): Promise<Record<string, unknown> | undefined> {
+        if (!this.initialized || !this.context) throw new Error('ACP engine not initialized');
+        const id = methodId ?? this.info?.authMethods[0]?.id;
+        if (!id) throw new Error(`${this.info?.name ?? 'The agent'} offers no sign-in method`);
+        const acp = await loadAcpSdk();
+        const response = await this.context.request(acp.methods.agent.authenticate, { methodId: id });
+        return response?._meta ?? undefined;
+    }
+
+    /** Sign the user out of the agent (ACP `logout`). */
+    async logout(): Promise<void> {
+        if (!this.initialized || !this.context) throw new Error('ACP engine not initialized');
+        const acp = await loadAcpSdk();
+        await this.context.request(acp.methods.agent.logout, {});
     }
 
     /** The connected agent (name, version, what prompt content it accepts). */

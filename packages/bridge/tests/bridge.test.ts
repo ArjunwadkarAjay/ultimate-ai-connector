@@ -148,7 +148,9 @@ describe('bridge timing', () => {
     });
 
     it('drops a page that stops answering pings and stops its agent', async () => {
-        const b = await start({ heartbeatMs: 50 });
+        // A silent page is dropped between one and two heartbeats after it connects; 250 ms leaves
+        // time to see both pages connected first, even on a slow runner.
+        const b = await start({ heartbeatMs: 250 });
         // A live page (ws answers pings automatically) stays connected across several heartbeats.
         const live = new WebSocket(`${b.url}/acp?agent=echo`, ['ultimate-ai-connector-acp.v1', 'pair.ABCD-EFGH'], { headers: { Origin: APP } });
         await new Promise(resolve => live.once('open', resolve));
@@ -156,7 +158,7 @@ describe('bridge timing', () => {
         const silent = new WebSocket(`${b.url}/acp?agent=echo`, ['ultimate-ai-connector-acp.v1', 'pair.ABCD-EFGH'], { headers: { Origin: APP }, autoPong: false });
         const closed = new Promise<void>(resolve => silent.once('close', () => resolve()));
         await new Promise(resolve => silent.once('open', resolve));
-        await expect.poll(() => b.activeAgents()).toBe(2);
+        await expect.poll(() => b.activeAgents(), { interval: 10 }).toBe(2);
         await closed;
         await expect.poll(() => b.activeAgents()).toBe(1);
         expect(live.readyState).toBe(WebSocket.OPEN);
@@ -193,7 +195,7 @@ describe('agent discovery', () => {
         writeFileSync(file, JSON.stringify([{ name: 'goose', command: 'goose', args: ['acp'] }]));
         const host = { which: async (c: string) => (['opencode'].includes(c) ? `/bin/${c}` : undefined), help: async () => '' };
         const agents = await discoverAgents({ host, configFile: file, env: {} });
-        expect(agents.map(a => a.name)).toEqual(['opencode', 'on-device', 'goose']);
+        expect(agents.map(a => a.name)).toEqual(['opencode', 'on-device', 'chatgpt', 'goose']);
         expect((await discoverAgents({ host, configFile: file, env: {}, only: ['goose'] })).map(a => a.name)).toEqual(['goose']);
         expect(await configuredAgents(path.join(dir, 'missing.json'))).toEqual([]);
         writeFileSync(file, '{"not":"a list"}');
@@ -203,9 +205,12 @@ describe('agent discovery', () => {
 
         const resolve = () => '/opt/node_modules/@ultimate-ai-connector/node/dist/index.js';
         expect(connectorAgents({}, () => { throw new Error('not installed'); })).toEqual([]);
-        expect(connectorAgents({ ULTIMATE_AI_CONNECTOR_BYOK_MODEL: 'claude-x', ANTHROPIC_API_KEY: 'k' }, resolve)[1]).toMatchObject({ name: 'byok', displayName: 'Your Anthropic key (claude-x)', args: ['/opt/node_modules/@ultimate-ai-connector/node/dist/bin/ultimate-ai-connector-acp.js', '--byok', 'anthropic', '--model', 'claude-x'] });
-        expect(connectorAgents({ ULTIMATE_AI_CONNECTOR_BYOK_MODEL: 'llama3.2', OPENAI_BASE_URL: 'http://localhost:11434/v1' }, resolve)[1].args.slice(1)).toEqual(['--byok', 'openai-compatible', '--model', 'llama3.2', '--base-url', 'http://localhost:11434/v1']);
-        expect(connectorAgents({ ULTIMATE_AI_CONNECTOR_BYOK_MODEL: 'gpt-x', OPENAI_API_KEY: 'k' }, resolve)[1].args.slice(1, 3)).toEqual(['--byok', 'openai']);
-        expect(connectorAgents({ ANTHROPIC_API_KEY: 'k' }, resolve)).toHaveLength(1); // no model chosen → no byok agent
+        const byok = (env: Record<string, string>) => connectorAgents(env, resolve).find(a => a.name === 'byok')!;
+        expect(byok({ ULTIMATE_AI_CONNECTOR_BYOK_MODEL: 'claude-x', ANTHROPIC_API_KEY: 'k' })).toMatchObject({ name: 'byok', displayName: 'Your Anthropic key (claude-x)', args: ['/opt/node_modules/@ultimate-ai-connector/node/dist/bin/ultimate-ai-connector-acp.js', '--byok', 'anthropic', '--model', 'claude-x'] });
+        expect(byok({ ULTIMATE_AI_CONNECTOR_BYOK_MODEL: 'llama3.2', OPENAI_BASE_URL: 'http://localhost:11434/v1' }).args.slice(1)).toEqual(['--byok', 'openai-compatible', '--model', 'llama3.2', '--base-url', 'http://localhost:11434/v1']);
+        expect(byok({ ULTIMATE_AI_CONNECTOR_BYOK_MODEL: 'gpt-x', OPENAI_API_KEY: 'k' }).args.slice(1, 3)).toEqual(['--byok', 'openai']);
+        expect(connectorAgents({ ANTHROPIC_API_KEY: 'k' }, resolve).map(a => a.name)).toEqual(['on-device', 'chatgpt']); // no model chosen → no byok agent
+        // ChatGPT signs in on this computer: the bridge offers it as ultimate-ai-connector's --account agent.
+        expect(connectorAgents({}, resolve).find(a => a.name === 'chatgpt')).toMatchObject({ displayName: 'Your ChatGPT plan (sign in on this computer)', args: ['/opt/node_modules/@ultimate-ai-connector/node/dist/bin/ultimate-ai-connector-acp.js', '--account', 'chatgpt'] });
     });
 });

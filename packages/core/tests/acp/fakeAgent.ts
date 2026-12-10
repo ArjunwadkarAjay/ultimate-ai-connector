@@ -20,15 +20,31 @@ export interface FakeAgentOptions {
     askPermission?: boolean;
     /** Wait this long between chunks (ms). */
     delayMs?: number;
+    /** Offer a sign-in method with this id (ACP authenticate / logout). */
+    authMethod?: string;
 }
 
 /** A small ACP agent built with the official SDK; records what it received. */
 export function fakeAgent(options: FakeAgentOptions = {}) {
-    const seen = { prompts: [] as any[], sessions: [] as any[], cancels: 0, permission: undefined as any, initialize: undefined as any };
+    const seen = { prompts: [] as any[], sessions: [] as any[], cancels: 0, permission: undefined as any, initialize: undefined as any, authenticated: [] as string[], logouts: 0 };
     const app = acp.agent({ name: 'fake' })
         .onRequest(acp.methods.agent.initialize, async ({ params }) => {
             seen.initialize = params;
-            return { protocolVersion: options.protocolVersion ?? acp.PROTOCOL_VERSION, agentCapabilities: { promptCapabilities: { image: true } }, authMethods: [], agentInfo: { name: 'fake-agent', title: 'Fake Agent', version: '1.2.3' } };
+            return {
+                protocolVersion: options.protocolVersion ?? acp.PROTOCOL_VERSION,
+                agentCapabilities: { promptCapabilities: { image: true } },
+                authMethods: options.authMethod ? [{ id: options.authMethod, name: 'Sign in' }] : [],
+                agentInfo: { name: 'fake-agent', title: 'Fake Agent', version: '1.2.3' },
+                ...(options.authMethod ? { _meta: { signedIn: false } } : {}),
+            };
+        })
+        .onRequest(acp.methods.agent.authenticate, async ({ params }) => {
+            seen.authenticated.push(params.methodId);
+            return { _meta: { signedIn: true } };
+        })
+        .onRequest(acp.methods.agent.logout, async () => {
+            seen.logouts++;
+            return {};
         })
         .onRequest(acp.methods.agent.session.new, async ({ params }) => {
             seen.sessions.push(params);

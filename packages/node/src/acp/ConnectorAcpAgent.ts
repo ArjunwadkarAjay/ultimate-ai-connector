@@ -19,7 +19,26 @@ export interface ConnectorAgentOptions {
     progress?: { listener?: (info: InitializeProgress) => void };
     /** Diagnostics; never stdout (stdout carries the protocol). */
     log?: (message: string) => void;
+    /** `--account` mode: the user signs in through ACP `authenticate` before prompting. */
+    account?: AgentAccount;
 }
+
+/** Sign-in for `--account` mode, reported to clients in `_meta['ultimate-ai-connector/account']`. */
+export interface AgentAccount {
+    method: { id: string; name: string; description?: string };
+    status(): AgentAccountStatus;
+    /** Runs the provider's sign-in on this computer (opens the system browser). */
+    signIn(): Promise<AgentAccountStatus>;
+    signOut(): Promise<void>;
+}
+
+export interface AgentAccountStatus {
+    signedIn: boolean;
+    account?: { id?: string; name?: string; email?: string; plan?: string };
+}
+
+/** The `_meta` key carrying the sign-in status. */
+export const ACCOUNT_META_KEY = 'ultimate-ai-connector/account';
 
 interface SessionState {
     history: ChatMessage[];
@@ -35,6 +54,10 @@ export async function createConnectorAgent(engine: AgentEngine, options: Connect
     const acp = await loadAcpSdk();
     const sessions = new Map<string, SessionState>();
     const log = options.log ?? (() => undefined);
+    const account = options.account;
+    const requireSignIn = () => {
+        if (account && !account.status().signedIn) throw acp.RequestError.authRequired(undefined, `Sign in first (${account.method.name}).`);
+    };
 
     return acp.agent({ name: 'ultimate-ai-connector' })
         .onRequest(acp.methods.agent.initialize, async () => ({
@@ -44,9 +67,28 @@ export async function createConnectorAgent(engine: AgentEngine, options: Connect
                 promptCapabilities: { image: Boolean(engine.caption), audio: Boolean(engine.transcribe), embeddedContext: true },
             },
             agentInfo: { name: 'ultimate-ai-connector', title: options.title ?? 'ultimate-ai-connector', version: options.version ?? '0.1.0' },
-            authMethods: [],
+            authMethods: account ? [account.method] : [],
+            ...(account ? { _meta: { [ACCOUNT_META_KEY]: account.status() } } : {}),
         }))
+        .onRequest(acp.methods.agent.authenticate, async ({ params }) => {
+            if (!account || params.methodId !== account.method.id) throw acp.RequestError.invalidParams({ methodId: params.methodId }, `Unknown sign-in method "${params.methodId}"`);
+            log(`signing in with ${account.method.id}…`);
+            try {
+                const status = await account.signIn();
+                log(`signed in${status.account?.email ? ` as ${status.account.email}` : ''}`);
+                return { _meta: { [ACCOUNT_META_KEY]: status } };
+            } catch (error) {
+                const message = (error as Error)?.message ?? String(error);
+                log(`sign-in failed: ${message}`);
+                throw acp.RequestError.internalError({ message }, message);
+            }
+        })
+        .onRequest(acp.methods.agent.logout, async () => {
+            await account?.signOut();
+            return {};
+        })
         .onRequest(acp.methods.agent.session.new, async () => {
+            requireSignIn();
             const sessionId = randomUUID();
             sessions.set(sessionId, { history: [] });
             return { sessionId };
@@ -54,6 +96,7 @@ export async function createConnectorAgent(engine: AgentEngine, options: Connect
         .onRequest(acp.methods.agent.session.prompt, async ({ params, client, signal }) => {
             const session = sessions.get(params.sessionId);
             if (!session) throw acp.RequestError.sessionNotFound(params.sessionId);
+            requireSignIn();
             const abort = new AbortController();
             session.abort = abort;
             const onRequestAbort = () => abort.abort();

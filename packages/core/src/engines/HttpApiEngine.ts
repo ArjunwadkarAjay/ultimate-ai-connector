@@ -54,6 +54,10 @@ export class HttpApiEngine extends AbstractInferenceEngine {
                 case 'gemini':
                     content = await this.handleGemini(text, options);
                     break;
+                case 'openai-responses':
+                    // Some Responses routes (e.g. ChatGPT plan usage) only stream; collect the stream.
+                    for await (const chunk of this.handleResponsesStream(text, options)) content += chunk;
+                    break;
                 default:
                     throw new Error(`Unsupported provider: ${this.apiConfig.provider}`);
             }
@@ -87,6 +91,9 @@ export class HttpApiEngine extends AbstractInferenceEngine {
                     break;
                 case 'gemini':
                     yield* this.handleGeminiStream(text, options);
+                    break;
+                case 'openai-responses':
+                    yield* this.handleResponsesStream(text, options);
                     break;
                 default:
                     throw new Error(`Unsupported provider for streaming: ${this.apiConfig.provider}`);
@@ -174,6 +181,31 @@ export class HttpApiEngine extends AbstractInferenceEngine {
             if (event?.error) throw new ApiRequestError(`OpenAI/Grok API Error (stream): ${event.error.message ?? JSON.stringify(event.error)}`, typeof event.error.code === 'number' ? event.error.code : undefined);
             const content = event?.choices?.[0]?.delta?.content;
             if (content) yield content;
+        }
+    }
+
+    /**
+     * OpenAI Responses API, streamed. Sends only the fields every Responses route accepts
+     * (ChatGPT plan usage rejects sampling settings and `max_output_tokens`), with `store: false`.
+     */
+    private async *handleResponsesStream(text: string, options: GenerateOptions): AsyncGenerator<string, void, unknown> {
+        const url = this.getOpenAIBaseUrl() + '/responses';
+        const response = await this.send(url, {
+            method: 'POST',
+            headers: this.openAIHeaders(),
+            body: JSON.stringify({ model: this.apiConfig!.modelName, ...responsesInput(text, options), store: false, stream: true }),
+            signal: options.signal,
+        });
+        if (!response.ok) throw await httpError('OpenAI Responses', response);
+        for await (const event of readSse(response)) {
+            if (event?.type === 'response.output_text.delta' && typeof event.delta === 'string') yield event.delta;
+            else if (event?.type === 'error' || event?.type === 'response.failed') {
+                const error = event.error ?? event.response?.error;
+                throw new ApiRequestError(`OpenAI Responses API Error (stream): ${error?.message ?? JSON.stringify(error ?? event)}`, typeof error?.status === 'number' ? error.status : undefined);
+            } else if (event?.type === 'response.incomplete') {
+                const reason = event.response?.incomplete_details?.reason;
+                if (reason === 'content_filter') throw new ApiRequestError('OpenAI Responses API Error: the reply was stopped by the content filter');
+            }
         }
     }
 
@@ -357,6 +389,16 @@ function conversation(text: string, options: GenerateOptions): Array<{ role: Rol
 /** OpenAI / Grok / OpenAI-compatible: system prompt first, then history, then the new user turn. */
 export function openAIMessages(text: string, options: GenerateOptions): Array<{ role: Role; content: string }> {
     return [...(options.systemPrompt ? [{ role: 'system' as const, content: options.systemPrompt }] : []), ...conversation(text, options)];
+}
+
+/** OpenAI Responses: system prompts go in `instructions`; history and the new turn in `input`. */
+export function responsesInput(text: string, options: GenerateOptions) {
+    const all = conversation(text, options);
+    const instructions = [options.systemPrompt, ...all.filter(m => m.role === 'system').map(m => m.content)].filter(Boolean).join('\n\n');
+    return {
+        ...(instructions ? { instructions } : {}),
+        input: all.filter(m => m.role !== 'system').map(m => ({ role: m.role, content: m.content })),
+    };
 }
 
 /** Anthropic: system prompts go in the top-level `system` field. */

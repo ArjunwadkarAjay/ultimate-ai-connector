@@ -25,6 +25,7 @@ import { createTaskEngine, TaskEngineMap } from '../tasks/index.js';
 import type { TaskEngineOptions, TaskInitializeOptions, TaskResolvedConfig } from '../tasks/TaskEngine.js';
 import type { ImageGeneratorOptions } from '../tasks/engines/ImageGenerator.js';
 import type { TransformersLoader, TransformersModule } from '../tasks/runtime.js';
+import type { AccountInfo } from '../account/types.js';
 
 export interface SmartModeLogger {
     info(...args: unknown[]): void;
@@ -100,7 +101,20 @@ export interface SmartEngineOptions extends InitializeOptions {
 }
 
 /** Engines that run a model without the catalog (provider-hosted or built into the browser). */
-const MODELLESS_ENGINES: Engine[] = ['native', 'http-api', 'acp'];
+const MODELLESS_ENGINES: Engine[] = ['native', 'http-api', 'acp', 'account'];
+
+/** The sign-in methods of the 'account' engine. */
+type AccountCapable = AbstractInferenceEngine & {
+    signIn(options?: InitializeOptions): Promise<AccountInfo | undefined>;
+    signOut(): Promise<void>;
+    isSignedIn(): boolean;
+    getAccount(): AccountInfo | undefined;
+    listModels(): Promise<Array<{ id: string; name: string }>>;
+};
+
+function isAccountCapable(engine: AbstractInferenceEngine | null): engine is AccountCapable {
+    return typeof (engine as Partial<AccountCapable> | null)?.signIn === 'function';
+}
 
 interface LoadPlan {
     config: SmartConfig;
@@ -446,10 +460,13 @@ export class SmartModeEngine extends AbstractInferenceEngine {
     ): Promise<void> {
         if (engine === 'http-api' && !opts.apiConfig) throw new Error("forceEngine 'http-api' requires apiConfig");
         if (engine === 'acp' && !opts.agent) throw new Error("forceEngine 'acp' requires agent, e.g. { name: 'opencode' }");
+        if (engine === 'account' && !opts.account) throw new Error("forceEngine 'account' requires account, e.g. { provider: 'openrouter' }");
         const tier = SmartRouter.selectTier(profile, platform, { ...this.options.routing, prioritizeSpeed: opts.prioritizeSpeed });
         const name = engine === 'http-api'
             ? `${opts.apiConfig!.provider}:${opts.apiConfig!.modelName ?? 'default'}`
-            : engine === 'acp' ? `agent:${opts.agent!.name ?? opts.agent!.command}` : 'Built-in browser model';
+            : engine === 'acp' ? `agent:${opts.agent!.name ?? opts.agent!.command}`
+                : engine === 'account' ? `account:${opts.account!.provider}:${opts.account!.model ?? 'default'}` : 'Built-in browser model';
+        if (engine === 'account') warnings.push(`Prompts go to ${opts.account!.provider}; usage is billed to the account the user signed in with.`);
         if (engine === 'acp') {
             const agentName = opts.agent!.name ?? opts.agent!.command;
             warnings.push(agentName === 'on-device'
@@ -460,7 +477,10 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         }
 
         if (!opts.dryRun) {
-            this.activeEngine = this.options.engineFactory(engine);
+            // signIn() already created and signed in the account engine (in the user's click); reuse it.
+            const pending = engine === 'account' ? this.pendingAccount : null;
+            this.pendingAccount = null;
+            this.activeEngine = pending ?? this.options.engineFactory(engine);
             try {
                 await this.activeEngine.initialize(stripSmartOptions(opts));
             } catch (error) {
@@ -473,7 +493,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
             tier,
             tierName: TIER_NAMES[tier],
             engine,
-            isCloudFallback: engine === 'http-api',
+            isCloudFallback: engine === 'http-api' || engine === 'account',
             model: { id: name, name, family: engine, parametersBillion: 0, size: 'remote', nativeContextWindow: 0 },
             maxContextWindow: 0,
             resolvedModelUrl: undefined,
@@ -534,6 +554,60 @@ export class SmartModeEngine extends AbstractInferenceEngine {
                 compatibilityPassed: config.performanceEstimate.canRun,
             },
         };
+    }
+
+    // ── Sign in with your account (forceEngine 'account') ─────────────────────────────────────
+
+    private pendingAccount: AccountCapable | null = null;
+
+    /**
+     * Sign in with the account provider in `account` (or this engine's options) and use it for text
+     * generation. Call it from a click or tap: it opens the provider's sign-in window.
+     */
+    async signIn(options: InitializeOptions = {}): Promise<AccountInfo | undefined> {
+        const opts = { ...this.options, ...options } as SmartEngineOptions;
+        if (!opts.account) throw new Error("signIn() needs account, e.g. { provider: 'openrouter' }");
+        const engine = isAccountCapable(this.activeEngine) && this.resolvedConfig?.engine === 'account'
+            ? this.activeEngine
+            : this.pendingAccount ?? this.options.engineFactory('account') as AccountCapable;
+        if (!isAccountCapable(engine)) throw new Error('This platform has no account engine.');
+        const account = await engine.signIn(stripSmartOptions(opts));
+        if (engine !== this.activeEngine) {
+            await this.disposeActive();
+            this.initialized = false;
+            this.pendingAccount = engine;
+            await this.initialize({ ...options, forceEngine: 'account' });
+        }
+        return account;
+    }
+
+    /** Sign out of the account in use (forceEngine 'account'). */
+    async signOut(): Promise<void> {
+        const engine = isAccountCapable(this.activeEngine) ? this.activeEngine : this.pendingAccount;
+        if (!engine) return;
+        await engine.signOut();
+        this.pendingAccount = null;
+        if (engine === this.activeEngine) {
+            await this.disposeActive();
+            this.initialized = false;
+        }
+    }
+
+    /** Whether a user is signed in with the account engine. */
+    isSignedIn(): boolean {
+        const engine = isAccountCapable(this.activeEngine) ? this.activeEngine : this.pendingAccount;
+        return engine?.isSignedIn() ?? false;
+    }
+
+    /** Who is signed in (forceEngine 'account'), when the provider says. */
+    getAccount(): AccountInfo | undefined {
+        const engine = isAccountCapable(this.activeEngine) ? this.activeEngine : this.pendingAccount;
+        return engine?.getAccount();
+    }
+
+    /** Models the signed-in account may use, when the provider lists them. */
+    async listAccountModels(): Promise<Array<{ id: string; name: string }>> {
+        return isAccountCapable(this.activeEngine) ? this.activeEngine.listModels() : [];
     }
 
     /** The loaded text engine; loads the text model first if needed (one call is enough to start). */

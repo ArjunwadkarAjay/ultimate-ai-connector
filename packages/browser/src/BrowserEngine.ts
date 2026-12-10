@@ -4,6 +4,7 @@ import { WebGPUEngine } from './engines/WebGPUEngine.js';
 import { WASMEngine } from './engines/WASMEngine.js';
 import { NativeEngine } from './engines/NativeEngine.js';
 import { AcpBridgeEngine } from './engines/AcpBridgeEngine.js';
+import { AccountBrowserEngine, handleSignInCallback } from './engines/AccountBrowserEngine.js';
 
 export type BrowserEngineOptions = Omit<SmartEngineOptions, 'capabilitiesDetector' | 'engineFactory' | 'platform'> & {
     capabilitiesDetector?: SmartEngineOptions['capabilitiesDetector'];
@@ -24,8 +25,10 @@ export function createBrowserEngine(type: Engine): AbstractInferenceEngine {
             return new HttpApiEngine();
         case 'acp':
             return new AcpBridgeEngine();
+        case 'account':
+            return new AccountBrowserEngine();
         default:
-            throw new Error(`Engine "${type}" is not available through BrowserEngine. Use 'webgpu', 'wasm', 'native', 'http-api' or 'acp'.`);
+            throw new Error(`Engine "${type}" is not available through BrowserEngine. Use 'webgpu', 'wasm', 'native', 'http-api', 'acp' or 'account'.`);
     }
 }
 
@@ -42,5 +45,7 @@ export class BrowserEngine extends SmartModeEngine {
             engineFactory: createBrowserEngine,
             transformers: options.transformers ?? loadBrowserTransformers,
         });
+        // A sign-in popup that came back to this page hands its answer to the page that opened it.
+        if (options.forceEngine === 'account' || options.account) handleSignInCallback();
     }
 }

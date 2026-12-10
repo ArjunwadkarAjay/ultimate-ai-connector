@@ -4,13 +4,14 @@
 [![npm version](https://img.shields.io/npm/v/ultimate-ai-connector.svg)](https://www.npmjs.com/package/ultimate-ai-connector)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
-**Universal AI Connector.** One API for on-device models, your users' own API keys, and the AI agent already on their computer, in the browser and in Node.js. The library profiles the device, picks a model that fits from a curated, licence-checked catalog, and runs it on the best available backend: WebGPU, WASM or llama.cpp.
+**Universal AI Connector.** One API for on-device models, your users' own API keys or AI accounts, and the AI agent already on their computer, in the browser and in Node.js. The library profiles the device, picks a model that fits from a curated, licence-checked catalog, and runs it on the best available backend: WebGPU, WASM or llama.cpp.
 
 - ✅ **Private and offline**: inference runs on the user's device or your server
 - ✅ **Fits every device**: from 2 GB phones to GPU workstations, and from 512 MB containers to large servers ([tiers](docs/tiers.md))
 - ✅ **Deterministic and safe models**: a pinned catalog (commit SHA + sha256) with one model per device tier, not a live search. Pick a family (`family: 'llama'`) or a model per tier (`tierModels`) ([models](docs/models.md))
 - ✅ **One engine for every task**: text, speech-to-text, TTS, embeddings, image Q&A, detection, upscaling, image generation, video-to-text. Each task has its own device-routed model ([tasks](docs/tasks.md))
 - ✅ **Bring your own key**: Anthropic, OpenAI, Gemini, Grok, or any OpenAI- or Anthropic-compatible server, through the same API
+- ✅ **The user's own AI account**: one-click sign-in with OpenRouter, Puter or their ChatGPT plan, billed to them ([accounts](docs/accounts.md))
 - ✅ **The user's own agent**: OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI or Pi on their computer, through the open Agent Client Protocol (`npx @ultimate-ai-connector/bridge` for web apps) ([agents](docs/agents.md))
 - ✅ **Private by default**: models are cached only for your site; opt-in sharing via Cross-Origin Storage ([storage](docs/storage.md))
 - ✅ **Bring any model**: a Hugging Face repo, a URL, a local file or a WebLLM id via one `model` option
@@ -47,6 +48,7 @@ Serve your page with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin
 ```typescript
 new BrowserEngine({ model: 'bartowski/Llama-3.2-3B-Instruct-GGUF' });                  // any Hugging Face GGUF repo
 new BrowserEngine({ forceEngine: 'http-api', apiConfig: { provider: 'anthropic', apiKey: userKey, modelName: 'claude-sonnet-4-5' } });
+new BrowserEngine({ forceEngine: 'account', account: { provider: 'openrouter' } });      // then: await ai.signIn() on a click
 new BrowserEngine({ forceEngine: 'acp', agent: { name: 'opencode', pairingCode } });     // after: npx @ultimate-ai-connector/bridge --allow-origin <your site>
 new BrowserEngine({ forceEngine: 'acp', agent: { name: 'claude', pairingCode }, apiConfig, fallback: ['http-api', 'device'] }); // try in order
 ```

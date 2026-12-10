@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { UltimateAIConnector, InitializeProgress } from 'ultimate-ai-connector';
+import { UltimateAIConnector, InitializeProgress, SignInRequiredError } from 'ultimate-ai-connector';
 import {
   TerminalSquare, MessageSquare, Cpu, Settings, Power, Menu, X, Layers, Zap, Activity, Sparkles, Gauge
 } from 'lucide-react';
@@ -11,7 +11,7 @@ import { SystemDetails } from './components/SystemDetails';
 import { Studio } from './components/Studio';
 import { Benchmark } from './components/Benchmark';
 import { StoragePanel } from './components/StoragePanel';
-import { BackendSettings, BackendChoice } from './components/BackendSettings';
+import { BackendSettings, BackendChoice, signInLabel } from './components/BackendSettings';
 import { storageOptions } from './lib/storageSetting';
 
 import { Button } from '@/components/ui/button';
@@ -122,14 +122,29 @@ function App() {
         storage: storageOptions(),
         apiConfig: backend.apiConfig,
         agent: backend.agent,
+        account: backend.account,
       });
 
-      await initEngine.initialize({
-        forceEngine: selectedEngine === 'auto' ? undefined : selectedEngine as any,
-        onProgress: (info: InitializeProgress) => {
-          setInitProgress({ progress: info.progress, text: info.text });
+      const forceEngine = selectedEngine === 'auto' ? undefined : selectedEngine as any;
+      if (forceEngine === 'account') {
+        // Restore a saved sign-in; otherwise sign in now, while this click still allows a popup.
+        try {
+          await initEngine.initialize({ forceEngine });
+        } catch (error) {
+          if (!(error instanceof SignInRequiredError)) throw error;
+          setInitProgress({ progress: 0.5, text: 'Waiting for you to sign in…' });
+          await initEngine.signIn({ forceEngine });
         }
-      });
+        const who = initEngine.getAccount();
+        addLog(`Signed in${who?.email ? ` as ${who.email}` : who?.name ? ` as ${who.name}` : ''}.`);
+      } else {
+        await initEngine.initialize({
+          forceEngine,
+          onProgress: (info: InitializeProgress) => {
+            setInitProgress({ progress: info.progress, text: info.text });
+          }
+        });
+      }
 
       const config = initEngine.getResolvedConfig();
       setResolvedConfig(config);
@@ -148,6 +163,17 @@ function App() {
       addLog(`Initialization error: ${error.message}`, 'error');
     }
     setIsInitializing(false);
+  };
+
+  /** Forget the account sign-in on this device (and revoke it where the provider supports that). */
+  const handleSignOut = async () => {
+    try {
+      await engine?.signOut?.();
+      addLog('Signed out.');
+    } catch (error: any) {
+      addLog(`Sign-out error: ${error.message}`, 'error');
+    }
+    await handleDisposeBridge();
   };
 
   const handleDisposeBridge = async () => {
@@ -300,7 +326,7 @@ function App() {
                   <div className="space-y-3">
                     <Button className="w-full shadow-md transition-all hover:translate-y-[-1px]" onClick={handleInitBridge} disabled={isInitializing}>
                       <Power size={16} className="mr-2" />
-                      {isInitializing ? 'Connecting...' : 'Connect Engine'}
+                      {isInitializing ? 'Connecting...' : selectedEngine === 'account' ? signInLabel(backend.account?.provider) : 'Connect Engine'}
                     </Button>
 
                     {isInitializing && initProgress && (
@@ -321,9 +347,16 @@ function App() {
                     )}
                   </div>
                 ) : (
-                  <Button variant="destructive" className="w-full shadow-md transition-all hover:translate-y-[-1px]" onClick={handleDisposeBridge}>
-                    <Power size={16} className="mr-2" /> Disconnect
-                  </Button>
+                  <div className="space-y-2">
+                    {engineType === 'account' && (
+                      <Button variant="outline" data-testid="account-sign-out" className="w-full" onClick={handleSignOut}>
+                        Sign out{engine?.getAccount?.()?.email ? ` (${engine.getAccount().email})` : ''}
+                      </Button>
+                    )}
+                    <Button variant="destructive" className="w-full shadow-md transition-all hover:translate-y-[-1px]" onClick={handleDisposeBridge}>
+                      <Power size={16} className="mr-2" /> Disconnect
+                    </Button>
+                  </div>
                 )}
               </div>
 
@@ -410,6 +443,7 @@ function App() {
                     <SelectItem value="native">Built-in browser AI (Chrome/Edge)</SelectItem>
                     <SelectItem value="http-api">Your API key (BYOK)</SelectItem>
                     <SelectItem value="acp">Your local agent (bridge)</SelectItem>
+                    <SelectItem value="account">Sign in with your account</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

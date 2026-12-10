@@ -1,13 +1,20 @@
 import { useEffect, useState } from 'react';
-import { findLocalBridge, pairingCodeFromLocation, DEFAULT_BRIDGE_URL } from 'ultimate-ai-connector';
-import type { AgentConfig, ApiConfig, LocalBridgeStatus } from 'ultimate-ai-connector';
+import { findLocalBridge, pairingCodeFromLocation, DEFAULT_BRIDGE_URL, KNOWN_ACCOUNTS } from 'ultimate-ai-connector';
+import type { AccountConfig, AgentConfig, ApiConfig, LocalBridgeStatus } from 'ultimate-ai-connector';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
-/** What the selected backend needs: the user's API key (BYOK) or their local agent (bridge). */
+/** What the selected backend needs: the user's API key (BYOK), their local agent (bridge) or their account. */
 export interface BackendChoice {
     apiConfig?: ApiConfig;
     agent?: AgentConfig;
+    account?: AccountConfig;
+}
+
+/** Shown on the sign-in button, per provider (OpenAI asks for "Continue with ChatGPT"). */
+export function signInLabel(provider: string | undefined): string {
+    const name = KNOWN_ACCOUNTS.find(p => p.name === provider)?.displayName ?? 'your account';
+    return `Continue with ${name}`;
 }
 
 const PROVIDERS: Array<{ value: ApiConfig['provider']; label: string; needsUrl?: boolean; keyOptional?: boolean; example: string }> = [
@@ -47,6 +54,10 @@ export function BackendSettings({ engine, onChange }: { engine: string; onChange
     const [agentName, setAgentName] = useState('');
     const [copied, setCopied] = useState(false);
 
+    const [accountProvider, setAccountProvider] = useState(KNOWN_ACCOUNTS[0]?.name ?? 'openrouter');
+    const [accountModel, setAccountModel] = useState('');
+    const account = KNOWN_ACCOUNTS.find(p => p.name === accountProvider);
+
     const info = PROVIDERS.find(p => p.value === provider)!;
     const startCommand = `npx @ultimate-ai-connector/bridge --allow-origin ${typeof location !== 'undefined' ? location.origin : 'https://your-app'}`;
 
@@ -61,10 +72,12 @@ export function BackendSettings({ engine, onChange }: { engine: string; onChange
             }
         } else if (engine === 'acp') {
             onChange({ agent: agentName ? { name: agentName, pairingCode: pairingCode.trim(), bridgeUrl: bridgeUrl.trim() } : undefined });
+        } else if (engine === 'account') {
+            onChange({ account: { provider: accountProvider, model: accountModel.trim() || undefined, appName: 'ultimate-ai-connector playground', pairingCode: pairingCode.trim() || undefined, bridgeUrl: bridgeUrl.trim() || undefined } });
         } else {
             onChange({});
         }
-    }, [engine, provider, modelName, baseUrl, apiKey, remember, agentName, pairingCode, bridgeUrl]);
+    }, [engine, provider, modelName, baseUrl, apiKey, remember, agentName, pairingCode, bridgeUrl, accountProvider, accountModel]);
 
     const check = async () => {
         setChecking(true);
@@ -92,6 +105,36 @@ export function BackendSettings({ engine, onChange }: { engine: string; onChange
                     <input type="checkbox" data-testid="byok-remember" checked={remember} onChange={e => setRemember(e.target.checked)} /> Remember in this tab only
                 </label>
                 <p className="text-[11px] text-muted-foreground">If the provider blocks browser requests, run <code>npx @ultimate-ai-connector/bridge</code> with <code>ULTIMATE_AI_CONNECTOR_BYOK_MODEL</code> set and pick its “byok” agent: the key then stays on your computer.</p>
+            </div>
+        );
+    }
+
+    if (engine === 'account' && account) {
+        const local = account.runsIn === 'local';
+        const loginCommand = `npx @ultimate-ai-connector/bridge login ${account.name}`;
+        return (
+            <div className="space-y-2" data-testid="account-settings">
+                <p className="text-[11px] text-muted-foreground">Sign in with your own AI account: your plan or credits pay for the requests. No API key to copy.</p>
+                <select aria-label="Account provider" data-testid="account-provider" className={fieldClass} value={accountProvider} onChange={e => setAccountProvider(e.target.value)}>
+                    {KNOWN_ACCOUNTS.map(p => <option key={p.name} value={p.name}>{p.displayName}</option>)}
+                </select>
+                <Input aria-label="Account model" data-testid="account-model" className="h-8 text-xs" placeholder={account.defaultModel ? `Model id (default ${account.defaultModel})` : 'Model id (default: the account\'s first model)'} value={accountModel} onChange={e => setAccountModel(e.target.value)} />
+                <div data-testid="account-setup" className="text-[11px] text-muted-foreground space-y-1 bg-muted/30 rounded p-2">
+                    <p><span className="font-medium text-foreground">App:</span> {account.setup.app}</p>
+                    <p><span className="font-medium text-foreground">You:</span> {account.setup.user}</p>
+                </div>
+                {local && (
+                    <div className="space-y-2" data-testid="account-bridge">
+                        <p className="text-[11px] text-muted-foreground">{account.displayName} signs in on your computer, never in this page. Start the bridge in a terminal:</p>
+                        <div className="flex gap-1">
+                            <code className="flex-1 text-[10px] bg-muted/50 rounded px-2 py-1 break-all">{startCommand}</code>
+                            <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => navigator.clipboard?.writeText(startCommand).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy'}</Button>
+                        </div>
+                        <Input aria-label="Pairing code" data-testid="account-pairing" className="h-8 text-xs" placeholder="Pairing code from the terminal" value={pairingCode} onChange={e => setPairingCode(e.target.value)} />
+                        <Input aria-label="Bridge address" data-testid="account-bridge-url" className="h-8 text-xs" value={bridgeUrl} onChange={e => setBridgeUrl(e.target.value)} />
+                        <p className="text-[11px] text-muted-foreground">Or sign in from the terminal: <code>{loginCommand}</code></p>
+                    </div>
+                )}
             </div>
         );
     }

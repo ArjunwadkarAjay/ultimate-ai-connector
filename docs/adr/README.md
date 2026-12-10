@@ -20,6 +20,7 @@ Each record explains one decision: the context, what was decided, and what follo
 | [0014](./0014-rename-and-bridge-client-sdk.md) | Rename to ultimate-ai-connector and add a standalone bridge SDK | Accepted | 2026-12-02 | 9f6eb7b |
 | [0015](./0015-apache-2-license.md) | License under Apache-2.0 | Accepted | 2026-12-08 | d4d2f34, 59342e7 |
 | [0016](./0016-harden-acp-and-byok-connections.md) | Harden ACP and bring-your-own-key connections | Accepted | 2026-12-09 | fb5ff52, d3a8bb5 (PR #7) |
+| [0017](./0017-sign-in-with-the-users-account.md) | Sign in with the user's AI account | Proposed | 2026-12-10 | 8bb8ae3, 5dbdafc, fb20598 |
 
 ## Adding a record
 

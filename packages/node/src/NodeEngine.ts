@@ -2,6 +2,7 @@ import { SmartModeEngine, SmartEngineOptions, AbstractInferenceEngine, Engine, H
 import { NodeCapabilitiesDetector } from './utils/NodeCapabilitiesDetector.js';
 import { NodeNativeEngine } from './engines/NodeNativeEngine.js';
 import { AcpClientEngine } from './engines/AcpClientEngine.js';
+import { AccountNodeEngine } from './engines/AccountNodeEngine.js';
 
 export type NodeEngineOptions = Omit<SmartEngineOptions, 'capabilitiesDetector' | 'engineFactory' | 'platform'> & {
     capabilitiesDetector?: SmartEngineOptions['capabilitiesDetector'];
@@ -15,8 +16,10 @@ export function createNodeEngine(type: Engine): AbstractInferenceEngine {
             return new NodeNativeEngine();
         case 'acp':
             return new AcpClientEngine();
+        case 'account':
+            return new AccountNodeEngine();
         default:
-            throw new Error(`Engine "${type}" is not available in Node.js. Use 'node-native', 'acp' or 'http-api'.`);
+            throw new Error(`Engine "${type}" is not available in Node.js. Use 'node-native', 'acp', 'account' or 'http-api'.`);
     }
 }
 

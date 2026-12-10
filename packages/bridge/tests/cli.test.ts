@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newPairingCode, samePairingCode, FailureLimiter, hostAllowed, normaliseOrigin } from '../src/security.js';
-import { parseBridgeCli, runBridgeCli } from '../src/cli.js';
+import { parseBridgeCli, runAccountCommand, runBridgeCli, runInherited } from '../src/cli.js';
 
 describe('bridge command line', () => {
     it('needs an allowed site and validates options', () => {
@@ -26,6 +26,31 @@ describe('bridge command line', () => {
         const help: string[] = [];
         await (await runBridgeCli(['--help'], line => help.push(line)))();
         expect(help[0]).toMatch(/^Usage: npx @ultimate-ai-connector\/bridge/);
+    });
+});
+
+describe('bridge login / logout', () => {
+    it('runs a command in this terminal and reports its exit code', async () => {
+        expect(await runInherited(process.execPath, ['-e', 'process.exit(3)'])).toBe(3);
+        await expect(runInherited('/nonexistent/command-uac', [])).rejects.toThrow();
+    });
+
+    it('`login` without a provider explains the usage', async () => {
+        await expect(runBridgeCli(['logout'])).rejects.toThrow(/Usage: .* logout chatgpt/);
+    });
+
+    it('runs the account agent with --login or --logout', async () => {
+        const runs: Array<{ command: string; args: string[] }> = [];
+        const run = async (command: string, args: string[]) => {
+            runs.push({ command, args });
+            return 0;
+        };
+        expect(await runAccountCommand('login', 'chatgpt', run)).toBe(0);
+        expect(await runAccountCommand('logout', 'chatgpt', run)).toBe(0);
+        expect(runs.map(r => r.args.slice(-3))).toEqual([['--account', 'chatgpt', '--login'], ['--account', 'chatgpt', '--logout']]);
+        expect(runs[0].command).toBe(process.execPath);
+        await expect(runAccountCommand('login', undefined, run)).rejects.toThrow(/Usage: .* login chatgpt/);
+        await expect(runAccountCommand('login', 'openrouter', run)).rejects.toThrow(/not an account that signs in on this computer/);
     });
 });
 

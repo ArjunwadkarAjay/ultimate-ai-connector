@@ -1,7 +1,8 @@
 export type Environment = 'browser' | 'node' | 'worker';
-export type Engine = 'native' | 'wasm' | 'webgpu' | 'webllm-cpu' | 'rwkv-webgpu' | 'rwkv-cpu' | 'rwkv-node-cpu' | 'node-native' | 'http-api' | 'acp' | 'smart-router' | 'node-rwkv';
+export type Engine = 'native' | 'wasm' | 'webgpu' | 'webllm-cpu' | 'rwkv-webgpu' | 'rwkv-cpu' | 'rwkv-node-cpu' | 'node-native' | 'http-api' | 'acp' | 'account' | 'smart-router' | 'node-rwkv';
 
 import type { ModelSearchSpec } from './utils/ModelRegistry.js';
+import type { AccountConfig } from './account/types.js';
 
 /**
  * Cloud or self-hosted API (bring your own key):
@@ -9,8 +10,9 @@ import type { ModelSearchSpec } from './utils/ModelRegistry.js';
  * - 'openai-compatible' (alias 'custom'): any server speaking OpenAI Chat Completions at `baseUrl`
  *   (OpenRouter, Together, Groq, vLLM, Ollama, LM Studio, llama.cpp server, Azure-style gateways, …)
  * - 'anthropic-compatible': any server speaking the Anthropic Messages API at `baseUrl`
+ * - 'openai-responses': the OpenAI Responses API (`/responses`, streamed) at `baseUrl` or api.openai.com
  */
-export type ApiProvider = 'openai' | 'anthropic' | 'gemini' | 'grok' | 'custom' | 'openai-compatible' | 'anthropic-compatible';
+export type ApiProvider = 'openai' | 'anthropic' | 'gemini' | 'grok' | 'custom' | 'openai-compatible' | 'anthropic-compatible' | 'openai-responses';
 
 export interface ApiConfig {
     provider: ApiProvider;
@@ -69,7 +71,7 @@ export interface InitializeOptions {
     modelSha256?: string;
     /** Expected size in bytes of `modelUrl`; used to detect truncated downloads (Node). */
     modelSizeBytes?: number;
-    /** Force an engine instead of letting the router pick one (e.g. 'wasm', 'webgpu', 'native', 'http-api'). */
+    /** Force an engine instead of letting the router pick one (e.g. 'wasm', 'webgpu', 'native', 'http-api', 'acp', 'account'). */
     forceEngine?: Engine;
     /** Resolve tier, model and engine without downloading or loading anything. */
     dryRun?: boolean;
@@ -82,6 +84,8 @@ export interface InitializeOptions {
     apiConfig?: ApiConfig;
     /** For forceEngine 'acp': which agent to use. */
     agent?: AgentConfig;
+    /** For forceEngine 'account': the provider the user signs in with, e.g. { provider: 'openrouter' }. */
+    account?: AccountConfig;
     webllmModelId?: string;
     webllmModel?: WebGPUModelRecord;
     webgpuModelSearch?: ModelSearchSpec;
