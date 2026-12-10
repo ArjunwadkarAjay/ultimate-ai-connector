@@ -58,7 +58,17 @@ This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md). Be kind.
 Releases are automated with [Changesets](https://github.com/changesets/changesets):
 
 1. Every pull request with a user-visible change includes a changeset (`pnpm changeset`).
-2. When pull requests merge to `main`, the release workflow opens a **Version Packages** pull request that bumps the versions and updates the changelogs.
-3. Merging that pull request publishes every changed package to npm (after a maintainer approves the `npm-publish` environment). It first runs `pnpm release:check`: the model catalog must be fully pinned, and the build and all tests must pass.
+2. When pull requests merge to `main`, the release workflow's `version` job opens or updates a **Version Packages** pull request that bumps the versions and updates the changelogs. It also starts CI on that pull request: GitHub runs no workflows for pull requests opened by `GITHUB_TOKEN`, and `main` requires the CI checks.
+3. Merging that pull request starts the `publish` job. It runs only when no changesets are pending and the version is not on npm yet, and waits for a maintainer to approve the `npm-publish` environment. It then runs `pnpm release:check` (the model catalog must be fully pinned, and the build and all tests must pass), publishes every package, tags the release and creates GitHub releases.
 
-All public packages share one version number. While the project is in beta, releases go to the `beta` npm tag.
+All public packages share one version number. While the project is in beta, releases go to the `beta` npm tag:
+
+```bash
+npm i ultimate-ai-connector@beta @ultimate-ai-connector/browser@beta
+```
+
+### One-time setup (repository owner)
+
+- **Settings → Actions → General:** allow GitHub Actions to create and approve pull requests.
+- **Settings → Environments → `npm-publish`:** add yourself as a required reviewer, and limit deployment branches to `main`.
+- **npm:** create the `ultimate-ai-connector` organization (it owns `@ultimate-ai-connector/*`). Create a granular token that can publish its packages and `ultimate-ai-connector`, and save it as the `NPM_TOKEN` secret of the `npm-publish` environment. After the first release, switch to npm Trusted Publishing and delete the token.

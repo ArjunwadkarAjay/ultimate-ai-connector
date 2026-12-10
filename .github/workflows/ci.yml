@@ -2,6 +2,9 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+  # The Release workflow starts CI on the "Version Packages" branch: GitHub does not run workflows
+  # for pushes and PRs made with GITHUB_TOKEN, so the required checks would never report there.
+  workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true

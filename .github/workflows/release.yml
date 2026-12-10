@@ -1,32 +1,82 @@
 name: Release
-# Opens/updates a "Version Packages" PR from pending changesets. Merging that PR publishes to npm
-# (after a reviewer approves the npm-publish environment).
+# On every push to main:
+#   version  opens or updates the "Version Packages" PR from pending changesets (no approval needed),
+#            and starts CI on it so the required checks report.
+#   publish  runs only when no changesets are pending and this version is not on npm yet (that is,
+#            right after the Version Packages PR merges). It waits for a reviewer to approve the
+#            npm-publish environment, re-checks everything (pnpm release:check), then publishes.
 on:
   push: { branches: [main] }
+  workflow_dispatch:
 concurrency: { group: release, cancel-in-progress: false }
 permissions: { contents: read }
 
 jobs:
-  release:
+  version:
     runs-on: ubuntu-latest
-    environment: npm-publish
     permissions:
-      contents: write       # tags, GitHub releases, version branch
-      pull-requests: write  # Version Packages PR
-      id-token: write       # npm Trusted Publishing / provenance
+      contents: write       # the changeset-release/main branch
+      pull-requests: write  # the Version Packages PR
+      actions: write        # start CI on that branch
+    outputs:
+      hasChangesets: ${{ steps.changesets.outputs.hasChangesets }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm, registry-url: 'https://registry.npmjs.org' }
+        with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - uses: changesets/action@v1
+      - id: changesets
+        uses: changesets/action@v1
         with:
           version: pnpm version
-          publish: pnpm release
           title: 'Version Packages'
           commit: 'Version Packages'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run CI on the Version Packages PR
+        if: steps.changesets.outputs.pullRequestNumber
+        run: gh workflow run ci.yml --ref changeset-release/main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish:
+    needs: version
+    if: needs.version.outputs.hasChangesets == 'false'
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      contents: write  # tags and GitHub releases
+      id-token: write  # npm Trusted Publishing / provenance
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Is this version already on npm?
+        id: check
+        run: |
+          name=$(node -p "require('./packages/ultimate-ai-connector/package.json').name")
+          version=$(node -p "require('./packages/ultimate-ai-connector/package.json').version")
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "$name@$version is already on npm: nothing to publish."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Publishing $version."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.check.outputs.publish == 'true'
+        uses: pnpm/action-setup@v4
+      - if: steps.check.outputs.publish == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, registry-url: 'https://registry.npmjs.org' }
+      - if: steps.check.outputs.publish == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.check.outputs.publish == 'true'
+        uses: changesets/action@v1
+        with:
+          # release:check (catalog, clean build, tests, pack smoke) then changeset publish;
+          # the action pushes the tags and creates the GitHub releases.
+          publish: pnpm release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # First publish: a granular npm token. Afterwards switch to Trusted Publishing and delete it.
