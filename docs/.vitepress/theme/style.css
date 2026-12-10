@@ -1,0 +1,144 @@
+/*
+ * ultimate-ai-connector docs theme.
+ * Emerald/teal by default; readers can pick another accent (AccentPicker.vue sets html[data-accent]).
+ */
+
+/* ---- Accent palettes ------------------------------------------------------------------------ */
+:root {
+    --uac-1: #0f766e; /* teal-700 */
+    --uac-2: #0d9488; /* teal-600 */
+    --uac-3: #14b8a6; /* teal-500 */
+    --uac-soft: rgba(20, 184, 166, 0.14);
+    --uac-glow: #34d399; /* emerald-400 */
+}
+.dark {
+    --uac-1: #5eead4;
+    --uac-2: #2dd4bf;
+    --uac-3: #14b8a6;
+    --uac-soft: rgba(45, 212, 191, 0.16);
+    --uac-glow: #6ee7b7;
+}
+html[data-accent='indigo'] { --uac-1: #4338ca; --uac-2: #4f46e5; --uac-3: #6366f1; --uac-soft: rgba(99, 102, 241, 0.14); --uac-glow: #a78bfa; }
+html.dark[data-accent='indigo'] { --uac-1: #a5b4fc; --uac-2: #818cf8; --uac-3: #6366f1; --uac-soft: rgba(129, 140, 248, 0.16); --uac-glow: #c4b5fd; }
+html[data-accent='blue'] { --uac-1: #1d4ed8; --uac-2: #2563eb; --uac-3: #3b82f6; --uac-soft: rgba(59, 130, 246, 0.14); --uac-glow: #38bdf8; }
+html.dark[data-accent='blue'] { --uac-1: #93c5fd; --uac-2: #60a5fa; --uac-3: #3b82f6; --uac-soft: rgba(96, 165, 250, 0.16); --uac-glow: #7dd3fc; }
+html[data-accent='violet'] { --uac-1: #6d28d9; --uac-2: #7c3aed; --uac-3: #8b5cf6; --uac-soft: rgba(139, 92, 246, 0.14); --uac-glow: #e879f9; }
+html.dark[data-accent='violet'] { --uac-1: #c4b5fd; --uac-2: #a78bfa; --uac-3: #8b5cf6; --uac-soft: rgba(167, 139, 250, 0.16); --uac-glow: #f0abfc; }
+html[data-accent='rose'] { --uac-1: #be123c; --uac-2: #e11d48; --uac-3: #f43f5e; --uac-soft: rgba(244, 63, 94, 0.12); --uac-glow: #fb923c; }
+html.dark[data-accent='rose'] { --uac-1: #fda4af; --uac-2: #fb7185; --uac-3: #f43f5e; --uac-soft: rgba(251, 113, 133, 0.16); --uac-glow: #fdba74; }
+html[data-accent='amber'] { --uac-1: #b45309; --uac-2: #d97706; --uac-3: #f59e0b; --uac-soft: rgba(245, 158, 11, 0.14); --uac-glow: #facc15; }
+html.dark[data-accent='amber'] { --uac-1: #fcd34d; --uac-2: #fbbf24; --uac-3: #f59e0b; --uac-soft: rgba(251, 191, 36, 0.16); --uac-glow: #fde68a; }
+html[data-accent='slate'] { --uac-1: #334155; --uac-2: #475569; --uac-3: #64748b; --uac-soft: rgba(100, 116, 139, 0.14); --uac-glow: #94a3b8; }
+html.dark[data-accent='slate'] { --uac-1: #e2e8f0; --uac-2: #cbd5e1; --uac-3: #94a3b8; --uac-soft: rgba(148, 163, 184, 0.16); --uac-glow: #e2e8f0; }
+
+/* ---- Map onto VitePress ---------------------------------------------------------------------- */
+:root {
+    --vp-c-brand-1: var(--uac-1);
+    --vp-c-brand-2: var(--uac-2);
+    --vp-c-brand-3: var(--uac-3);
+    --vp-c-brand-soft: var(--uac-soft);
+
+    --vp-button-brand-bg: var(--uac-2);
+    --vp-button-brand-hover-bg: var(--uac-1);
+    --vp-button-brand-active-bg: var(--uac-1);
+    --vp-button-brand-text: #fff;
+    --vp-button-brand-hover-text: #fff;
+
+    --vp-home-hero-name-color: transparent;
+    --vp-home-hero-name-background: linear-gradient(120deg, var(--uac-2) 20%, var(--uac-glow));
+    --vp-home-hero-image-background-image: linear-gradient(135deg, var(--uac-3) 10%, var(--uac-glow) 90%);
+    --vp-home-hero-image-filter: blur(56px);
+
+    --vp-custom-block-tip-border: transparent;
+    --vp-custom-block-tip-bg: var(--uac-soft);
+    --vp-code-block-bg: var(--vp-c-bg-alt);
+}
+.dark {
+    --vp-button-brand-text: #04201d;
+    --vp-button-brand-hover-text: #04201d;
+}
+html.dark[data-accent='indigo'], html.dark[data-accent='blue'], html.dark[data-accent='violet'],
+html.dark[data-accent='rose'], html.dark[data-accent='amber'], html.dark[data-accent='slate'] {
+    --vp-button-brand-text: #0b0b10;
+    --vp-button-brand-hover-text: #0b0b10;
+}
+@media (min-width: 640px) {
+    :root { --vp-home-hero-image-filter: blur(64px); }
+}
+
+/* ---- Home ---------------------------------------------------------------------------------- */
+.VPHome .VPHero .name {
+    letter-spacing: -0.03em;
+}
+.VPHome .VPHero .text {
+    letter-spacing: -0.02em;
+}
+.VPHome .VPFeature {
+    border: 1px solid var(--vp-c-divider);
+    background: var(--vp-c-bg-soft);
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.VPHome .VPFeature:hover {
+    transform: translateY(-3px);
+    border-color: var(--vp-c-brand-2);
+    box-shadow: 0 12px 32px -16px var(--vp-c-brand-2);
+}
+.VPHome .VPFeature .icon {
+    background: var(--vp-c-brand-soft);
+    color: var(--vp-c-brand-1);
+    border-radius: 12px;
+}
+.VPHome .vp-doc {
+    max-width: 960px;
+    margin: 0 auto;
+}
+
+/* ---- Docs ---------------------------------------------------------------------------------- */
+.vp-doc h1 {
+    letter-spacing: -0.02em;
+}
+.vp-doc div[class*='language-'] {
+    border-radius: 12px;
+    border: 1px solid var(--vp-c-divider);
+}
+.vp-doc table {
+    border-radius: 10px;
+    overflow: hidden;
+    display: table;
+    width: 100%;
+}
+.vp-doc tr:nth-child(2n) {
+    background-color: var(--vp-c-bg-soft);
+}
+.vp-doc .mermaid p {
+    /* Mermaid sizes labels without the docs' paragraph spacing. */
+    margin: 0;
+    line-height: 1.5;
+}
+.vp-doc .mermaid svg {
+    /* Natural size: large diagrams scroll sideways instead of shrinking to unreadable text. */
+    flex-shrink: 0;
+    max-width: none;
+    height: auto;
+}
+.vp-doc .mermaid {
+    display: flex;
+    justify-content: safe center;
+    padding: 16px;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 12px;
+    background: var(--vp-c-bg-soft);
+    overflow-x: auto;
+}
+
+/* ---- Accessibility --------------------------------------------------------------------------- */
+:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+    }
+}

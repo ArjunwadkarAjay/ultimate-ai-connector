@@ -10,7 +10,7 @@ Six packages need coordinated versions and changelogs, and the docs and example 
 
 ## Decision
 
-Use Changesets: the release workflow opens a "Version Packages" pull request, and merging it publishes to npm behind a protected `npm-publish` environment. Build the VuePress docs and the example apps into one static `site/` and deploy it to GitHub Pages; add `coi-serviceworker` to production pages so they become cross-origin isolated after one reload.
+Use Changesets: the release workflow opens a "Version Packages" pull request, and merging it publishes to npm behind a protected `npm-publish` environment. Build the docs (VitePress since 2026-12-10) and the example apps into one static `site/` and deploy it to GitHub Pages; add `coi-serviceworker` to production pages so they become cross-origin isolated after one reload.
 
 ## Consequences
 
