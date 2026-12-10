@@ -148,7 +148,9 @@ describe('bridge timing', () => {
     });
 
     it('drops a page that stops answering pings and stops its agent', async () => {
-        const b = await start({ heartbeatMs: 50 });
+        // A silent page is dropped between one and two heartbeats after it connects; 250 ms leaves
+        // time to see both pages connected first, even on a slow runner.
+        const b = await start({ heartbeatMs: 250 });
         // A live page (ws answers pings automatically) stays connected across several heartbeats.
         const live = new WebSocket(`${b.url}/acp?agent=echo`, ['ultimate-ai-connector-acp.v1', 'pair.ABCD-EFGH'], { headers: { Origin: APP } });
         await new Promise(resolve => live.once('open', resolve));
@@ -156,7 +158,7 @@ describe('bridge timing', () => {
         const silent = new WebSocket(`${b.url}/acp?agent=echo`, ['ultimate-ai-connector-acp.v1', 'pair.ABCD-EFGH'], { headers: { Origin: APP }, autoPong: false });
         const closed = new Promise<void>(resolve => silent.once('close', () => resolve()));
         await new Promise(resolve => silent.once('open', resolve));
-        await expect.poll(() => b.activeAgents()).toBe(2);
+        await expect.poll(() => b.activeAgents(), { interval: 10 }).toBe(2);
         await closed;
         await expect.poll(() => b.activeAgents()).toBe(1);
         expect(live.readyState).toBe(WebSocket.OPEN);
