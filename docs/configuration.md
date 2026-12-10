@@ -35,7 +35,7 @@ const engine = new BrowserEngine({
   catalogUrl: 'https://huggingface.co/<your-org>/catalog/resolve/main/models.json',
   mirrorOrg: '<your-org>',
 
-  /** Force an engine: 'webgpu' | 'wasm' | 'native' (built-in browser AI) | 'http-api' (your key) | 'acp' (a local agent) */
+  /** Force an engine: 'webgpu' | 'wasm' | 'native' (built-in browser AI) | 'http-api' (your key) | 'account' (the user's AI account) | 'acp' (a local agent) */
   forceEngine: 'wasm',
 
   /** Keep downloads private to this site (default) or share them; ask the browser not to evict them */
@@ -116,6 +116,19 @@ There are no default model names: providers retire them often, so `modelName` is
 - ultimate-ai-connector never stores keys. Whether to remember one (for example in `sessionStorage`) is your app's choice; the playground keeps it in memory unless the user ticks "remember in this tab".
 - Anthropic accepts browser calls only with the opt-in header `anthropic-dangerous-direct-browser-access`, which ultimate-ai-connector sends in browsers only.
 - Some providers refuse browser (CORS) requests. ultimate-ai-connector then explains this instead of reporting a bare network error. In that case, have the user run the [local bridge](./agents.md#bring-your-own-key-without-putting-it-in-the-page) with their key in their environment, so the key never reaches the page.
+
+## Sign in with your account
+
+Users can sign in with **their own AI account** (OpenRouter, Puter, or their ChatGPT plan), and usage is billed to that account. There is no key to paste and no key of yours in the page:
+
+```typescript
+const ai = new BrowserEngine({ forceEngine: 'account', account: { provider: 'openrouter', appName: 'My app' } });
+signInButton.onclick = () => ai.signIn();   // a popup; remembered on this device
+await ai.generate('Hi');
+await ai.signOut();
+```
+
+`initialize()` restores a remembered sign-in, or throws `SignInRequiredError` so you can show a sign-in button (browsers block popups that no click opened). See [Sign in with your account](./accounts.md) for each provider's setup steps.
 
 ## Fallbacks: one engine, several backends
 

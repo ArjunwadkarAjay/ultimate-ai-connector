@@ -31,6 +31,7 @@ export default defineUserConfig({
                     '/tiers',
                     '/models',
                     '/tasks',
+                    '/accounts',
                     '/agents',
                     '/storage',
                     '/repositories',

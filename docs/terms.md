@@ -28,6 +28,11 @@ Two tables:
 | **Task support** | Concept | `getTaskSupport()`: per task, whether this device can run it, which model and how big, or why not. | `docs/tasks.md#what-can-this-device-do` |
 | **BYOK** (bring your own key) | Concept | Using the user's own provider key through `http-api`; keys are never stored. | [ADR-0007](./adr/0007-bring-your-own-key-direct-calls.md), `HttpApiEngine.ts` |
 | **Provider** | Concept | `anthropic`, `openai`, `gemini`, `grok`, `openai-compatible` (alias `custom`), `anthropic-compatible`. | `docs/configuration.md#bring-your-own-key-byok` |
+| **Account sign-in** | Concept | `forceEngine: 'account'`: the user signs in with their own AI account (OpenRouter, Puter, ChatGPT) and usage is billed to it. | [ADR-0017](./adr/0017-sign-in-with-the-users-account.md), `docs/accounts.md` |
+| **Account provider** | Module | One entry in `KNOWN_ACCOUNTS`: how to sign in (`signIn`, `refresh`, `signOut`), where it may run (`runsIn`), the setup it needs and the engine that answers (`createEngine`). | `packages/core/src/account/` |
+| **AccountEngine** | Module | The platform-neutral engine for every account provider: restores, refreshes, signs in and out, then delegates prompts. `AccountBrowserEngine` and `AccountNodeEngine` inject the sign-in host and store. | `AccountEngine.ts` |
+| **Sign-in host** | Concept | How a platform shows the provider's sign-in page and receives the answer: a popup (browser) or a one-shot listener on 127.0.0.1 (Node). | `PopupSignInHost`, `LoopbackSignInHost` |
+| **Account store** | Concept | Where a sign-in is remembered: `localStorage` for the site, or a 0600 file in Node (`~/.config/ultimate-ai-connector/accounts.json`). `remember: false` keeps it in memory. | `LocalStorageAccountStore`, `FileAccountStore` |
 | **HttpApiEngine** | Module | Calls provider APIs directly (streaming via SSE) and maps prompts to each provider's format. | `packages/core/src/engines/HttpApiEngine.ts` |
 | **ApiRequestError** | Module | The error a failed provider request throws, with `status` and `retryAfterSeconds`. | `HttpApiEngine.ts` |
 | **ACP** (Agent Client Protocol) | Concept | Open JSON-RPC protocol between a client and an AI agent; this project uses v1. | [ADR-0008](./adr/0008-agent-client-protocol-for-local-agents.md), `docs/agents.md` |
