@@ -38,7 +38,8 @@ describe('sign-in popup', () => {
         const params = await answer;
         expect(params.get('code')).toBe('c1');
         expect(popup.close).toHaveBeenCalled();
-        expect(localStorage.getItem('uac:signin:s1')).toBeNull();
+        // Kept as done, so a popup that loads late still closes itself without answering again.
+        expect(JSON.parse(localStorage.getItem('uac:signin:s1')!)).toMatchObject({ done: true });
     });
 
     it('takes the answer from the callback page through BroadcastChannel', async () => {
@@ -52,7 +53,8 @@ describe('sign-in popup', () => {
         const fakeLocation = { search: '?code=c2&state=s2', pathname: '/callback', hash: '' } as Location;
         expect(handleSignInCallback(fakeLocation)).toBe(true);
         expect((await answer).get('code')).toBe('c2');
-        expect(handleSignInCallback(fakeLocation)).toBe(false);
+        // A late duplicate load is still recognised (and closes), but does not answer again.
+        expect(handleSignInCallback(fakeLocation)).toBe(true);
     });
 
     it('fails clearly when the popup is blocked or the user closes it', async () => {
@@ -64,11 +66,26 @@ describe('sign-in popup', () => {
         Object.defineProperty(popup.location, 'search', { get: () => { throw new Error('cross-origin'); } });
         vi.stubGlobal('open', () => popup);
         const answer = new PopupSignInHost().authorize(() => 'https://provider.test/?state=y');
-        const settled = answer.catch(error => error);
-        await vi.advanceTimersByTimeAsync(4000);
+        let outcome: unknown;
+        answer.then(value => (outcome = value), error => (outcome = error));
+        await vi.advanceTimersByTimeAsync(1000);
         popup.closed = true;
-        await vi.advanceTimersByTimeAsync(500);
-        expect(String(await settled)).toMatch(/closed/);
+        // Looks closed: still waits a while for an answer from an isolated popup…
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(outcome).toBeUndefined();
+        // …then reports it closed.
+        await vi.advanceTimersByTimeAsync(11_000);
+        expect(String(outcome)).toMatch(/closed/);
+    });
+
+    it('takes a late answer from a popup the browser cut off (COOP)', async () => {
+        const popup = { closed: true, close: vi.fn(), location: { href: '' } as any };
+        vi.stubGlobal('open', () => popup);
+        const answer = new PopupSignInHost().authorize(() => 'https://provider.test/auth?state=s3');
+        await vi.waitFor(() => expect(localStorage.getItem('uac:signin:s3')).not.toBeNull());
+        await new Promise(r => setTimeout(r, 600));
+        expect(handleSignInCallback({ search: '?code=c3&state=s3', pathname: '/', hash: '' } as Location)).toBe(true);
+        expect((await answer).get('code')).toBe('c3');
     });
 
     it('ignores pages that are not a pending sign-in callback', () => {

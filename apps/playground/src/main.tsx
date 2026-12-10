@@ -1,13 +1,16 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { handleSignInCallback } from 'ultimate-ai-connector'
 import './index.css'
 import App from './App.tsx'
 import { installBenchApi } from './bench'
 
-installBenchApi()
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// This page is also the sign-in callback: in the popup, hand the answer back and close.
+if (!handleSignInCallback()) {
+  installBenchApi()
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}

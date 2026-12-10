@@ -44,34 +44,65 @@ interface CallbackMessage {
     params: string;
 }
 
+/** A sign-in this page started: kept after it finishes so a late popup still knows to close. */
+interface PendingSignIn {
+    at: number;
+    done?: boolean;
+}
+
+function readPending(state: string): PendingSignIn | undefined {
+    const raw = localStorage.getItem(PENDING_PREFIX + state);
+    if (raw === null) return undefined;
+    try {
+        const value = JSON.parse(raw);
+        return typeof value === 'object' && value ? value : { at: Number(value) || 0 };
+    } catch {
+        return { at: 0 };
+    }
+}
+
+/** Forget sign-ins older than ten minutes. */
+function dropStalePending(now = Date.now()): void {
+    for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith(PENDING_PREFIX)) continue;
+        const pending = readPending(key.slice(PENDING_PREFIX.length));
+        if (!pending || now - pending.at > 600_000) localStorage.removeItem(key);
+    }
+}
+
 /**
  * Finish a sign-in in the popup: when this page was opened as a provider's callback, hand the
- * answer to the page that started the sign-in and close the popup. BrowserEngine calls it for
- * you; call it yourself on a dedicated callback page (`account.callbackUrl`). Returns true when it
- * handled a callback.
+ * answer to the page that started the sign-in (BroadcastChannel, which still works when the site's
+ * cross-origin isolation cut the popup off from its opener) and close the popup. BrowserEngine calls
+ * it for you; call it first thing on your callback page. Returns true when it handled a callback, so
+ * the page can skip rendering.
  */
 export function handleSignInCallback(location: Location = globalThis.location): boolean {
     if (!location || typeof localStorage === 'undefined') return false;
     const params = new URLSearchParams(location.search);
+    if (!params.has('code') && !params.has('error')) return false;
     let state = params.get('state');
     if (!state && params.get('error')) {
         // Some providers leave out `state` when the user declines: answer the only pending sign-in.
-        const pending = Object.keys(localStorage).filter(key => key.startsWith(PENDING_PREFIX));
+        const pending = Object.keys(localStorage).filter(key => key.startsWith(PENDING_PREFIX) && !readPending(key.slice(PENDING_PREFIX.length))?.done);
         if (pending.length === 1) state = pending[0].slice(PENDING_PREFIX.length);
     }
-    if (!state || localStorage.getItem(PENDING_PREFIX + state) === null) return false;
-    localStorage.removeItem(PENDING_PREFIX + state);
-    const message: CallbackMessage = { state, params: params.toString() };
-    try {
-        const channel = new BroadcastChannel(CHANNEL);
-        channel.postMessage(message);
-        channel.close();
-    } catch {
-        // No BroadcastChannel: the opener reads the popup's address instead.
+    const pending = state ? readPending(state) : undefined;
+    if (!state || !pending) return false;
+    if (!pending.done) {
+        const message: CallbackMessage = { state, params: params.toString() };
+        try {
+            const channel = new BroadcastChannel(CHANNEL);
+            channel.postMessage(message);
+            channel.close();
+        } catch {
+            // No BroadcastChannel: the opener reads the popup's address instead.
+        }
     }
-    // Drop the code from the address bar, then close the popup.
+    // Drop the code from the address bar, then close the popup (allowed: it was opened by a script,
+    // or has a single history entry after isolation replaced its browsing context).
     history.replaceState(null, '', location.pathname + location.hash);
-    if ((globalThis as { opener?: unknown }).opener) setTimeout(() => globalThis.close(), 50);
+    setTimeout(() => globalThis.close(), 50);
     return true;
 }
 
@@ -93,12 +124,14 @@ export class PopupSignInHost implements SignInHost {
             throw error;
         }
         const state = new URL(url).searchParams.get('state') ?? '';
-        localStorage.setItem(PENDING_PREFIX + state, String(Date.now()));
+        dropStalePending();
+        localStorage.setItem(PENDING_PREFIX + state, JSON.stringify({ at: Date.now() } satisfies PendingSignIn));
         try {
             popup.location.href = url;
             return await waitForCallback(popup, state, options.timeoutMs ?? 300_000);
         } finally {
-            localStorage.removeItem(PENDING_PREFIX + state);
+            // Keep the marker (as done) so the popup still closes itself if it loads after this.
+            localStorage.setItem(PENDING_PREFIX + state, JSON.stringify({ at: Date.now(), done: true } satisfies PendingSignIn));
         }
     }
 
@@ -123,13 +156,17 @@ export class PopupSignInHost implements SignInHost {
     }
 }
 
+/** How long a popup that looks closed may still answer (isolated sites cut the opener off on return). */
+const CLOSED_GRACE_MS = 15_000;
+
 /** Resolve with the callback's parameters, from the BroadcastChannel or by reading the popup's address. */
 function waitForCallback(popup: Window, state: string, timeoutMs: number): Promise<URLSearchParams> {
     return new Promise((resolve, reject) => {
         const opened = Date.now();
-        // Providers that isolate their pages (COOP) make the popup look closed right after it leaves
-        // this site; only a window that looked open for a while and then closed means the user closed it.
-        let seenOpen = false;
+        // A popup can look closed without being closed: when the provider's or this site's pages are
+        // cross-origin isolated (COOP), the browser cuts the popup off from this page. The answer
+        // then still arrives on the BroadcastChannel, so wait a little before calling it cancelled.
+        let closedSince = 0;
         let channel: BroadcastChannel | undefined;
         const finish = (result: URLSearchParams | Error) => {
             clearInterval(timer);
@@ -151,18 +188,21 @@ function waitForCallback(popup: Window, state: string, timeoutMs: number): Promi
             channel = undefined;
         }
         const timer = setInterval(() => {
-            if (Date.now() - opened > timeoutMs) return finish(new SignInCancelledError('the provider', 'Sign-in timed out.'));
+            const now = Date.now();
+            if (now - opened > timeoutMs) return finish(new SignInCancelledError('the provider', 'Sign-in timed out.'));
             let closed = true;
             try {
                 closed = popup.closed;
             } catch {
                 closed = false;
             }
-            if (!closed && Date.now() - opened > 3000) seenOpen = true;
             if (closed) {
-                if (seenOpen) finish(new SignInCancelledError('the provider', 'The sign-in window was closed.'));
+                closedSince ||= now;
+                const grace = channel ? CLOSED_GRACE_MS : 0;
+                if (now - closedSince >= grace) finish(new SignInCancelledError('the provider', 'The sign-in window was closed.'));
                 return;
             }
+            closedSince = 0;
             try {
                 // Readable only once the popup is back on this site.
                 const search = popup.location.search;
