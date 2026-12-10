@@ -123,8 +123,11 @@ export async function runAgentCli(argv: string[] = process.argv.slice(2)): Promi
 }
 
 
+/** The engine calls `--account` mode needs (a NodeEngine). */
+export type AccountCliEngine = Pick<NodeEngine, 'initialize' | 'isSignedIn' | 'getAccount' | 'signIn' | 'signOut' | 'dispose'>;
+
 /** `--account` mode: restore a saved sign-in now, and sign in or out when the client asks. */
-async function accountHooks(engine: NodeEngine, providerName: string, log: (message: string) => void): Promise<AgentAccount> {
+export async function accountHooks(engine: AccountCliEngine, providerName: string, log: (message: string) => void): Promise<AgentAccount> {
     const provider = getAccountProvider(providerName)!;
     try {
         await engine.initialize();
@@ -144,9 +147,8 @@ async function accountHooks(engine: NodeEngine, providerName: string, log: (mess
 }
 
 /** Sign in or out in the terminal (`--login` / `--logout`). */
-async function runAccountAction(engine: NodeEngine, action: 'login' | 'logout', providerName: string): Promise<void> {
+export async function runAccountAction(engine: AccountCliEngine, action: 'login' | 'logout', providerName: string, say: (message: string) => void = message => process.stderr.write(`${message}\n`)): Promise<void> {
     const provider = getAccountProvider(providerName)!;
-    const say = (message: string) => process.stderr.write(`${message}\n`);
     if (action === 'logout') {
         try {
             await engine.initialize();

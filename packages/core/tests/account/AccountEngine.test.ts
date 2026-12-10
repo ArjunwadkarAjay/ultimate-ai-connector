@@ -209,6 +209,34 @@ describe('SmartModeEngine with forceEngine "account"', () => {
         expect(created).toHaveLength(0);
     });
 
+    it('checks its options and reports nothing before anyone signs in', async () => {
+        testProvider();
+        const { engine } = smart({ account: undefined });
+        await expect(engine.initialize()).rejects.toThrow(/forceEngine 'account' requires account/);
+        await expect(engine.signIn()).rejects.toThrow(/signIn\(\) needs account/);
+        expect(engine.isSignedIn()).toBe(false);
+        expect(engine.getAccount()).toBeUndefined();
+        expect(await engine.listAccountModels()).toEqual([]);
+        await engine.signOut();
+
+        const named = smart({ account: { provider: 'test-provider', model: 'm-1' } });
+        await named.engine.initialize({ dryRun: true });
+        expect(named.engine.getResolvedConfig()?.model.id).toBe('account:test-provider:m-1');
+
+        const none = new SmartModeEngine({ platform: 'node', capabilitiesDetector: detector, engineFactory: () => ({}) as never, logger: false, forceEngine: 'account', account: { provider: 'test-provider' } } as any);
+        await expect(none.signIn()).rejects.toThrow(/no account engine/);
+    });
+
+    it('signs in again on the engine in use, and lists its models', async () => {
+        testProvider();
+        const { engine, created } = smart();
+        await engine.signIn();
+        expect(created).toHaveLength(1);
+        expect(await engine.signIn()).toEqual({ name: 'Ada' });
+        expect(created).toHaveLength(1);
+        expect(await engine.listAccountModels()).toEqual(await created[0].listModels());
+    });
+
     it('falls back when the user has not signed in', async () => {
         testProvider();
         const { engine } = smart({ fallback: ['http-api'], apiConfig: { provider: 'openai', apiKey: 'k', modelName: 'm' } });

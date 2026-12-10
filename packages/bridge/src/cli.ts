@@ -90,7 +90,8 @@ export async function runAccountCommand(action: 'login' | 'logout', provider: st
     return run(agent.command, [...agent.args, `--${action}`]);
 }
 
-function runInherited(command: string, args: string[]): Promise<number> {
+/** Run a command with this terminal attached; resolves with its exit code. */
+export function runInherited(command: string, args: string[]): Promise<number> {
     return new Promise((resolve, reject) => {
         const child = spawn(command, args, { stdio: 'inherit' });
         child.once('error', reject);
