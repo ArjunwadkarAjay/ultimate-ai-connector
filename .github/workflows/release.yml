@@ -24,7 +24,7 @@ jobs:
     outputs:
       hasChangesets: ${{ steps.changesets.outputs.hasChangesets }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -60,7 +60,7 @@ jobs:
       contents: write  # tags and GitHub releases
       id-token: write  # npm Trusted Publishing / provenance
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - name: Is this version already on npm?
         id: check
