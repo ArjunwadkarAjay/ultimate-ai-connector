@@ -38,7 +38,8 @@
         "changeset": "changeset",
         "version-packages": "changeset version && pnpm install --lockfile-only",
         "release:check": "node scripts/catalog.mjs check --strict && pnpm clean && pnpm build:libs && pnpm test && pnpm pack:smoke",
-        "release": "pnpm release:check && changeset publish",
+        "release": "pnpm release:check && node scripts/stage-publish.mjs",
+        "release:stage": "node scripts/stage-publish.mjs",
         "pack:smoke": "node scripts/pack-smoke.mjs"
     },
     "devDependencies": {
