@@ -8,7 +8,8 @@ import path from 'node:path';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const packages = ['bridge-client', 'core', 'browser', 'node', 'bridge', 'ultimate-ai-connector'];
-const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' });
+const run = (cmd, args, cwd, env) =>
+    execFileSync(cmd, args, { cwd, env: env ? { ...process.env, ...env } : undefined, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' });
 
 const out = mkdtempSync(path.join(tmpdir(), 'wac-pack-'));
 const tarballs = [];
@@ -33,7 +34,10 @@ try {
     const proj = path.join(out, 'project');
     run('mkdir', ['-p', proj], out);
     writeFileSync(path.join(proj, 'package.json'), JSON.stringify({ name: 'smoke', private: true, type: 'module' }));
-    run('npm', ['install', '--no-audit', '--no-fund', '--omit=optional', ...tarballs], proj);
+    // ONNXRUNTIME_NODE_INSTALL=skip: onnxruntime-node's install script otherwise downloads its CUDA
+    // binaries (hundreds of MB) from api.nuget.org. The smoke test only imports entry points and never
+    // runs a model, and a slow nuget used to fail the whole release check.
+    run('npm', ['install', '--no-audit', '--no-fund', '--omit=optional', ...tarballs], proj, { ONNXRUNTIME_NODE_INSTALL: 'skip' });
 
     const entries = ['@ultimate-ai-connector/bridge-client', '@ultimate-ai-connector/core', '@ultimate-ai-connector/browser', '@ultimate-ai-connector/node', '@ultimate-ai-connector/bridge', 'ultimate-ai-connector'];
     for (const spec of entries) {
