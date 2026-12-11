@@ -30,11 +30,18 @@ jobs:
       - id: changesets
         uses: changesets/action@v1
         with:
-          version: pnpm version
+          # Not `pnpm version`: that is pnpm's own command, which only prints versions.
+          version: pnpm run version-packages
           title: 'Version Packages'
           commit: 'Version Packages'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # RELEASE_TOKEN (optional): a fine-grained token with Contents and Pull requests write.
+          # Without it, GITHUB_TOKEN needs "Allow GitHub Actions to create and approve pull requests".
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      - name: Explain a refused pull request
+        if: failure() && steps.changesets.outcome == 'failure'
+        run: |
+          echo "::error::Could not open the Version Packages pull request. If the log says 'GitHub Actions is not permitted to create or approve pull requests', enable it in Settings → Actions → General → Workflow permissions, or add a RELEASE_TOKEN secret."
       - name: Run CI on the Version Packages PR
         if: steps.changesets.outputs.pullRequestNumber
         run: gh workflow run ci.yml --ref changeset-release/main
