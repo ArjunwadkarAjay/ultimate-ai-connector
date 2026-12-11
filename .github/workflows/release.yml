@@ -31,7 +31,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
           # Not `pnpm version`: that is pnpm's own command, which only prints versions.
           version: pnpm run version-packages
