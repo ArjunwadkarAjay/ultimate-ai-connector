@@ -40,14 +40,14 @@
     },
     "dependencies": {
         "@ultimate-ai-connector/core": "workspace:^",
-        "ws": "8.22.2"
+        "ws": "8.23.1"
     },
     "optionalDependencies": {
         "@ultimate-ai-connector/node": "workspace:^"
     },
     "devDependencies": {
         "@types/ws": "8.18.2",
-        "@agentclientprotocol/sdk": "2.4.0"
+        "@agentclientprotocol/sdk": "2.12.1"
     },
     "keywords": [
         "ai",

@@ -38,7 +38,7 @@
         "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector/issues"
     },
     "dependencies": {
-        "@agentclientprotocol/sdk": "2.4.0"
+        "@agentclientprotocol/sdk": "2.12.1"
     },
     "keywords": [
         "ai",
@@ -52,6 +52,6 @@
     "sideEffects": false,
     "devDependencies": {
         "@types/ws": "8.18.2",
-        "ws": "8.22.2"
+        "ws": "8.23.1"
     }
 }

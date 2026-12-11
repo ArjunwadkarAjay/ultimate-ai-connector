@@ -31,16 +31,16 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
           # Not `pnpm version`: that is pnpm's own command, which only prints versions.
           version: pnpm run version-packages
           title: 'Version Packages'
           commit: 'Version Packages'
-        env:
+          # v2 reads the token from this input, not from the GITHUB_TOKEN environment variable.
           # RELEASE_TOKEN (optional): a fine-grained token with Contents and Pull requests write.
           # Without it, GITHUB_TOKEN needs "Allow GitHub Actions to create and approve pull requests".
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
       - name: Explain a refused pull request
         if: failure() && steps.changesets.outcome == 'failure'
         run: |
