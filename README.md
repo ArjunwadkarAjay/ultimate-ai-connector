@@ -90,7 +90,7 @@ One pnpm workspace; every package is published to npm separately.
 | `packages/bridge-client` | `@ultimate-ai-connector/bridge-client` | SDK for any app to find, pair with and prompt the bridge (no inference engines) |
 | `packages/ultimate-ai-connector` | `ultimate-ai-connector` | Entry package: one import for browser or Node |
 | `apps/` | not published | Playground, image upscaler, voice to text, Express backend example |
-| `docs/` | not published | Documentation site (VuePress) |
+| `docs/` | not published | Documentation site (VitePress) |
 | `tests/` | not published | Device matrix, browser e2e, containers, real models, benchmarks |
 
 ## Working on it

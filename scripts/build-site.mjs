@@ -2,7 +2,7 @@
 /**
  * Build the documentation and every example app into one static site for GitHub Pages (or any static host):
  *
- *   site/                      the documentation site (VuePress)
+ *   site/                      the documentation site (VitePress)
  *   site/examples/index.html   landing page linking the apps
  *   site/examples/<app>/       each app, built with the right base path
  *
@@ -31,7 +31,7 @@ mkdirSync(out, { recursive: true });
 if (!process.argv.includes('--no-docs')) {
     console.log(`\n▶ building the documentation with base ${base}`);
     execFileSync('pnpm', ['--filter', 'docs', 'run', 'build'], { cwd: root, stdio: 'inherit', env: { ...process.env, DOCS_BASE: base } });
-    cpSync(path.join(root, 'docs', '.vuepress', 'dist'), out, { recursive: true });
+    cpSync(path.join(root, 'docs', '.vitepress', 'dist'), out, { recursive: true });
 }
 
 const examples = path.join(out, 'examples');
