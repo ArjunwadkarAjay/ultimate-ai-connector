@@ -4,7 +4,9 @@ name: Release
 #            and starts CI on it so the required checks report.
 #   publish  runs only when no changesets are pending and this version is not on npm yet (that is,
 #            right after the Version Packages PR merges). It waits for a reviewer to approve the
-#            npm-publish environment, re-checks everything (pnpm release:check), then publishes.
+#            npm-publish environment, re-checks everything (pnpm release:check), then STAGES each
+#            package with `npm stage publish`. Nothing is public until a maintainer approves each
+#            staged version on npmjs.com (NPM_TOKEN is a staging-only token).
 on:
   push: { branches: [main] }
   workflow_dispatch:
@@ -78,15 +80,16 @@ jobs:
         with: { node-version: 22, cache: pnpm, registry-url: 'https://registry.npmjs.org' }
       - if: steps.check.outputs.publish == 'true'
         run: pnpm install --frozen-lockfile
-      - if: steps.check.outputs.publish == 'true'
-        uses: changesets/action@v1
-        with:
-          # release:check (catalog, clean build, tests, pack smoke) then changeset publish;
-          # the action pushes the tags and creates the GitHub releases.
-          publish: pnpm release
+      - name: Use an npm with staged publishing
+        if: steps.check.outputs.publish == 'true'
+        run: npm install -g npm@11.21.3
+      - name: Check, then stage every package for approval on npmjs.com
+        if: steps.check.outputs.publish == 'true'
+        # release:check (catalog, clean build, tests, pack smoke), then scripts/stage-publish.mjs.
+        # Tags and GitHub releases are not created here: the versions are public only once approved.
+        run: pnpm release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # First publish: a granular npm token. Afterwards switch to Trusted Publishing and delete it.
+          # A staging-only granular npm token: it can stage versions but not make them public.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           # Provenance needs a public repository.
           NPM_CONFIG_PROVENANCE: ${{ !github.event.repository.private }}

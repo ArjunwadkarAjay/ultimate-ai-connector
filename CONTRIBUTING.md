@@ -59,7 +59,8 @@ Releases are automated with [Changesets](https://github.com/changesets/changeset
 
 1. Every pull request with a user-visible change includes a changeset (`pnpm changeset`).
 2. When pull requests merge to `main`, the release workflow's `version` job opens or updates a **Version Packages** pull request that bumps the versions and updates the changelogs. It also starts CI on that pull request: GitHub runs no workflows for pull requests opened by `GITHUB_TOKEN`, and `main` requires the CI checks.
-3. Merging that pull request starts the `publish` job. It runs only when no changesets are pending and the version is not on npm yet, and waits for a maintainer to approve the `npm-publish` environment. It then runs `pnpm release:check` (the model catalog must be fully pinned, and the build and all tests must pass), publishes every package, tags the release and creates GitHub releases.
+3. Merging that pull request starts the `publish` job. It runs only when no changesets are pending and the version is not on npm yet, and waits for a maintainer to approve the `npm-publish` environment. It then runs `pnpm release:check` (the model catalog must be fully pinned, and the build and all tests must pass), stages every package on npm with `npm stage publish` (`scripts/stage-publish.mjs`).
+4. **Approve the staged versions on npmjs.com** (each package's page, or `npm stage list` then `npm stage approve <stage-id>`), in dependency order: `bridge-client`, `core`, `browser`, `node`, `bridge`, then `ultimate-ai-connector`. Approving asks for your 2FA and makes the version public. The npm token can only stage, so nothing is public before you approve. Tag the release and create the GitHub release once everything is approved.
 
 All public packages share one version number. While the project is in beta, releases go to the `beta` npm tag:
 
@@ -71,4 +72,4 @@ npm i ultimate-ai-connector@beta @ultimate-ai-connector/browser@beta
 
 - **Settings → Actions → General:** allow GitHub Actions to create and approve pull requests.
 - **Settings → Environments → `npm-publish`:** add yourself as a required reviewer, and limit deployment branches to `main`.
-- **npm:** create the `ultimate-ai-connector` organization (it owns `@ultimate-ai-connector/*`). Create a granular token that can publish its packages and `ultimate-ai-connector`, and save it as the `NPM_TOKEN` secret of the `npm-publish` environment. After the first release, switch to npm Trusted Publishing and delete the token.
+- **npm:** create the `ultimate-ai-connector` organization (it owns `@ultimate-ai-connector/*`). Create a granular token with staging-only access to its packages and `ultimate-ai-connector`, and save it as the `NPM_TOKEN` secret of the `npm-publish` environment. Every release is then staged by CI and approved by you on npmjs.com.
