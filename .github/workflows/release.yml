@@ -7,8 +7,9 @@ name: Release
 #            npm-publish environment, re-checks everything (pnpm release:check), then STAGES each
 #            package with `npm stage publish`. Nothing is public until a maintainer approves each
 #            staged version on npmjs.com (NPM_TOKEN is a staging-only token).
+# Not automatic any more: releases are staged with the "Stage on npm" workflow (stage-npm.yml).
+# Run this by hand only to open a Version Packages PR from pending changesets.
 on:
-  push: { branches: [main] }
   workflow_dispatch:
 concurrency: { group: release, cancel-in-progress: false }
 permissions: { contents: read }
