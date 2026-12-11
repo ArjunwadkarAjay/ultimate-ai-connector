@@ -53,9 +53,9 @@ importers:
       '@ultimate-ai-connector/browser':
         specifier: workspace:*
         version: link:../../packages/browser
-      ultimate-ai-connector:
+      '@ultimate-ai-connector/sdk':
         specifier: workspace:*
-        version: link:../../packages/ultimate-ai-connector
+        version: link:../../packages/sdk
     devDependencies:
       typescript:
         specifier: ^5.3.0
@@ -121,6 +121,9 @@ importers:
       '@ultimate-ai-connector/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@ultimate-ai-connector/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -151,9 +154,6 @@ importers:
       tailwindcss-animate:
         specifier: ^1.0.7
         version: 1.0.7(tailwindcss@3.4.19(tsx@4.23.15)(yaml@2.9.1))
-      ultimate-ai-connector:
-        specifier: workspace:*
-        version: link:../../packages/ultimate-ai-connector
       xlsx:
         specifier: ^0.18.5
         version: 0.18.5
@@ -212,9 +212,9 @@ importers:
       '@ultimate-ai-connector/browser':
         specifier: workspace:*
         version: link:../../packages/browser
-      ultimate-ai-connector:
+      '@ultimate-ai-connector/sdk':
         specifier: workspace:*
-        version: link:../../packages/ultimate-ai-connector
+        version: link:../../packages/sdk
     devDependencies:
       typescript:
         specifier: ^5.3.0
@@ -317,7 +317,7 @@ importers:
         specifier: ^3.0.0
         version: 3.22.4(typescript@5.9.3)
 
-  packages/ultimate-ai-connector:
+  packages/sdk:
     dependencies:
       '@ultimate-ai-connector/core':
         specifier: workspace:^

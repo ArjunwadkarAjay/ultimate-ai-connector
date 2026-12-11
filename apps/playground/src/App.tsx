@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { UltimateAIConnector, InitializeProgress, SignInRequiredError } from 'ultimate-ai-connector';
+import { UltimateAIConnector, InitializeProgress, SignInRequiredError } from '@ultimate-ai-connector/sdk';
 import {
   TerminalSquare, MessageSquare, Cpu, Settings, Power, Menu, X, Layers, Zap, Activity, Sparkles, Gauge
 } from 'lucide-react';

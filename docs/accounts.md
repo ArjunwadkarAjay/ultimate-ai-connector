@@ -3,7 +3,7 @@
 The fourth way to connect, next to on-device models, [bring your own key](./configuration.md#bring-your-own-key-byok) and [local agents](./agents.md): the user **signs in with their own AI account**, and usage is billed to that account. The user has no key to copy, your page holds no key of yours, and every provider works the same way:
 
 ```typescript
-import { BrowserEngine, SignInRequiredError } from 'ultimate-ai-connector';   // or the browser + core packages
+import { BrowserEngine, SignInRequiredError } from '@ultimate-ai-connector/sdk';   // or the browser + core packages
 
 const ai = new BrowserEngine({
   forceEngine: 'account',
@@ -84,7 +84,7 @@ Anthropic (Claude) subscriptions are not offered: Anthropic's terms forbid third
 `BrowserEngine` finishes the popup's sign-in for you when its page loads with the provider's answer. If the popup lands on a page that does not create a `BrowserEngine`, call `handleSignInCallback()` there first:
 
 ```typescript
-import { handleSignInCallback } from 'ultimate-ai-connector';
+import { handleSignInCallback } from '@ultimate-ai-connector/sdk';
 if (!handleSignInCallback()) renderApp();
 ```
 

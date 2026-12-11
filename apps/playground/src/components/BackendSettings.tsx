@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { findLocalBridge, pairingCodeFromLocation, DEFAULT_BRIDGE_URL, KNOWN_ACCOUNTS } from 'ultimate-ai-connector';
-import type { AccountConfig, AgentConfig, ApiConfig, LocalBridgeStatus } from 'ultimate-ai-connector';
+import { findLocalBridge, pairingCodeFromLocation, DEFAULT_BRIDGE_URL, KNOWN_ACCOUNTS } from '@ultimate-ai-connector/sdk';
+import type { AccountConfig, AgentConfig, ApiConfig, LocalBridgeStatus } from '@ultimate-ai-connector/sdk';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 

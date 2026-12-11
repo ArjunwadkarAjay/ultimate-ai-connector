@@ -1,4 +1,4 @@
-import type { ModelStorageOptions } from '@ultimate-ai-connector/core';
+import type { ModelStorageOptions } from '@ultimate-ai-connector/sdk';
 
 const KEY = 'ultimate-ai-connector.sharing';
 export type SharingSetting = 'site-only' | 'shared';

@@ -68,7 +68,7 @@ features:
 ::: code-group
 
 ```typescript [Browser]
-import { UltimateAIConnector } from 'ultimate-ai-connector';
+import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
 
 const ai = new UltimateAIConnector();          // picks a model for this device
 const { content } = await ai.generate('Explain quantum entanglement.');
@@ -86,7 +86,7 @@ const { content } = await ai.generate('Summarise this ticket.');
 ```
 
 ```typescript [Sign in with your account]
-import { BrowserEngine } from 'ultimate-ai-connector';
+import { BrowserEngine } from '@ultimate-ai-connector/sdk';
 
 const ai = new BrowserEngine({ forceEngine: 'account', account: { provider: 'openrouter' } });
 button.onclick = () => ai.signIn();             // a popup; remembered on this device
@@ -108,11 +108,11 @@ const res = await api.generate('Hello!', { maxTokens: 100 });
 ::: code-group
 
 ```bash [Web apps]
-npm install ultimate-ai-connector @ultimate-ai-connector/browser
+npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/browser
 ```
 
 ```bash [Node.js]
-npm install ultimate-ai-connector @ultimate-ai-connector/node
+npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/node
 ```
 
 ```bash [Core only]

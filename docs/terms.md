@@ -54,7 +54,7 @@ Two tables:
 | **ModelStorage / NodeModelStorage** | Module | Report, delete and clear the project's own cached models (browser / Node). | `ModelStorage.ts`, `packages/node/src/utils/NodeModelStorage.ts` |
 | **Model downloader** | Module | Node download with `.part` files, size and sha256 checks, atomic rename; refuses plain `http://`. | `packages/node/src/utils/ModelDownloader.ts` |
 | **BrowserEngine / NodeEngine** | Module | Platform engines: detector + engine factory + transports for each platform. | `packages/browser/src/BrowserEngine.ts`, `packages/node/src/NodeEngine.ts` |
-| **UltimateAIConnector** | Module | Entry-package export that becomes `BrowserEngine` or `NodeEngine` for the platform. | `packages/ultimate-ai-connector` |
+| **UltimateAIConnector** | Module | Entry-package export that becomes `BrowserEngine` or `NodeEngine` for the platform. | `packages/sdk` |
 | **WebGPU / WASM / native engines** | Module | Browser backends: WebLLM in a worker, wllama (GGUF) in a worker, and built-in browser model providers (Chrome, Edge, Firefox, Safari). | `packages/browser/src/engines/` |
 | **NodeNativeEngine** | Module | llama.cpp in Node (CPU, CUDA, Metal, Vulkan). | `packages/node/src/engines/NodeNativeEngine.ts` |
 | **Device matrix** | Concept | The table of device classes with expected tier, model and engine that every test layer checks. | [ADR-0012](./adr/0012-device-matrix-driven-tests.md), `tests/fixtures/device-matrix.ts` |

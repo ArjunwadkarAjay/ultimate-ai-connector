@@ -6,7 +6,7 @@ ultimate-ai-connector is a universal inference bridge for Small Language Models 
 
 ```bash
 # Using npm
-npm install ultimate-ai-connector
+npm install @ultimate-ai-connector/sdk
 
 # Or install specific packages
 npm install @ultimate-ai-connector/core          # Platform-agnostic (types, SmartRouter, HttpApiEngine)

@@ -1,4 +1,4 @@
-import { UltimateAIConnector } from 'ultimate-ai-connector';
+import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
 import type { BenchDeps } from './runner';
 
 /** Real browser implementations of the benchmark dependencies. */

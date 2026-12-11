@@ -13,7 +13,7 @@ The `apps/` folder of the [repository](https://github.com/ArjunwadkarAjay/ultima
 ## The core of each app
 
 ```ts
-import { UltimateAIConnector } from 'ultimate-ai-connector';
+import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
 const ai = new UltimateAIConnector({ onProgress });   // one engine; each task loads its own model on first use
 
 // image-upscaler/src/worker.ts

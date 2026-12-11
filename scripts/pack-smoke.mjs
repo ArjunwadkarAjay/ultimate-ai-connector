@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const packages = ['bridge-client', 'core', 'browser', 'node', 'bridge', 'ultimate-ai-connector'];
+const packages = ['bridge-client', 'core', 'browser', 'node', 'bridge', 'sdk'];
 const run = (cmd, args, cwd, env) =>
     execFileSync(cmd, args, { cwd, env: env ? { ...process.env, ...env } : undefined, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' });
 
@@ -39,7 +39,7 @@ try {
     // runs a model, and a slow nuget used to fail the whole release check.
     run('npm', ['install', '--no-audit', '--no-fund', '--omit=optional', ...tarballs], proj, { ONNXRUNTIME_NODE_INSTALL: 'skip' });
 
-    const entries = ['@ultimate-ai-connector/bridge-client', '@ultimate-ai-connector/core', '@ultimate-ai-connector/browser', '@ultimate-ai-connector/node', '@ultimate-ai-connector/bridge', 'ultimate-ai-connector'];
+    const entries = ['@ultimate-ai-connector/bridge-client', '@ultimate-ai-connector/core', '@ultimate-ai-connector/browser', '@ultimate-ai-connector/node', '@ultimate-ai-connector/bridge', '@ultimate-ai-connector/sdk'];
     for (const spec of entries) {
         const probe = `import(${JSON.stringify(spec)}).then(m => { if (!Object.keys(m).length) throw new Error('no exports'); console.log('ok ${spec}', Object.keys(m).length, 'exports'); })`;
         console.log(run('node', ['--input-type=module', '-e', probe], proj).trim());

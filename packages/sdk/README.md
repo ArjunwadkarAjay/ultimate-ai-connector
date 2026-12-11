@@ -1,16 +1,16 @@
-# ultimate-ai-connector
+# @ultimate-ai-connector/sdk
 
 Run AI models locally, in the browser or in Node.js, with **one engine**: text generation, speech-to-text, text-to-speech, embeddings, image captioning and Q&A, classification, detection, upscaling, image generation and video description. ultimate-ai-connector profiles the device and picks a model for each task that fits it.
 
 Install the entry package plus **one** platform package, so you download only what your platform needs:
 
 ```bash
-npm install ultimate-ai-connector @ultimate-ai-connector/browser   # web apps (WebGPU + WASM)
-npm install ultimate-ai-connector @ultimate-ai-connector/node      # servers (llama.cpp; also Bun and Deno)
+npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/browser   # web apps (WebGPU + WASM)
+npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/node      # servers (llama.cpp; also Bun and Deno)
 ```
 
 ```ts
-import { UltimateAIConnector } from 'ultimate-ai-connector';
+import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
 
 const ai = new UltimateAIConnector();
 console.log((await ai.generate('Hello!')).content);   // loads the text model on first use

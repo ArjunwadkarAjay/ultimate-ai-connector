@@ -10,7 +10,7 @@ The API stays the same: `generate()`, `generateStream()` and `run('text-generati
 > **Before the first npm release:** `@ultimate-ai-connector/bridge` and `@ultimate-ai-connector/node` are not published yet. Until they are, clone [the repository](https://github.com/ArjunwadkarAjay/ultimate-ai-connector), run `pnpm install && pnpm build:libs`, and use `node packages/bridge/dist/bin.js …` and `node packages/node/dist/bin/ultimate-ai-connector-acp.js …` where this page says `npx`.
 
 ```ts
-import { UltimateAIConnector } from 'ultimate-ai-connector';
+import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
 
 const ai = new UltimateAIConnector({ forceEngine: 'acp', agent: { name: 'opencode', pairingCode } });
 for await (const chunk of ai.generateStream('Summarise this page')) render(chunk);
@@ -53,7 +53,7 @@ Or open: https://your-app.example/#ultimate-ai-connector-pair=K7QM-4TZP
 In the page:
 
 ```ts
-import { UltimateAIConnector, findLocalBridge } from 'ultimate-ai-connector';
+import { UltimateAIConnector, findLocalBridge } from '@ultimate-ai-connector/sdk';
 
 const bridge = await findLocalBridge({ pairingCode });        // never throws
 if (bridge.paired) {

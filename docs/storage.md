@@ -33,7 +33,7 @@ new BrowserEngine({ storage: { sharing: 'site-only' } }); // default; applies to
 ## Managing stored models
 
 ```ts
-import { ModelStorage } from 'ultimate-ai-connector'; // or @ultimate-ai-connector/core
+import { ModelStorage } from '@ultimate-ai-connector/sdk'; // or @ultimate-ai-connector/core
 
 const storage = new ModelStorage();
 const report = await storage.report();  // models, bytes, quota, persisted, crossOriginStorageAvailable

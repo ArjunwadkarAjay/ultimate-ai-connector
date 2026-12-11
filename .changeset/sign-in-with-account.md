@@ -3,7 +3,7 @@
 "@ultimate-ai-connector/browser": minor
 "@ultimate-ai-connector/node": minor
 "@ultimate-ai-connector/bridge": minor
-"ultimate-ai-connector": minor
+"@ultimate-ai-connector/sdk": minor
 ---
 
 Sign in with your account: `forceEngine: 'account'` lets users sign in with OpenRouter, Puter or their ChatGPT plan and have usage billed to them.

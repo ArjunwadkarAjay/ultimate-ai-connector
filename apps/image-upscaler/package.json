@@ -12,7 +12,7 @@
     },
     "dependencies": {
         "@ultimate-ai-connector/browser": "workspace:*",
-        "ultimate-ai-connector": "workspace:*"
+        "@ultimate-ai-connector/sdk": "workspace:*"
     },
     "devDependencies": {
         "typescript": "^5.3.0",

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { HardDrive, Trash2, Lock, Share2, ShieldCheck } from 'lucide-react';
-import { ModelStorage, StorageReport } from '@ultimate-ai-connector/core';
+import { ModelStorage, StorageReport } from '@ultimate-ai-connector/sdk';
 import { Button } from '@/components/ui/button';
 import { getSharingSetting, setSharingSetting, SharingSetting } from '@/lib/storageSetting';
 

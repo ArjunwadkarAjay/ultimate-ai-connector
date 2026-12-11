@@ -2,8 +2,8 @@
  * Benchmark cases and budgets: which model to measure for every tier × category, and the
  * minimum performance each must reach. Pure logic (no browser APIs) so it is unit-tested.
  */
-import { DEFAULT_MODEL_CATALOG, DEFAULT_TASK_CATALOG } from '@ultimate-ai-connector/core';
-import type { DeviceTier, ModelCatalog, ModelTask, TaskCatalog } from '@ultimate-ai-connector/core';
+import { DEFAULT_MODEL_CATALOG, DEFAULT_TASK_CATALOG } from '@ultimate-ai-connector/sdk';
+import type { DeviceTier, ModelCatalog, ModelTask, TaskCatalog } from '@ultimate-ai-connector/sdk';
 
 export type BenchCategory = 'text' | ModelTask;
 export type ComputeClass = 'cpu' | 'gpu';

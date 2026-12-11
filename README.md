@@ -22,15 +22,15 @@
 ## Install
 
 ```bash
-npm install ultimate-ai-connector @ultimate-ai-connector/browser   # web apps: WebGPU + WASM
-npm install ultimate-ai-connector @ultimate-ai-connector/node      # servers: llama.cpp (also Bun, Deno)
+npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/browser   # web apps: WebGPU + WASM
+npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/node      # servers: llama.cpp (also Bun, Deno)
 npm install @ultimate-ai-connector/core                       # just the router, catalog and cloud APIs (no native deps)
 ```
 
 ## Quick start
 
 ```typescript
-import { UltimateAIConnector } from 'ultimate-ai-connector';
+import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
 
 const ai = new UltimateAIConnector();
 
@@ -88,7 +88,7 @@ One pnpm workspace; every package is published to npm separately.
 | `packages/node` | `@ultimate-ai-connector/node` | `NodeEngine` (llama.cpp, ONNX Runtime) and `ultimate-ai-connector-acp` |
 | `packages/bridge` | `@ultimate-ai-connector/bridge` | Lets a web app use the user's local AI agent |
 | `packages/bridge-client` | `@ultimate-ai-connector/bridge-client` | SDK for any app to find, pair with and prompt the bridge (no inference engines) |
-| `packages/ultimate-ai-connector` | `ultimate-ai-connector` | Entry package: one import for browser or Node |
+| `packages/sdk` | `@ultimate-ai-connector/sdk` | Entry package: one import for browser or Node |
 | `apps/` | not published | Playground, image upscaler, voice to text, Express backend example |
 | `docs/` | not published | Documentation site (VitePress) |
 | `tests/` | not published | Device matrix, browser e2e, containers, real models, benchmarks |

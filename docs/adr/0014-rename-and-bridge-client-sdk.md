@@ -20,3 +20,7 @@ Rename every package, binary, environment variable, URL and doc to `ultimate-ai-
 ## Evidence
 
 - Commit `9f6eb7b`, `packages/bridge-client/src/transport.ts`, `session.ts`, `docs/agents.md#bridge-sdk-ultimate-ai-connector-bridge-client`.
+
+## Follow-up (2026-12-11): entry package renamed to `@ultimate-ai-connector/sdk`
+
+The unscoped `ultimate-ai-connector` entry package was never published. Every package now lives in the `@ultimate-ai-connector` npm scope, so one organization-scoped, stage-only npm token can release all of them. The entry package is now `@ultimate-ai-connector/sdk` (directory `packages/sdk`), with the same exports, including `UltimateAIConnector`. The product name, the CLI bins (`ultimate-ai-connector-acp`, `ultimate-ai-connector-bridge`) and the cache and config paths are unchanged.
