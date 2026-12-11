@@ -36,7 +36,7 @@
         "catalog:verify-urls": "node scripts/catalog.mjs verify-urls",
         "format": "prettier --write \"**/*.{ts,tsx,md}\"",
         "changeset": "changeset",
-        "version": "changeset version && pnpm install --lockfile-only",
+        "version-packages": "changeset version && pnpm install --lockfile-only",
         "release:check": "node scripts/catalog.mjs check --strict && pnpm clean && pnpm build:libs && pnpm test && pnpm pack:smoke",
         "release": "pnpm release:check && changeset publish",
         "pack:smoke": "node scripts/pack-smoke.mjs"

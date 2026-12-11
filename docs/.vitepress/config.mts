@@ -37,8 +37,11 @@ export default withMermaid(defineConfig({
             {
                 text: 'Try it',
                 items: [
-                    { text: 'Playground', link: `${base}examples/playground/`, target: '_blank' },
-                    { text: 'All examples', link: `${base}examples/`, target: '_blank' },
+                    // VitePress adds `base` to links that start with '/'; adding it here as well
+                    // produced /<repo>/<repo>/examples/ (404). The apps are separate static pages,
+                    // so they open in a new tab rather than through the docs router.
+                    { text: 'Playground', link: '/examples/playground/', target: '_blank' },
+                    { text: 'All examples', link: '/examples/', target: '_blank' },
                 ],
             },
         ],
