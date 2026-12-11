@@ -14,7 +14,7 @@
       "@ultimate-ai-connector/browser",
       "@ultimate-ai-connector/node",
       "@ultimate-ai-connector/bridge",
-      "ultimate-ai-connector"
+      "@ultimate-ai-connector/sdk"
     ]
   ],
   "linked": [],

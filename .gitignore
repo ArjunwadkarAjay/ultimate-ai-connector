@@ -16,7 +16,7 @@ test-results
 playwright-report
 blob-report
 bench-results
-packages/ultimate-ai-connector/test-dist
+packages/sdk/test-dist
 apps/nodejs-backend/dist
 
 # Built GitHub Pages site

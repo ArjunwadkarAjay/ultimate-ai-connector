@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Dependencies first, so approving in this order never leaves a published package with a missing dependency.
-const PACKAGES = ['bridge-client', 'core', 'browser', 'node', 'bridge', 'ultimate-ai-connector'];
+const PACKAGES = ['bridge-client', 'core', 'browser', 'node', 'bridge', 'sdk'];
 const dryRun = process.argv.includes('--dry-run');
 
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], ...opts });

@@ -3,7 +3,7 @@
 The same engine that generates text also runs speech, vision, embeddings, upscaling and image generation. There is nothing extra to install: `@ultimate-ai-connector/browser` and `@ultimate-ai-connector/node` include transformers.js, and they load it only when a task is first used.
 
 ```ts
-import { UltimateAIConnector } from 'ultimate-ai-connector'; // BrowserEngine in browsers, NodeEngine in Node
+import { UltimateAIConnector } from '@ultimate-ai-connector/sdk'; // BrowserEngine in browsers, NodeEngine in Node
 
 const ai = new UltimateAIConnector();
 const { text } = await ai.transcribe(audioBlob);

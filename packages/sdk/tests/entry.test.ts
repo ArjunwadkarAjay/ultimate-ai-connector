@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(__dirname, '..');
 const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 
-describe('ultimate-ai-connector entry package', () => {
+describe('@ultimate-ai-connector/sdk entry package', () => {
     it('maps every runtime to the right platform build', () => {
         const main = pkg.exports['.'];
         for (const condition of ['browser', 'worker', 'default']) expect(main[condition].default).toBe('./lib/browser.js');

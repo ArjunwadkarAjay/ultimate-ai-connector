@@ -1,5 +1,5 @@
 {
-    "name": "ultimate-ai-connector",
+    "name": "@ultimate-ai-connector/sdk",
     "version": "0.1.0-beta.2",
     "description": "Run small AI models locally in the browser or Node.js with one engine: text, speech, vision, embeddings and images. Install with @ultimate-ai-connector/browser (web apps) or @ultimate-ai-connector/node (servers).",
     "author": "Ajay Arjunwadkar",
@@ -50,7 +50,7 @@
     "repository": {
         "type": "git",
         "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector.git",
-        "directory": "packages/ultimate-ai-connector"
+        "directory": "packages/sdk"
     },
     "homepage": "https://arjunwadkarajay.github.io/ultimate-ai-connector/",
     "bugs": {

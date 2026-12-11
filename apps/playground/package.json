@@ -11,7 +11,7 @@
         "preview": "vite preview"
     },
     "dependencies": {
-        "ultimate-ai-connector": "workspace:*",
+        "@ultimate-ai-connector/sdk": "workspace:*",
         "@radix-ui/react-checkbox": "^1.4.2",
         "@radix-ui/react-scroll-area": "^1.2.10",
         "@radix-ui/react-select": "^2.4.2",

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { UltimateAIConnector } from 'ultimate-ai-connector';
-import type { ModelTask, TaskResolvedConfig, TaskSupport } from 'ultimate-ai-connector';
+import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
+import type { ModelTask, TaskResolvedConfig, TaskSupport } from '@ultimate-ai-connector/sdk';
 import { AudioLines, Eye, FileVideo, Image as ImageIcon, Loader2, Mic, Search, Sparkles, Square, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

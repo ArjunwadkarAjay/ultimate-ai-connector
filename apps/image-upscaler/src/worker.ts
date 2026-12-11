@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 // Runs the model off the main thread so the page stays responsive while upscaling.
-import { UltimateAIConnector } from 'ultimate-ai-connector';
+import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
 
 type Request =
     | { type: 'plan'; model?: string }

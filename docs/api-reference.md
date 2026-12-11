@@ -6,7 +6,7 @@ The primary goal of ultimate-ai-connector is to keep your code clean and platfor
 
 | Package | Import | Description |
 |---------|--------|-------------|
-| `ultimate-ai-connector` | `UltimateAIConnector` | `BrowserEngine` in browsers and workers, `NodeEngine` in Node, Bun and Deno |
+| `@ultimate-ai-connector/sdk` | `UltimateAIConnector` | `BrowserEngine` in browsers and workers, `NodeEngine` in Node, Bun and Deno |
 | `@ultimate-ai-connector/browser` | `BrowserEngine` | Every task in the browser (WebGPU / WASM / built-in AI for text, transformers.js for the rest) |
 | `@ultimate-ai-connector/node` | `NodeEngine` | Every task in Node.js (llama.cpp for text, ONNX Runtime for the rest) |
 | `@ultimate-ai-connector/core` | `HttpApiEngine`, `AcpEngine`, `findLocalBridge`, `SmartRouter`, `TaskRouter`, `DEFAULT_MODEL_CATALOG`, `KNOWN_AGENTS`, `toSamples`, … | Platform-agnostic utilities |

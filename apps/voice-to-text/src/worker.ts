@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 // Speech recognition off the main thread, so recording and the page stay responsive.
-import { UltimateAIConnector } from 'ultimate-ai-connector';
+import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
 
 type Request =
     | { type: 'plan'; model?: string }

@@ -65,8 +65,8 @@ jobs:
       - name: Is this version already on npm?
         id: check
         run: |
-          name=$(node -p "require('./packages/ultimate-ai-connector/package.json').name")
-          version=$(node -p "require('./packages/ultimate-ai-connector/package.json').version")
+          name=$(node -p "require('./packages/sdk/package.json').name")
+          version=$(node -p "require('./packages/sdk/package.json').version")
           if npm view "$name@$version" version >/dev/null 2>&1; then
             echo "$name@$version is already on npm: nothing to publish."
             echo "publish=false" >> "$GITHUB_OUTPUT"

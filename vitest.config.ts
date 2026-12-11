@@ -13,7 +13,7 @@ export default defineConfig({
     test: {
         globals: true,
         projects: [
-            { resolve: { alias }, test: { name: 'core', environment: 'node', include: ['packages/core/tests/**/*.test.ts', 'packages/ultimate-ai-connector/tests/**/*.test.ts'], exclude: ['packages/core/tests/tasks/**'] } },
+            { resolve: { alias }, test: { name: 'core', environment: 'node', include: ['packages/core/tests/**/*.test.ts', 'packages/sdk/tests/**/*.test.ts'], exclude: ['packages/core/tests/tasks/**'] } },
             { resolve: { alias }, test: { name: 'tasks', environment: 'node', include: ['packages/core/tests/tasks/**/*.test.ts'] } },
             { resolve: { alias }, test: { name: 'browser', environment: 'happy-dom', include: ['packages/browser/tests/**/*.test.ts'] } },
             { resolve: { alias }, test: { name: 'node', environment: 'node', include: ['packages/node/tests/**/*.test.ts'] } },
