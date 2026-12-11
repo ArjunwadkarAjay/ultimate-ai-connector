@@ -1,0 +1,61 @@
+name: Stage on npm
+
+# Stages every public package (@ultimate-ai-connector/* and ultimate-ai-connector) on npm at the
+# versions in packages/*/package.json. Nothing is public until a maintainer approves each staged
+# version on npmjs.com (or `npm stage list`, then `npm stage approve <stage-id>`), with 2FA.
+#
+# Run it by hand from the Actions tab (a dry run by default). It needs the repository secret
+# NPM_TOKEN: an npm granular token with staging access to the ultimate-ai-connector organization
+# and the ultimate-ai-connector package. Versions already on npm or already staged are skipped.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: check and pack everything without staging it'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write # npm provenance
+
+concurrency:
+  group: stage-npm
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    name: Check and stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - name: Use an npm with staged publishing
+        run: npm install -g npm@11.21.3
+      - name: Release checks (catalog, clean build, tests, pack smoke)
+        run: pnpm release:check
+      - name: Stage every package for approval on npmjs.com
+        shell: bash # with pipefail, so a failed stage isn't hidden by tee
+        run: node scripts/stage-publish.mjs ${{ inputs.dry_run && '--dry-run' || '' }} | tee stage.log
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # Provenance needs a public repository.
+          NPM_CONFIG_PROVENANCE: ${{ !github.event.repository.private }}
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### ${{ inputs.dry_run && 'Dry run: nothing staged' || 'Staged on npm' }}"
+            echo '```'
+            sed -n '/^\(Would stage\|Staged\|Nothing to stage\)/,$p' stage.log 2>/dev/null || true
+            echo '```'
+            echo "Approve each version on npmjs.com in this order: bridge-client, core, browser, node, bridge, ultimate-ai-connector."
+          } >> "$GITHUB_STEP_SUMMARY"
