@@ -57,7 +57,7 @@
         "@ultimate-ai-connector/core": "workspace:^",
         "node-llama-cpp": "^3.0.0",
         "@huggingface/transformers": "^4.3.2",
-        "@agentclientprotocol/sdk": "2.4.0"
+        "@agentclientprotocol/sdk": "2.12.1"
     },
     "sideEffects": false,
     "bin": {
