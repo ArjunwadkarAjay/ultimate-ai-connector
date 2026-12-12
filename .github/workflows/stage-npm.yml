@@ -57,5 +57,11 @@ jobs:
             echo '```'
             sed -n '/^\(Would stage\|Staged\|Nothing to stage\)/,$p' stage.log 2>/dev/null || true
             echo '```'
-            echo "Approve each version on npmjs.com in this order: bridge-client, core, browser, node, bridge, sdk."
+            if [ "${{ inputs.dry_run }}" = "true" ]; then
+              echo 'No approval is available for a dry run. Run this workflow again with dry_run unchecked to stage the packages.'
+            else
+              echo 'To approve, use npm 11.21.3 or later: run `npm stage list`, then `npm stage approve <stage-id>` for each package.'
+              echo 'Approve in dependency order: bridge-client, core, browser, node, bridge, sdk.'
+              echo 'The npm package page may show a temporary holding version until approval.'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"

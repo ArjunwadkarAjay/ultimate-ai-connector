@@ -77,5 +77,5 @@ try {
 if (!staged.length) console.log('\nNothing to stage.');
 else {
     console.log(`\n${dryRun ? 'Would stage' : 'Staged'} ${staged.length} package(s):\n  ${staged.join('\n  ')}`);
-    if (!dryRun) console.log('\nApprove each one on npmjs.com (or `npm stage list`, then `npm stage approve <stage-id>`), in the order above.');
+    if (!dryRun) console.log('\nTo approve, run `npm stage list`, then `npm stage approve <stage-id>` for each package, in the order above.');
 }

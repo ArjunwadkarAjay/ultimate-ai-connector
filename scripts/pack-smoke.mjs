@@ -26,6 +26,11 @@ try {
         run('npx', ['--no-install', 'publint', 'run', '--strict', tgz], root);
         const manifest = JSON.parse(run('tar', ['-xzOf', tgz, 'package/package.json'], root));
         if (JSON.stringify(manifest).includes('workspace:')) throw new Error(`${manifest.name}: workspace: protocol left in packed manifest`);
+        const files = run('tar', ['-tzf', tgz], root).split('\n');
+        for (const file of ['README.md', 'LICENSE']) {
+            if (!files.includes(`package/${file}`)) throw new Error(`${manifest.name}: ${file} is missing from the packed package`);
+        }
+        if (!manifest.license) throw new Error(`${manifest.name}: package.json has no license metadata`);
         if (manifest.types || manifest.exports) {
             run('npx', ['--no-install', 'attw', '--profile', 'esm-only', tgz], root);
         }
