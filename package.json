@@ -40,7 +40,8 @@
         "release:check": "node scripts/catalog.mjs check --strict && pnpm clean && pnpm build:libs && pnpm test && pnpm pack:smoke",
         "release": "pnpm release:check && node scripts/stage-publish.mjs",
         "release:stage": "node scripts/stage-publish.mjs",
-        "pack:smoke": "node scripts/pack-smoke.mjs"
+        "pack:smoke": "node scripts/pack-smoke.mjs",
+        "verify:release": "node scripts/verify-release.mjs"
     },
     "devDependencies": {
         "@arethetypeswrong/cli": "0.18.5",
