@@ -87,6 +87,8 @@ export interface TaskResolvedConfig {
 /** Base class for every on-device task engine. */
 export abstract class TaskEngine<T extends ModelTask = ModelTask> {
     protected selection: TaskSelection | null = null;
+    /** The device profile used for the current selection (re-planned from it when WebGPU fails). */
+    private detected: { profile: DeviceProfile; platform: RuntimePlatform } | null = null;
     protected transformers: TransformersModule | null = null;
     protected platform: RuntimePlatform = 'browser';
     protected initialized = false;
@@ -106,6 +108,7 @@ export abstract class TaskEngine<T extends ModelTask = ModelTask> {
     protected async doInitialize(init: TaskInitializeOptions): Promise<void> {
         const { profile, platform } = await this.profile();
         this.platform = platform;
+        this.detected = { profile, platform };
         this.selection = TaskRouter.select(this.task, profile, {
             platform,
             catalog: this.options.catalog,
@@ -141,16 +144,30 @@ export abstract class TaskEngine<T extends ModelTask = ModelTask> {
      */
     protected useWasmInstead(error: unknown): boolean {
         const selection = this.selection;
-        if (!selection || selection.device !== 'webgpu' || selection.model.requiresWebGPU || this.options.device === 'webgpu') return false;
-        const reason = error instanceof Error ? error.message : String(error);
-        const model = selection.model;
-        this.selection = {
-            ...selection,
-            device: 'wasm',
-            dtype: this.options.dtype ?? TaskRouter.chooseDtype(model, 'wasm', true),
-            downloadMB: model.sizeMB,
-            warnings: [...selection.warnings, `WebGPU failed for ${model.name} (${reason.split('\n')[0].slice(0, 160)}); using the CPU (WASM) instead.`],
-        };
+        if (!selection || !this.detected || selection.device !== 'webgpu' || selection.model.requiresWebGPU || this.options.device === 'webgpu') return false;
+        const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0].slice(0, 160);
+        // Plan again as for a device without WebGPU (as SmartModeEngine does for text models), so the router can pick
+        // a model that suits the CPU. A model the caller chose explicitly stays.
+        const { profile, platform } = this.detected;
+        const cpuProfile = { ...profile, capabilities: { ...profile.capabilities, hasWebGPU: false } };
+        let replanned: TaskSelection;
+        try {
+            replanned = TaskRouter.select(this.task, cpuProfile, {
+                platform,
+                catalog: this.options.catalog,
+                model: this.options.model,
+                family: this.options.family,
+                tierModels: this.options.tierModels,
+                device: 'wasm',
+                dtype: this.options.dtype,
+                maxTier: this.options.maxTier,
+                memoryShare: this.options.memoryShare,
+            });
+        } catch {
+            return false;
+        }
+        const changed = replanned.model.id !== selection.model.id ? ` and switched to ${replanned.model.name}` : '';
+        this.selection = { ...replanned, warnings: [...selection.warnings, ...replanned.warnings, `WebGPU failed for ${selection.model.name} (${reason}); using the CPU (WASM)${changed}.`] };
         return true;
     }
 

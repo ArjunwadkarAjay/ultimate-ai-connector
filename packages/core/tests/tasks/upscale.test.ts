@@ -145,6 +145,23 @@ describe('WebGPU failures fall back to the CPU (Safari reports WebGPU but cannot
         expect((engine as any).selection.device).toBe('wasm');
     });
 
+    it('re-plans for the CPU like a device without WebGPU: a lighter model, unless the caller chose one', async () => {
+        const auto = setup();
+        auto.module.pipeline.mockImplementationOnce(async () => { throw new Error('WebGPU adapter lost'); });
+        const engine = createTaskEngine('image-upscale', { transformers: auto.module, capabilitiesDetector: gpu() });
+        await engine.initialize({ dryRun: true });
+        expect(engine.getResolvedConfig()!.model.id).toBe('swin2sr-realworld-x4');
+        await engine.initialize();
+        expect(engine.getResolvedConfig()).toMatchObject({ model: { id: 'swin2sr-lightweight-x2' }, device: 'wasm' });
+        expect(engine.getResolvedConfig()!.warnings.join(' ')).toMatch(/switched to Swin2SR Lightweight/);
+
+        const chosen = setup();
+        chosen.module.pipeline.mockImplementationOnce(async () => { throw new Error('WebGPU adapter lost'); });
+        const explicit = createTaskEngine('image-upscale', { transformers: chosen.module, capabilitiesDetector: gpu(), model: 'swin2sr-realworld-x4' });
+        await explicit.initialize();
+        expect(explicit.getResolvedConfig()).toMatchObject({ model: { id: 'swin2sr-realworld-x4' }, device: 'wasm' });
+    });
+
     it('does not hide the error when the caller forced WebGPU', async () => {
         const fake = setup();
         fake.module.pipeline.mockImplementationOnce(async () => { throw new Error('WebGPU adapter lost'); });
