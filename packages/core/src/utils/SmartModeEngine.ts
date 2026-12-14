@@ -707,8 +707,20 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         if (--this.activeGenerations === 0) this.setState({ generating: false });
     }
 
+    private policyOverride: DownloadPolicy | undefined;
+
     private policy(): DownloadPolicy {
-        return this.merged().downloadPolicy ?? 'auto';
+        return this.policyOverride ?? this.merged().downloadPolicy ?? 'auto';
+    }
+
+    /** The download policy in effect ('auto' unless set in the options or with setDownloadPolicy). */
+    getDownloadPolicy(): DownloadPolicy {
+        return this.policy();
+    }
+
+    /** Change the download policy for the next model load, e.g. 'ask' while a chat screen is open. `undefined` restores the option. */
+    setDownloadPolicy(policy: DownloadPolicy | undefined): void {
+        this.policyOverride = policy;
     }
 
     private async isCached(request: DownloadRequest, catalog?: ModelCatalog): Promise<boolean> {
@@ -724,7 +736,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
 
     /** Apply the download policy before a model is downloaded. Throws when the download may not happen. */
     private async confirmDownload(download: DownloadRequest, opts: SmartEngineOptions, catalog?: ModelCatalog, task?: ModelTask): Promise<void> {
-        const policy = opts.downloadPolicy ?? 'auto';
+        const policy = this.policyOverride ?? opts.downloadPolicy ?? 'auto';
         // Nothing to download: a file on this computer.
         if (policy === 'auto' || (download.url !== undefined && !/^https?:/i.test(download.url))) return;
         const request = { ...download, cached: await this.isCached(download, catalog) };

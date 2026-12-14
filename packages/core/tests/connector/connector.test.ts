@@ -252,6 +252,18 @@ describe('download consent', () => {
         expect(engines).toHaveLength(0);
     });
 
+    it('setDownloadPolicy overrides the option until reset', async () => {
+        const onDownloadRequest = vi.fn(() => false);
+        const { ai } = harness({ onDownloadRequest });
+        expect(ai.getDownloadPolicy()).toBe('auto');
+        ai.setDownloadPolicy('ask');
+        expect(ai.getDownloadPolicy()).toBe('ask');
+        await expect(ai.initialize()).rejects.toBeInstanceOf(DownloadDeclinedError);
+        ai.setDownloadPolicy(undefined);
+        await ai.initialize();
+        expect(onDownloadRequest).toHaveBeenCalledTimes(1);
+    });
+
     it("'ask' with nobody to answer explains what is missing", async () => {
         const { ai } = harness({ downloadPolicy: 'ask' });
         await expect(ai.initialize()).rejects.toThrow(/needs onDownloadRequest, or a UI subscribed/);
