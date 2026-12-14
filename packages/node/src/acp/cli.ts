@@ -115,8 +115,29 @@ export async function runAgentCli(argv: string[] = process.argv.slice(2)): Promi
     const account = options.engine.forceEngine === 'account' ? await accountHooks(activeEngine, options.engine.account!.provider, log) : undefined;
     const localSettings = !options.engine.forceEngine || options.engine.forceEngine === 'node-native';
     const configOptions = connectorConfigOptions({ model: options.engine.model, responseLength: 'balanced', creativity: 'balanced', tasks: Object.fromEntries(Object.entries(options.engine.tasks ?? {}).map(([task, choice]) => [task, String(choice.model ?? 'auto')])) }, { model: localSettings, tasks: localSettings });
+    // A turn keeps the engine it started on; a replaced engine is disposed once its running turns end.
+    const inFlight = new Map<NodeEngine, number>();
+    const retired = new Set<NodeEngine>();
+    const disposeWhenIdle = async (engine: NodeEngine) => {
+        if (inFlight.get(engine)) retired.add(engine);
+        else await engine.dispose().catch(error => log(`dispose failed: ${(error as Error)?.message ?? error}`));
+    };
+    const release = async (engine: NodeEngine) => {
+        const left = (inFlight.get(engine) ?? 1) - 1;
+        if (left > 0) return void inFlight.set(engine, left);
+        inFlight.delete(engine);
+        if (retired.delete(engine)) await disposeWhenIdle(engine);
+    };
     const agentEngine: AgentEngine = {
-        generateStream: (text, config) => activeEngine.generateStream(text, config),
+        async *generateStream(text, config) {
+            const engine = activeEngine;
+            inFlight.set(engine, (inFlight.get(engine) ?? 0) + 1);
+            try {
+                yield* engine.generateStream(text, config);
+            } finally {
+                await release(engine);
+            }
+        },
         transcribe: audio => activeEngine.transcribe(audio),
         caption: image => activeEngine.caption(image),
     };
@@ -128,11 +149,11 @@ export async function runAgentCli(argv: string[] = process.argv.slice(2)): Promi
         else if (id.startsWith('task:')) {
             const task = id.slice('task:'.length) as keyof NonNullable<NodeEngineOptions['tasks']>;
             if (value === 'auto') delete chosenTasks[task];
-            else chosenTasks[task] = { model: value };
+            else chosenTasks[task] = { ...chosenTasks[task], model: value };
         } else return;
         const previous = activeEngine;
         activeEngine = new NodeEngine({ ...options.engine, model: chosenModel, family: chosenModel ? undefined : options.engine.family, tierModels: chosenModel ? undefined : options.engine.tierModels, tasks: chosenTasks, onProgress: info => progress.listener?.(info) });
-        await previous.dispose();
+        await disposeWhenIdle(previous);
     };
     const agent = await createConnectorAgent(agentEngine, { title: options.title, systemPrompt: options.systemPrompt, progress, log, account, configOptions, onConfigOption });
     const acp = await loadAcpSdk();
