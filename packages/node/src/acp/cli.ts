@@ -16,7 +16,7 @@ import { Readable, Writable } from 'stream';
 import type { ApiProvider } from '@ultimate-ai-connector/core';
 import { getAccountProvider, KNOWN_ACCOUNTS, loadAcpSdk, SignInRequiredError } from '@ultimate-ai-connector/core';
 import { NodeEngine, NodeEngineOptions } from '../NodeEngine.js';
-import { createConnectorAgent, type AgentAccount } from './ConnectorAcpAgent.js';
+import { connectorConfigOptions, createConnectorAgent, type AgentAccount, type AgentEngine } from './ConnectorAcpAgent.js';
 import { parseTierModels } from '../utils/tierModels.js';
 
 export interface CliOptions {
@@ -107,19 +107,40 @@ export async function runAgentCli(argv: string[] = process.argv.slice(2)): Promi
         process.exit(2);
     }
     const progress: { listener?: (info: { progress: number; text: string }) => void } = {};
-    const engine = new NodeEngine({ ...options.engine, onProgress: info => progress.listener?.(info) });
+    let activeEngine = new NodeEngine({ ...options.engine, onProgress: info => progress.listener?.(info) });
     if (options.accountAction) {
-        await runAccountAction(engine, options.accountAction, options.engine.account!.provider);
+        await runAccountAction(activeEngine, options.accountAction, options.engine.account!.provider);
         return;
     }
-    const account = options.engine.forceEngine === 'account' ? await accountHooks(engine, options.engine.account!.provider, log) : undefined;
-    const agent = await createConnectorAgent(engine, { title: options.title, systemPrompt: options.systemPrompt, progress, log, account });
+    const account = options.engine.forceEngine === 'account' ? await accountHooks(activeEngine, options.engine.account!.provider, log) : undefined;
+    const localSettings = !options.engine.forceEngine || options.engine.forceEngine === 'node-native';
+    const configOptions = connectorConfigOptions({ model: options.engine.model, responseLength: 'balanced', creativity: 'balanced', tasks: Object.fromEntries(Object.entries(options.engine.tasks ?? {}).map(([task, choice]) => [task, String(choice.model ?? 'auto')])) }, { model: localSettings, tasks: localSettings });
+    const agentEngine: AgentEngine = {
+        generateStream: (text, config) => activeEngine.generateStream(text, config),
+        transcribe: audio => activeEngine.transcribe(audio),
+        caption: image => activeEngine.caption(image),
+    };
+    let chosenModel = options.engine.model;
+    const chosenTasks = { ...(options.engine.tasks ?? {}) };
+    const onConfigOption = async (id: string, value: string | boolean) => {
+        if (!localSettings || typeof value !== 'string') return;
+        if (id === 'model') chosenModel = value === 'auto' ? undefined : value;
+        else if (id.startsWith('task:')) {
+            const task = id.slice('task:'.length) as keyof NonNullable<NodeEngineOptions['tasks']>;
+            if (value === 'auto') delete chosenTasks[task];
+            else chosenTasks[task] = { model: value };
+        } else return;
+        const previous = activeEngine;
+        activeEngine = new NodeEngine({ ...options.engine, model: chosenModel, family: chosenModel ? undefined : options.engine.family, tierModels: chosenModel ? undefined : options.engine.tierModels, tasks: chosenTasks, onProgress: info => progress.listener?.(info) });
+        await previous.dispose();
+    };
+    const agent = await createConnectorAgent(agentEngine, { title: options.title, systemPrompt: options.systemPrompt, progress, log, account, configOptions, onConfigOption });
     const acp = await loadAcpSdk();
     const stream = acp.ndJsonStream(Writable.toWeb(process.stdout) as WritableStream<Uint8Array>, Readable.toWeb(process.stdin) as unknown as ReadableStream<Uint8Array>);
     const connection = agent.connect(stream);
     log(`ready (${options.engine.forceEngine ? options.title : 'on-device'})`);
     await connection.closed;
-    await engine.dispose();
+    await activeEngine.dispose();
 }
 
 

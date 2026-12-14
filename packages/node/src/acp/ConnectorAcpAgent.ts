@@ -1,12 +1,28 @@
 import { randomUUID } from 'crypto';
 import type { ChatMessage, GenerateOptions, InitializeProgress } from '@ultimate-ai-connector/core';
-import { loadAcpSdk } from '@ultimate-ai-connector/core';
+import { DEFAULT_MODEL_CATALOG, DEFAULT_TASK_CATALOG, loadAcpSdk } from '@ultimate-ai-connector/core';
 
 /** The parts of NodeEngine the agent uses (a fake can stand in for tests). */
 export interface AgentEngine {
     generateStream(text: string, options?: GenerateOptions): AsyncGenerator<string, void, unknown>;
     transcribe?(audio: Uint8Array): Promise<{ text: string }>;
     caption?(image: string): Promise<string>;
+}
+
+interface AcpSelectOption {
+    value: string;
+    name: string;
+    description?: string;
+}
+
+interface AcpSelectConfigOption {
+    id: string;
+    name: string;
+    description?: string;
+    category?: string;
+    type: 'select';
+    currentValue: string;
+    options: AcpSelectOption[];
 }
 
 export interface ConnectorAgentOptions {
@@ -21,6 +37,10 @@ export interface ConnectorAgentOptions {
     log?: (message: string) => void;
     /** `--account` mode: the user signs in through ACP `authenticate` before prompting. */
     account?: AgentAccount;
+    /** ACP session selectors shown by compatible clients. */
+    configOptions?: AcpSelectConfigOption[];
+    /** Apply a client's ACP session setting (e.g. by selecting a model). */
+    onConfigOption?: (configId: string, value: string | boolean) => Promise<void> | void;
 }
 
 /** Sign-in for `--account` mode, reported to clients in `_meta['ultimate-ai-connector/account']`. */
@@ -43,6 +63,51 @@ export const ACCOUNT_META_KEY = 'ultimate-ai-connector/account';
 interface SessionState {
     history: ChatMessage[];
     abort?: AbortController;
+    config: Record<string, string>;
+}
+
+const EFFORT = {
+    concise: { maxTokens: 512 },
+    balanced: { maxTokens: 1024 },
+    detailed: { maxTokens: 2048 },
+} as const;
+
+/** ACP dropdowns that compatible clients can show in their session settings UI. */
+export function connectorConfigOptions(current: { model?: string; responseLength?: string; creativity?: string; tasks?: Record<string, string> } = {}, available: { model?: boolean; tasks?: boolean } = {}): AcpSelectConfigOption[] {
+    const includeModel = available.model ?? true;
+    const includeTasks = available.tasks ?? true;
+    const modelOptions = [
+        { value: 'auto', name: 'Automatic (fit this device)' },
+        ...DEFAULT_MODEL_CATALOG.models.filter(model => model.gguf).map(model => ({ value: model.id, name: model.name })),
+    ];
+    if (current.model && current.model !== 'auto' && !modelOptions.some(option => option.value === current.model)) {
+        modelOptions.push({ value: current.model, name: `${current.model} (configured)` });
+    }
+    const selectedModel = modelOptions.some(option => option.value === current.model) ? current.model! : 'auto';
+    const options: AcpSelectConfigOption[] = [
+        ...(includeModel ? [{ id: 'model', name: 'Model', description: 'Choose a text model or let the device router select one.', category: 'model', type: 'select' as const, currentValue: selectedModel, options: modelOptions }] : []),
+        { id: 'response-length', name: 'Response length', description: 'Controls the maximum number of generated tokens.', category: 'model_config', type: 'select' as const, currentValue: current.responseLength ?? 'balanced', options: [
+            { value: 'concise', name: 'Concise' }, { value: 'balanced', name: 'Balanced' }, { value: 'detailed', name: 'Detailed' },
+        ] },
+        { id: 'creativity', name: 'Creativity', description: 'Controls sampling temperature where supported by the selected engine.', category: 'model_config', type: 'select' as const, currentValue: current.creativity ?? 'balanced', options: [
+            { value: 'focused', name: 'Focused' }, { value: 'balanced', name: 'Balanced' }, { value: 'creative', name: 'Creative' },
+        ] },
+    ];
+    if (!includeTasks) return options;
+    for (const [task, label] of [['speech-to-text', 'Speech to text'], ['image-to-text', 'Image understanding']] as const) {
+        const models = DEFAULT_TASK_CATALOG.models.filter(model => model.tasks.includes(task));
+        if (!models.length) continue;
+        const taskOptions = [{ value: 'auto', name: 'Automatic' }, ...models.map(model => ({ value: model.id, name: model.name }))];
+        const selectedTaskModel = current.tasks?.[task];
+        if (selectedTaskModel && selectedTaskModel !== 'auto' && !taskOptions.some(option => option.value === selectedTaskModel)) {
+            taskOptions.push({ value: selectedTaskModel, name: `${selectedTaskModel} (configured)` });
+        }
+        options.push({
+            id: `task:${task}`, name: `${label} model`, category: 'model_config', type: 'select' as const,
+            currentValue: selectedTaskModel ?? 'auto', options: taskOptions,
+        });
+    }
+    return options;
 }
 
 /**
@@ -55,6 +120,7 @@ export async function createConnectorAgent(engine: AgentEngine, options: Connect
     const sessions = new Map<string, SessionState>();
     const log = options.log ?? (() => undefined);
     const account = options.account;
+    const configOptions = options.configOptions ?? connectorConfigOptions();
     const requireSignIn = () => {
         if (account && !account.status().signedIn) throw acp.RequestError.authRequired(undefined, `Sign in first (${account.method.name}).`);
     };
@@ -90,8 +156,22 @@ export async function createConnectorAgent(engine: AgentEngine, options: Connect
         .onRequest(acp.methods.agent.session.new, async () => {
             requireSignIn();
             const sessionId = randomUUID();
-            sessions.set(sessionId, { history: [] });
-            return { sessionId };
+            const config = Object.fromEntries(configOptions.map(option => [option.id, option.currentValue]));
+            sessions.set(sessionId, { history: [], config });
+            return { sessionId, configOptions: configOptions.map(option => ({ ...option, currentValue: config[option.id] })) };
+        })
+        .onRequest(acp.methods.agent.session.setConfigOption, async ({ params }) => {
+            const session = sessions.get(params.sessionId);
+            if (!session) throw acp.RequestError.sessionNotFound(params.sessionId);
+            const id = params.configId as string;
+            const value = params.value;
+            const option = configOptions.find(item => item.id === id);
+            if (typeof value !== 'string' || !option?.options.some(choice => choice.value === value)) {
+                throw acp.RequestError.invalidParams({ configId: id, value }, `Unknown setting or value: ${id}=${String(value)}`);
+            }
+            await options.onConfigOption?.(id, value);
+            session.config[id] = value;
+            return { configOptions: configOptions.map(item => ({ ...item, currentValue: session.config[item.id] })) };
         })
         .onRequest(acp.methods.agent.session.prompt, async ({ params, client, signal }) => {
             const session = sessions.get(params.sessionId);
@@ -118,7 +198,9 @@ export async function createConnectorAgent(engine: AgentEngine, options: Connect
             try {
                 const text = await promptText(params.prompt as any[], engine, note => send('agent_thought_chunk', note));
                 let reply = '';
-                for await (const chunk of engine.generateStream(text, { systemPrompt: options.systemPrompt, messages: session.history, signal: abort.signal })) {
+                const responseLength = EFFORT[session.config['response-length'] as keyof typeof EFFORT] ?? EFFORT.balanced;
+                const temperature = session.config.creativity === 'focused' ? 0.3 : session.config.creativity === 'creative' ? 1 : 0.7;
+                for await (const chunk of engine.generateStream(text, { ...responseLength, temperature, systemPrompt: options.systemPrompt, messages: session.history, signal: abort.signal })) {
                     if (abort.signal.aborted) break;
                     reply += chunk;
                     await send('agent_message_chunk', chunk);

@@ -12,3 +12,4 @@ Use cases: [The library as an ACP agent](../user-flows/acp-agent-server.md).
 | SRV-06 | State-driven | While a model downloads, the agent shall report progress as agent thoughts. | UC-SRV-1 | `ConnectorAcpAgent.ts` |
 | SRV-07 | Event-driven | When the client sends `session/cancel`, the agent shall stop the turn. | UC-SRV-1 ext 4a | `ConnectorAcpAgent.ts` |
 | SRV-08 | Ubiquitous | The agent shall not edit files or run commands. | UC-SRV-1 | `docs/agents.md` |
+| SRV-09 | Optional feature | The agent shall return ACP session configuration selectors for supported model and generation settings, and apply valid `session/set_config_option` updates to later prompts. | UC-SRV-1 | `ConnectorAcpAgent.ts`, `cli.ts` |

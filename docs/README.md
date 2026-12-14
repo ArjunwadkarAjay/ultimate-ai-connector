@@ -105,6 +105,8 @@ const res = await api.generate('Hello!', { maxTokens: 100 });
 
 ## Install
 
+The npm commands below apply after the beta packages are published. They are not on npm yet; to run the repository checkout, follow the [workspace setup](https://github.com/ArjunwadkarAjay/ultimate-ai-connector#working-on-it).
+
 ::: code-group
 
 ```bash [Web apps]
@@ -122,3 +124,19 @@ npm install @ultimate-ai-connector/core
 :::
 
 Continue with [Getting started](./getting-started.md), or open the [playground](https://arjunwadkarajay.github.io/ultimate-ai-connector/examples/playground/) to try every feature in your browser.
+
+### Node.js connections
+
+`NodeEngine` supports the same connection categories where the provider supports Node: on-device inference by default, a provider key (`forceEngine: 'http-api'`), supported account sign-in (`forceEngine: 'account'`), or a local ACP assistant (`forceEngine: 'acp'`). The platform and task support matrix is in [Getting started](./getting-started.md) and [Tasks](./tasks.md).
+
+```ts
+import { NodeEngine } from '@ultimate-ai-connector/node';
+
+const ai = new NodeEngine({
+  forceEngine: 'http-api',
+  apiConfig: { provider: 'openai', apiKey: process.env.OPENAI_API_KEY, modelName: 'gpt-4.1-mini' },
+});
+const { content } = await ai.generate('Summarise this ticket.');
+```
+
+See [account setup in Node](./accounts.md#in-node-and-in-editors) and [local ACP agents in Node](./agents.md#nodejs-use-any-acp-agent-directly).

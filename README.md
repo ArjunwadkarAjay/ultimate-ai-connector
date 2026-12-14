@@ -43,15 +43,27 @@ console.log(content, ai.getResolvedConfig());
 
 Serve your page with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` so WASM inference can use multiple threads.
 
-### Your own model, key or agent
+### Choose where AI runs
 
 ```typescript
-new BrowserEngine({ model: 'bartowski/Llama-3.2-3B-Instruct-GGUF' });                  // any Hugging Face GGUF repo
-new BrowserEngine({ forceEngine: 'http-api', apiConfig: { provider: 'anthropic', apiKey: userKey, modelName: 'claude-sonnet-4-5' } });
-new BrowserEngine({ forceEngine: 'account', account: { provider: 'openrouter' } });      // then: await ai.signIn() on a click
-new BrowserEngine({ forceEngine: 'acp', agent: { name: 'opencode', pairingCode } });     // after: npx @ultimate-ai-connector/bridge --allow-origin <your site>
-new BrowserEngine({ forceEngine: 'acp', agent: { name: 'claude', pairingCode }, apiConfig, fallback: ['http-api', 'device'] }); // try in order
+import { BrowserEngine } from '@ultimate-ai-connector/browser';
+import { NodeEngine } from '@ultimate-ai-connector/node';
+
+const local = new NodeEngine({ family: 'llama' }); // default: local, hardware-routed model
+const provider = new NodeEngine({
+  forceEngine: 'http-api',
+  apiConfig: { provider: 'anthropic', apiKey: userKey, modelName: 'claude-sonnet-4-5' },
+});
+const account = new NodeEngine({ forceEngine: 'account', account: { provider: 'openrouter' } });
+await account.signIn(); // opens the system browser; billed to the user's account
+
+// Browser equivalents use the same options where the provider supports browsers.
+const browserLocal = new BrowserEngine();
+const browserKey = new BrowserEngine({ forceEngine: 'http-api', apiConfig: { provider: 'openai', apiKey: userKey, modelName: 'gpt-4.1-mini' } });
+const agent = new BrowserEngine({ forceEngine: 'acp', agent: { name: 'opencode', pairingCode } }); // local bridge required
 ```
+
+Account providers, browser/Node availability, and local-agent setup differ. See [accounts](docs/accounts.md), [BYOK configuration](docs/configuration.md#bring-your-own-key-byok), and [local agents](docs/agents.md). An initialized engine keeps its connection; create a new engine to switch providers.
 
 ### See what would load, without downloading
 

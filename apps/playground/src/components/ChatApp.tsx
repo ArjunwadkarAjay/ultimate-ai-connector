@@ -97,9 +97,16 @@ export function ChatApp({
 
         try {
             const question = userMsg || (fileContext ? 'Please summarize the document and provide key takeaways.' : '');
-            const fullPrompt = fileContext
-                ? `Review the following document and answer the user's question.\n\n<document>\n${fileContext}\n</document>\n\nUser question: ${question}`
-                : question;
+            const systemPrompt = fileContext
+                ? `Review the following document and answer the user's question.\n\n<document>\n${fileContext}\n</document>`
+                : undefined;
+            const messages = chatMessages
+                .filter(message => message.role === 'user' || message.role === 'ai')
+                .filter(message => message.content.trim())
+                .map(message => ({
+                    role: message.role === 'ai' ? 'assistant' as const : 'user' as const,
+                    content: message.content,
+                }));
 
             // Add an empty AI message to stream into
             setChatMessages(prev => [...prev, {
@@ -111,8 +118,10 @@ export function ChatApp({
             setIsThinking(false);
 
             let streamedContent = '';
-            for await (const chunk of engine.generateStream(fullPrompt, {
+            for await (const chunk of engine.generateStream(question, {
                 ...generationOptions,
+                messages,
+                systemPrompt,
                 maxTokens: generationOptions?.maxTokens || 1024,
             })) {
                 streamedContent += chunk;

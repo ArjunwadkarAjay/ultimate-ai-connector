@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { UltimateAIConnector, InitializeProgress, SignInRequiredError } from '@ultimate-ai-connector/sdk';
+import { UltimateAIConnector, InitializeProgress, SignInRequiredError, ModelStorage } from '@ultimate-ai-connector/sdk';
 import {
   TerminalSquare, MessageSquare, Cpu, Settings, Power, Menu, X, Layers, Zap, Activity, Sparkles, Gauge
 } from 'lucide-react';
@@ -44,8 +44,10 @@ function App() {
 
   // Global Settings State
   const [selectedEngine, setSelectedEngine] = useState<string>('auto');
+  const [connectionType, setConnectionType] = useState<'device' | 'http-api' | 'account' | 'acp'>('device');
   const [selectedFamily, setSelectedFamily] = useState<string>('auto');
   const [backend, setBackend] = useState<BackendChoice>({});
+  const isDeviceConnection = connectionType === 'device';
 
   const [prioritizeSpeed, setPrioritizeSpeed] = useState(false);
   /** Any model: catalog id, Hugging Face repo (owner/repo[@rev][:file.gguf]), URL, or WebLLM "-MLC" id. */
@@ -112,20 +114,31 @@ function App() {
 
   const handleInitBridge = async () => {
     setIsInitializing(true);
-    setInitProgress({ progress: 0, text: 'Connecting to device...' });
+    setInitProgress({ progress: 0, text: isDeviceConnection ? 'Checking this device and choosing a model…' : 'Connecting to your AI provider…' });
     updateStatus('Initializing System...', 'info');
     try {
+      const modelStorageOptions = storageOptions();
       const initEngine = new UltimateAIConnector({
         family: selectedFamily === 'auto' ? undefined : selectedFamily,
         prioritizeSpeed: prioritizeSpeed,
         model: customModel.trim() || undefined,
-        storage: storageOptions(),
+        storage: modelStorageOptions,
         apiConfig: backend.apiConfig,
         agent: backend.agent,
         account: backend.account,
       });
 
       const forceEngine = selectedEngine === 'auto' ? undefined : selectedEngine as any;
+      if (isDeviceConnection) {
+        await initEngine.initialize({ forceEngine, dryRun: true });
+        const plan = initEngine.getResolvedConfig();
+        const downloadGB = plan?.routing.candidates.find(candidate => candidate.id === plan.model.id && candidate.engine === plan.engine)?.downloadGB;
+        const downloadSize = downloadGB && downloadGB > 0
+          ? ` · about ${downloadGB >= 1 ? `${downloadGB.toFixed(1)} GB` : `${Math.round(downloadGB * 1024)} MB`} to download`
+          : '';
+        const cacheDestination = modelStorageOptions.sharing === 'site-only' ? 'this site' : 'the configured shared browser storage';
+        setInitProgress({ progress: 0, text: `Preparing ${plan?.model.name ?? 'on-device model'}${downloadSize}. It will be cached in ${cacheDestination} when storage allows.` });
+      }
       if (forceEngine === 'account') {
         // Restore a saved sign-in; otherwise sign in now, while this click still allows a popup.
         try {
@@ -141,7 +154,8 @@ function App() {
         await initEngine.initialize({
           forceEngine,
           onProgress: (info: InitializeProgress) => {
-            setInitProgress({ progress: info.progress, text: info.text });
+            const savingHint = isDeviceConnection && info.progress < 1 ? ' · writing to model cache' : '';
+            setInitProgress({ progress: info.progress, text: `${info.text}${savingHint}` });
           }
         });
       }
@@ -155,7 +169,28 @@ function App() {
       setBridgeStatus('Ready');
       updateStatus(`Connected: ${config?.model?.name || 'Auto'}`, 'success');
 
-      setChatMessages(prev => [...prev, { role: 'system', content: `✅ Engine initialized. Using ${config?.model?.name} (${config?.tierName})` }]);
+      const storage = config?.storage;
+      let storageNote = config?.engine === 'http-api' || config?.engine === 'account' || config?.engine === 'acp'
+        ? 'This connection uses a remote provider or assistant; no local text model was downloaded.'
+        : config?.engine === 'native'
+          ? 'The browser provides this model; the connector did not download model weights.'
+        : storage?.cached === false
+          ? 'The model could not be cached, so it may need to download again next time.'
+          : storage?.crossOriginStorage === 'unsupported-engine'
+            ? 'The model is kept in this site’s browser storage; the browser may evict it if storage is low.'
+            : `Model storage: ${storage?.sharing === 'site-only' ? 'this site only' : 'shared storage'}${storage?.persisted === true ? ', persistent where supported' : storage?.persisted === false ? ', may be evicted when storage is low' : ''}.`;
+      if (isDeviceConnection && config?.engine !== 'native') {
+        try {
+          const stored = await new ModelStorage().list();
+          const modelFile = stored.find(model => model.id === config?.model.id || model.repo === config?.model.id);
+          storageNote = modelFile
+            ? `Verified in browser storage: ${Math.round(modelFile.sizeBytes / 1_000_000)} MB saved for reuse ${storage?.sharing === 'site-only' ? 'on this site' : 'through shared browser storage'}${storage?.persisted === false ? '; the browser may evict it under storage pressure' : ''}.`
+            : 'The model loaded, but its saved files could not be confirmed in this site’s list. Shared browser storage may not be enumerable. Open System → Model storage to inspect the cache.';
+        } catch {
+          storageNote = 'The model loaded. Browser storage could not be inspected; open System → Model storage to check the cache.';
+        }
+      }
+      setChatMessages(prev => [...prev, { role: 'system', content: `✅ Connected: ${config?.model?.name} (${config?.tierName}). ${storageNote}` }]);
       addLog(`Bridge initialized successfully on ${config?.engine}. Tier: ${config?.tierName}`);
 
     } catch (error: any) {
@@ -317,16 +352,42 @@ function App() {
 
           <div className="mb-6">
             <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2 font-semibold">
-              <Cpu size={14} /> Connection
+              <Cpu size={14} /> Text connection
             </h3>
 
             <div className="space-y-3">
+              <div className="space-y-2">
+                <label className="text-[11px] font-medium text-muted-foreground uppercase">How should chat use AI?</label>
+                <Select
+                  value={connectionType}
+                  onValueChange={value => {
+                    const next = value as typeof connectionType;
+                    setConnectionType(next);
+                    setSelectedEngine(next === 'device' ? 'auto' : next);
+                  }}
+                  disabled={Boolean(engine)}
+                >
+                  <SelectTrigger data-testid="engine-select" className="w-full bg-background/50 border-border/50 text-xs h-9">
+                    <SelectValue placeholder="Choose a connection" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="device">On this device · automatic</SelectItem>
+                    <SelectItem value="http-api">Provider API key</SelectItem>
+                    <SelectItem value="account">Sign in to an AI account</SelectItem>
+                    <SelectItem value="acp">Assistant on this computer</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-[10px] text-muted-foreground">This choice powers Assistant and Testing. Studio task demos load separate on-device models.</p>
+                {engine && <p className="text-[10px] text-muted-foreground">Disconnect before changing the connection.</p>}
+              </div>
+              <BackendSettings engine={isDeviceConnection ? 'auto' : selectedEngine} onChange={setBackend} disabled={Boolean(engine)} />
+
               <div className="pt-2">
                 {!engine ? (
                   <div className="space-y-3">
                     <Button className="w-full shadow-md transition-all hover:translate-y-[-1px]" onClick={handleInitBridge} disabled={isInitializing}>
                       <Power size={16} className="mr-2" />
-                      {isInitializing ? 'Connecting...' : selectedEngine === 'account' ? signInLabel(backend.account?.provider) : 'Connect Engine'}
+                      {isInitializing ? 'Connecting...' : selectedEngine === 'account' ? signInLabel(backend.account?.provider) : 'Connect'}
                     </Button>
 
                     {isInitializing && initProgress && (
@@ -378,7 +439,7 @@ function App() {
                 <label className="text-[11px] font-medium text-muted-foreground uppercase flex items-center gap-1.5">
                   Preferred Family
                 </label>
-                <Select value={selectedFamily} onValueChange={setSelectedFamily}>
+                <Select value={selectedFamily} onValueChange={setSelectedFamily} disabled={Boolean(engine) || !isDeviceConnection}>
                   <SelectTrigger className="w-full bg-background/50 border-border/50 text-xs h-8">
                     <SelectValue placeholder="Select Model Family" />
                   </SelectTrigger>
@@ -402,6 +463,7 @@ function App() {
                   id="customModel"
                   data-testid="custom-model"
                   value={customModel}
+                  disabled={Boolean(engine) || !isDeviceConnection}
                   onChange={e => setCustomModel(e.target.value)}
                   placeholder="owner/repo, hf:owner/repo:file.gguf, URL, or …-MLC"
                   className="bg-background/50 border-border/50 text-xs h-8"
@@ -415,6 +477,7 @@ function App() {
                 <Checkbox
                   id="speedPriority"
                   checked={prioritizeSpeed}
+                  disabled={Boolean(engine) || !isDeviceConnection}
                   onCheckedChange={(c: boolean | string) => setPrioritizeSpeed(c === true)}
                 />
                 <label htmlFor="speedPriority" className="text-xs font-semibold leading-none cursor-pointer text-muted-foreground">
@@ -424,32 +487,31 @@ function App() {
             </div>
           </div>
 
-          <div className="mb-6">
-            <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2 font-semibold">
-              <Zap size={14} /> Advanced
-            </h3>
+          {isDeviceConnection && (
+            <div className="mb-6">
+              <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2 font-semibold">
+                <Zap size={14} /> Device runtime
+              </h3>
 
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-[11px] font-medium text-muted-foreground uppercase">Force Engine Backend</label>
-                <Select value={selectedEngine} onValueChange={setSelectedEngine}>
-                  <SelectTrigger data-testid="engine-select" className="w-full bg-background/50 border-border/50 text-xs h-8">
-                    <SelectValue placeholder="Select Engine" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="auto">Auto (Smart Route)</SelectItem>
-                    <SelectItem value="webgpu">WebGPU (Metal/Vulkan/DirectX)</SelectItem>
-                    <SelectItem value="wasm">WASM (Universal CPU)</SelectItem>
-                    <SelectItem value="native">Built-in browser AI (Chrome/Edge)</SelectItem>
-                    <SelectItem value="http-api">Your API key (BYOK)</SelectItem>
-                    <SelectItem value="acp">Your local agent (bridge)</SelectItem>
-                    <SelectItem value="account">Sign in with your account</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <label className="text-[11px] font-medium text-muted-foreground uppercase">Runtime (optional)</label>
+                  <Select value={selectedEngine} onValueChange={setSelectedEngine} disabled={Boolean(engine)}>
+                    <SelectTrigger data-testid="runtime-select" className="w-full bg-background/50 border-border/50 text-xs h-8">
+                      <SelectValue placeholder="Automatic" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">Automatic · recommended</SelectItem>
+                      <SelectItem value="webgpu">WebGPU</SelectItem>
+                      <SelectItem value="wasm">WASM · CPU</SelectItem>
+                      <SelectItem value="native">Built-in browser AI</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <p className="text-[10px] text-muted-foreground">Choose a runtime only to troubleshoot or compare device backends.</p>
               </div>
-              <BackendSettings engine={selectedEngine} onChange={setBackend} />
             </div>
-          </div>
+          )}
 
           <div className="mb-2">
             <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2 font-semibold">

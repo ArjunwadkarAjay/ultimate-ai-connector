@@ -39,7 +39,7 @@ function readRemembered(): Partial<ApiConfig> {
 const fieldClass = 'w-full bg-background/50 border border-border/50 rounded-md text-xs h-8 px-2';
 
 /** Settings for "Your API key" and "Your local agent", shown under the engine picker. */
-export function BackendSettings({ engine, onChange }: { engine: string; onChange: (choice: BackendChoice) => void }) {
+export function BackendSettings({ engine, onChange, disabled = false }: { engine: string; onChange: (choice: BackendChoice) => void; disabled?: boolean }) {
     const remembered = readRemembered();
     const [provider, setProvider] = useState<ApiConfig['provider']>(remembered.provider ?? 'anthropic');
     const [modelName, setModelName] = useState(remembered.modelName ?? '');
@@ -93,7 +93,7 @@ export function BackendSettings({ engine, onChange }: { engine: string; onChange
 
     if (engine === 'http-api') {
         return (
-            <div className="space-y-2" data-testid="byok-settings">
+            <fieldset disabled={disabled} className="space-y-2 disabled:opacity-60" data-testid="byok-settings">
                 <p className="text-[11px] text-muted-foreground">Your own key, sent only from this browser to the provider. Never put your app's key in a web page.</p>
                 <select aria-label="Provider" data-testid="byok-provider" className={fieldClass} value={provider} onChange={e => setProvider(e.target.value as ApiConfig['provider'])}>
                     {PROVIDERS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
@@ -105,7 +105,7 @@ export function BackendSettings({ engine, onChange }: { engine: string; onChange
                     <input type="checkbox" data-testid="byok-remember" checked={remember} onChange={e => setRemember(e.target.checked)} /> Remember in this tab only
                 </label>
                 <p className="text-[11px] text-muted-foreground">If the provider blocks browser requests, run <code>npx @ultimate-ai-connector/bridge</code> with <code>ULTIMATE_AI_CONNECTOR_BYOK_MODEL</code> set and pick its “byok” agent: the key then stays on your computer.</p>
-            </div>
+            </fieldset>
         );
     }
 
@@ -113,7 +113,7 @@ export function BackendSettings({ engine, onChange }: { engine: string; onChange
         const local = account.runsIn === 'local';
         const loginCommand = `npx @ultimate-ai-connector/bridge login ${account.name}`;
         return (
-            <div className="space-y-2" data-testid="account-settings">
+            <fieldset disabled={disabled} className="space-y-2 disabled:opacity-60" data-testid="account-settings">
                 <p className="text-[11px] text-muted-foreground">Sign in with your own AI account: your plan or credits pay for the requests. No API key to copy.</p>
                 <select aria-label="Account provider" data-testid="account-provider" className={fieldClass} value={accountProvider} onChange={e => setAccountProvider(e.target.value)}>
                     {KNOWN_ACCOUNTS.map(p => <option key={p.name} value={p.name}>{p.displayName}</option>)}
@@ -135,13 +135,13 @@ export function BackendSettings({ engine, onChange }: { engine: string; onChange
                         <p className="text-[11px] text-muted-foreground">Or sign in from the terminal: <code>{loginCommand}</code></p>
                     </div>
                 )}
-            </div>
+            </fieldset>
         );
     }
 
     if (engine === 'acp') {
         return (
-            <div className="space-y-2" data-testid="agent-settings">
+            <fieldset disabled={disabled} className="space-y-2 disabled:opacity-60" data-testid="agent-settings">
                 <p className="text-[11px] text-muted-foreground">Use an AI agent on your computer (OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI, Pi or ultimate-ai-connector). Start the bridge in a terminal:</p>
                 <div className="flex gap-1">
                     <code data-testid="bridge-command" className="flex-1 text-[10px] bg-muted/50 rounded px-2 py-1 break-all">{startCommand}</code>
@@ -160,7 +160,7 @@ export function BackendSettings({ engine, onChange }: { engine: string; onChange
                         {status.agents.map(a => <option key={a.name} value={a.name}>{a.displayName}</option>)}
                     </select>
                 ) : null}
-            </div>
+            </fieldset>
         );
     }
     return null;
