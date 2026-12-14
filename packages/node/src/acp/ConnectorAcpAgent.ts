@@ -171,6 +171,8 @@ export async function createConnectorAgent(engine: AgentEngine, options: Connect
             }
             await options.onConfigOption?.(id, value);
             session.config[id] = value;
+            // The model and task models belong to the one shared engine, so every session sees the change.
+            if (id === 'model' || id.startsWith('task:')) for (const other of sessions.values()) other.config[id] = value;
             return { configOptions: configOptions.map(item => ({ ...item, currentValue: session.config[item.id] })) };
         })
         .onRequest(acp.methods.agent.session.prompt, async ({ params, client, signal }) => {
