@@ -76,6 +76,11 @@ worker.onmessage = async (event: MessageEvent) => {
         download.href = url;
         download.hidden = false;
         compareCard.hidden = false;
+        if (message.config?.device) {
+            device = message.config.device;
+            if (planConfig && planConfig.device !== device) { planConfig = { ...planConfig, device }; renderPlan(); }
+        }
+        if (message.config?.warnings?.length) console.warn(message.config.warnings.join('\n'));
         lastResult = { width, height, scale: usedScale, ms: message.ms };
         renderSizes();
         progress.hidden = true;

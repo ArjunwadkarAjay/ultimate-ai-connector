@@ -134,6 +134,33 @@ test.describe('image upscaler', () => {
     });
 });
 
+test.describe('every model loads and works (downloads each model)', () => {
+    const upscalers: Array<[string, string]> = [['swin2sr-lightweight-x2', '128×96'], ['swin2sr-classical-x2', '128×96'], ['swin2sr-realworld-x4', '256×192']];
+    for (const [model, size] of upscalers) {
+        test(`image upscaler: ${model}`, async ({ page }) => {
+            test.skip(!INFERENCE, 'set ULTIMATE_AI_CONNECTOR_E2E_INFERENCE=1');
+            test.setTimeout(900_000);
+            await openApp(page, './image-upscaler/');
+            await page.getByTestId('model').selectOption(model);
+            await page.getByTestId('file').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: await png(page, 64, 48) });
+            await page.getByTestId('run').click();
+            await expect(page.getByTestId('download')).toBeVisible({ timeout: 840_000 });
+            await expect(page.getByTestId('sizes')).toContainText(size);
+        });
+    }
+    for (const model of ['whisper-tiny', 'whisper-base', 'whisper-small', 'moonshine-base']) {
+        test(`voice to text: ${model}`, async ({ page }) => {
+            test.skip(!INFERENCE, 'set ULTIMATE_AI_CONNECTOR_E2E_INFERENCE=1');
+            test.setTimeout(900_000);
+            await openApp(page, './voice-to-text/');
+            await page.getByTestId('model').selectOption(model);
+            await page.getByTestId('file').setInputFiles({ name: 'tone.wav', mimeType: 'audio/wav', buffer: wav(3) });
+            await expect(page.getByTestId('srt')).toBeVisible({ timeout: 840_000 });
+            await expect(page.getByTestId('status')).toContainText('real time');
+        });
+    }
+});
+
 test.describe('voice to text', () => {
     test('shows the speech model this device would use', async ({ page }) => {
         await blockModelHosts(page);

@@ -50,7 +50,7 @@ export class ImageUpscaler extends PipelineTaskEngine<'image-upscale'> {
         for (let i = 0; i < tiles.length; i++) {
             const tile = tiles[i];
             const input = new t.RawImage(cropRgb(source.data, source.width, tile.input), tile.input.width, tile.input.height, 3);
-            const result = await this.pipe(input);
+            const result = await this.runPipe(input);
             const upscaled = (Array.isArray(result) ? result[0] : result).rgb();
             if (!output) {
                 scale = Math.round(upscaled.width / tile.input.width);

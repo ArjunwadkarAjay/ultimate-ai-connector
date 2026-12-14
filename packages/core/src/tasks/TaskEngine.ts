@@ -121,10 +121,37 @@ export abstract class TaskEngine<T extends ModelTask = ModelTask> {
         this.transformers = await loadTransformers(this.options.transformers);
         this.configureEnvironment(this.transformers);
         const storageEnv = { ...await this.storageEnvironment(this.selection.model.id), ...this.sourceEnvironment(this.selection.model) };
-        await withPinnedRevision(this.transformers, this.selection.model.revision, () =>
+        const loadSelected = () => withPinnedRevision(this.transformers, this.selection!.model.revision, () =>
             this.load(this.transformers, this.selection!, progressReporter(init.onProgress)), storageEnv);
+        try {
+            await loadSelected();
+        } catch (error) {
+            // Some browsers report WebGPU but cannot run ONNX models on it (Safari today): use the CPU instead.
+            if (!this.useWasmInstead(error)) throw error;
+            await this.release().catch(() => undefined);
+            await loadSelected();
+        }
         init.onProgress?.({ progress: 1, text: `${this.selection.model.name} ready on ${this.selection.device}` });
         this.initialized = true;
+    }
+
+    /**
+     * After a WebGPU failure, switch the selection to the WASM (CPU) backend. Returns false when that is not
+     * possible: not on WebGPU, the model needs WebGPU, or the device was forced by the caller.
+     */
+    protected useWasmInstead(error: unknown): boolean {
+        const selection = this.selection;
+        if (!selection || selection.device !== 'webgpu' || selection.model.requiresWebGPU || this.options.device === 'webgpu') return false;
+        const reason = error instanceof Error ? error.message : String(error);
+        const model = selection.model;
+        this.selection = {
+            ...selection,
+            device: 'wasm',
+            dtype: this.options.dtype ?? TaskRouter.chooseDtype(model, 'wasm', true),
+            downloadMB: model.sizeMB,
+            warnings: [...selection.warnings, `WebGPU failed for ${model.name} (${reason.split('\n')[0].slice(0, 160)}); using the CPU (WASM) instead.`],
+        };
+        return true;
     }
 
     protected async profile(): Promise<{ profile: DeviceProfile; platform: RuntimePlatform }> {
@@ -275,6 +302,18 @@ export abstract class PipelineTaskEngine<T extends ModelTask> extends TaskEngine
     protected async load(t: TransformersModule, selection: TaskSelection, progress?: (event: any) => void): Promise<void> {
         if (!selection.model.pipelineTask) throw new Error(`${selection.model.name} cannot run as a pipeline for ${this.task}`);
         this.pipe = await t.pipeline(selection.model.pipelineTask, this.repo(selection), this.pretrained(selection, progress));
+    }
+
+    /** Run the pipeline; if WebGPU fails while running, reload on the CPU (WASM) and try once more. */
+    protected async runPipe(input: unknown): Promise<any> {
+        try {
+            return await this.pipe(input);
+        } catch (error) {
+            if (!this.useWasmInstead(error)) throw error;
+            await this.release().catch(() => undefined);
+            await this.load(this.transformers, this.selection!);
+            return this.pipe(input);
+        }
     }
 
     protected async release(): Promise<void> {
