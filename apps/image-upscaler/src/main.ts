@@ -1,6 +1,10 @@
 import '../../shared/style.css';
 import './upscaler.css';
 import { fitWithin, formatSize, maxInputPixels, rgbToRgba } from './pixels';
+import { initPrefs } from '../../shared/prefs';
+import { dict } from './i18n';
+
+const { t, onLanguage } = initPrefs(dict);
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const drop = $<HTMLDivElement>('drop');
@@ -18,6 +22,7 @@ const beforeClip = $<HTMLDivElement>('before-clip');
 const slider = $<HTMLInputElement>('slider');
 const sizes = $<HTMLParagraphElement>('sizes');
 const compare = $<HTMLDivElement>('compare');
+const fname = $<HTMLSpanElement>('fname');
 
 /** The clipped original must be exactly as wide as the displayed result for the slider to line up. */
 const alignBefore = () => { before.style.width = `${compare.clientWidth}px`; };
@@ -29,6 +34,19 @@ let source: ImageBitmap | null = null;
 let sourceUrl = '';
 let device = 'wasm';
 let scale = 2;
+let planConfig: any = null;
+let lastResult: { width: number; height: number; scale: number; ms: number } | null = null;
+
+function renderPlan() {
+    if (!planConfig) return void (plan.textContent = t('checking'));
+    const c = planConfig;
+    plan.textContent = t('plan', { model: c.model.name, device: t(c.device === 'webgpu' ? 'gpu' : 'cpu'), mb: c.downloadMB, license: c.model.license });
+}
+function renderSizes() {
+    if (!lastResult || !source) return;
+    sizes.textContent = t('sizes', { from: formatSize(source.width, source.height), scale: lastResult.scale, to: formatSize(lastResult.width, lastResult.height), secs: (lastResult.ms / 1000).toFixed(1) });
+}
+onLanguage(() => { renderPlan(); renderSizes(); });
 
 function setStatus(text: string, kind: '' | 'error' | 'ok' = '') {
     status.textContent = text;
@@ -41,7 +59,8 @@ worker.onmessage = async (event: MessageEvent) => {
         const c = message.config;
         device = c.device;
         scale = Number(c.model.id.includes('x4') ? 4 : 2);
-        plan.textContent = `This device: ${c.model.name} on ${c.device === 'webgpu' ? 'GPU (WebGPU)' : 'CPU (WASM)'} · ~${c.downloadMB} MB one-time download · licence ${c.model.license}`;
+        planConfig = c;
+        renderPlan();
     } else if (message.type === 'progress') {
         progress.hidden = false;
         progress.value = message.progress;
@@ -57,10 +76,11 @@ worker.onmessage = async (event: MessageEvent) => {
         download.href = url;
         download.hidden = false;
         compareCard.hidden = false;
-        sizes.textContent = `Original ${formatSize(source!.width, source!.height)} → upscaled ×${usedScale} ${formatSize(width, height)} in ${(message.ms / 1000).toFixed(1)} s`;
+        lastResult = { width, height, scale: usedScale, ms: message.ms };
+        renderSizes();
         progress.hidden = true;
         runButton.disabled = false;
-        setStatus('Done. Drag the slider to compare.', 'ok');
+        setStatus(t('done'), 'ok');
     } else if (message.type === 'error') {
         progress.hidden = true;
         runButton.disabled = !source;
@@ -69,18 +89,21 @@ worker.onmessage = async (event: MessageEvent) => {
 };
 
 function requestPlan() {
-    plan.textContent = 'Checking your device…';
+    planConfig = null;
+    renderPlan();
     worker.postMessage({ type: 'plan', model: modelSelect.value || undefined });
 }
 
 async function load(file: File | Blob | null | undefined) {
-    if (!file || !file.type.startsWith('image/')) return setStatus('Please choose an image file.', 'error');
+    if (!file || !file.type.startsWith('image/')) return setStatus(t('notImage'), 'error');
     source = await createImageBitmap(file);
     if (sourceUrl) URL.revokeObjectURL(sourceUrl);
     sourceUrl = URL.createObjectURL(file);
+    fname.textContent = file instanceof File ? file.name : t('pasted');
+    fname.hidden = false;
     runButton.disabled = false;
     download.hidden = true;
-    setStatus(`Loaded ${formatSize(source.width, source.height)}.`);
+    setStatus(t('loaded', { size: formatSize(source.width, source.height) }));
 }
 
 function upscale() {
@@ -92,7 +115,7 @@ function upscale() {
     const context = canvas.getContext('2d')!;
     context.drawImage(source, 0, 0, fitted.width, fitted.height);
     const pixels = context.getImageData(0, 0, fitted.width, fitted.height);
-    if (fitted.scaled) setStatus(`Large photo: working at ${formatSize(fitted.width, fitted.height)} to fit this device.`);
+    if (fitted.scaled) setStatus(t('large', { size: formatSize(fitted.width, fitted.height) }));
     worker.postMessage({ type: 'upscale', model: modelSelect.value || undefined, image: { data: pixels.data, width: pixels.width, height: pixels.height } }, [pixels.data.buffer]);
 }
 

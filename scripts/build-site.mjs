@@ -10,7 +10,7 @@
  * Run `pnpm build:libs` first (`pnpm site` does both). Pass --no-docs to build only the examples.
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -58,27 +58,31 @@ writeFileSync(path.join(examples, 'index.html'), `<!doctype html>
   <title>Examples</title>
   <meta name="description" content="On-device AI examples: image upscaling, speech-to-text and a full feature playground. Models run in your browser." />
   <style>
-    :root { --bg: #f7f7f8; --fg: #16161a; --muted: #5c5c66; --card: #fff; --line: #e3e3e8; --accent: #4f46e5; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #111114; --fg: #ececf1; --muted: #a0a0ab; --card: #1b1b20; --line: #2c2c33; --accent: #8b85ff; } }
-    * { box-sizing: border-box; }
-    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
-    main { max-width: 960px; margin: 0 auto; padding: 48px 16px; }
-    h1 { margin: 0 0 8px; font-size: 2rem; }
-    .lead { color: var(--muted); margin: 0 0 32px; max-width: 60ch; }
+${readFileSync(path.join(root, 'apps', 'shared', 'style.css'), 'utf8')}
     .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-    .card { display: block; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; text-decoration: none; }
-    .card:hover { border-color: var(--accent); }
-    .card h2 { margin: 8px 0 4px; font-size: 1.15rem; }
-    .card p { margin: 0; color: var(--muted); font-size: .95rem; }
+    a.card { display: block; color: inherit; text-decoration: none; margin: 0; transition: border-color .15s, transform .15s; }
+    a.card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    a.card h2 { margin: 8px 0 4px; font-size: 1.1rem; text-transform: none; letter-spacing: 0; color: var(--fg); }
+    a.card p { margin: 0; color: var(--muted); font-size: .95rem; }
     .icon { font-size: 1.6rem; }
-    footer { margin-top: 40px; color: var(--muted); font-size: .9rem; }
-    a { color: var(--accent); }
+    footer { text-align: left; }
   </style>
+  <script>
+    // Use the theme and appearance chosen inside the apps (same origin, same storage).
+    try {
+      const r = document.documentElement, get = k => localStorage.getItem('uac:' + k);
+      if (get('theme')) r.dataset.theme = get('theme');
+      if (get('mode') && get('mode') !== 'system') r.dataset.mode = get('mode');
+    } catch {}
+  </script>
 </head>
 <body>
   <main>
+    <header class="hero">
+    <span class="badge">Runs on your device · nothing is uploaded</span>
     <h1>Examples</h1>
     <p class="lead">Each app runs its AI model on your own device. Nothing you open here is uploaded. The first run downloads the model once; after that it works offline.</p>
+    </header>
     <div class="grid">${cards}
     </div>
     <footer>

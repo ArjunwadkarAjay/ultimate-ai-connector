@@ -65,6 +65,37 @@ test.describe('landing page', () => {
     });
 });
 
+test.describe('preferences (language, colour theme, appearance)', () => {
+    for (const app of ['image-upscaler', 'voice-to-text']) {
+        test(`${app}: switches language, theme and mode, and remembers them`, async ({ page }) => {
+            await blockModelHosts(page);
+            await openApp(page, `./${app}/`);
+            const html = page.locator('html');
+            await expect(html).toHaveAttribute('lang', 'en');
+            const heading = await page.locator('h1').textContent();
+
+            await page.locator('#pref-lang').selectOption('es');
+            await expect(html).toHaveAttribute('lang', 'es');
+            await expect(page.locator('h1')).not.toHaveText(heading!);
+            await expect(page.getByTestId('plan')).toContainText(/Este dispositivo/, { timeout: 30_000 });
+
+            await page.locator('[data-theme-pick="green"]').click();
+            await expect(html).toHaveAttribute('data-theme', 'green');
+            await page.locator('[data-mode-pick="dark"]').click();
+            await expect(html).toHaveAttribute('data-mode', 'dark');
+            const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+            expect(bg).toBe('rgb(14, 16, 21)');
+            await page.locator('[data-mode-pick="light"]').click();
+            expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(246, 247, 249)');
+
+            await page.reload();
+            await expect(html).toHaveAttribute('lang', 'es');
+            await expect(html).toHaveAttribute('data-theme', 'green');
+            await expect(html).toHaveAttribute('data-mode', 'light');
+        });
+    }
+});
+
 test.describe('image upscaler', () => {
     test('shows the model this device would use, without downloading it', async ({ page }) => {
         await blockModelHosts(page);

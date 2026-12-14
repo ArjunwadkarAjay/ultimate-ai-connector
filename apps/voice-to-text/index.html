@@ -7,32 +7,45 @@
     <meta name="description" content="Transcribe speech privately on your own device. Nothing is uploaded." />
   </head>
   <body>
-    <main>
-      <h1>Voice to text</h1>
-      <p class="lead">Record or upload audio and get a transcript, made by a Whisper model running on your device. Your audio never leaves this page.</p>
+    <main data-i18n-title="title">
+      <div id="prefs"></div>
+      <header class="hero">
+        <span class="badge" data-i18n="badge">Runs on your device · nothing is uploaded</span>
+        <h1 data-i18n="title">Voice to text</h1>
+        <p class="lead" data-i18n="lead">Record or upload audio and get a transcript and subtitles, made by a speech model running right in your browser.</p>
+        <div class="pills"><span class="pill">Whisper &amp; Moonshine</span><span class="pill" data-i18n="pillTranslate">Translate to English</span><span class="pill" data-i18n="pillSrt">.srt subtitles</span></div>
+      </header>
 
       <section class="card">
+        <h2><span class="step">1</span> <span data-i18n="step1">Add audio</span></h2>
         <div class="row">
-          <button id="record" class="primary" data-testid="record">● Record</button>
-          <label class="button" for="file">Upload audio</label>
+          <button id="record" class="primary" data-testid="record" data-i18n="record">● Record</button>
+          <label class="button" for="file" data-i18n="upload">📁 Upload audio or video</label>
           <input id="file" type="file" accept="audio/*,video/*" hidden data-testid="file" />
+          <span id="timer" class="muted" hidden>0:00</span>
         </div>
-        <div class="row" style="margin-top:12px">
-          <label class="muted" for="model">Model</label>
-          <select id="model" data-testid="model">
-            <option value="">Auto (best for this device)</option>
-            <option value="whisper-tiny">Whisper Tiny (45 MB, fastest)</option>
-            <option value="whisper-base">Whisper Base (80 MB)</option>
-            <option value="whisper-small">Whisper Small (260 MB, most accurate)</option>
-            <option value="moonshine-base">Moonshine Base (English only, fast)</option>
-          </select>
-          <label class="muted" for="language">Language</label>
-          <select id="language" data-testid="language">
-            <option value="">Detect automatically</option>
-            <option>english</option><option>spanish</option><option>french</option><option>german</option>
-            <option>hindi</option><option>marathi</option><option>portuguese</option><option>japanese</option><option>chinese</option>
-          </select>
-          <label class="muted"><input id="translate" type="checkbox" /> Translate to English</label>
+      </section>
+
+      <section class="card">
+        <h2><span class="step">2</span> <span data-i18n="step2">Options</span></h2>
+        <div class="row">
+          <label class="field"><span data-i18n="model">Model</span>
+            <select id="model" data-testid="model">
+              <option value="" data-i18n="auto">Auto (best for this device)</option>
+              <option value="whisper-tiny" data-i18n="tiny">Whisper Tiny (45 MB, fastest)</option>
+              <option value="whisper-base" data-i18n="base">Whisper Base (80 MB)</option>
+              <option value="whisper-small" data-i18n="small">Whisper Small (260 MB, most accurate)</option>
+              <option value="moonshine-base" data-i18n="moonshine">Moonshine Base (English only, fast)</option>
+            </select>
+          </label>
+          <label class="field"><span data-i18n="language">Language</span>
+            <select id="language" data-testid="language">
+              <option value="" data-i18n="detect">Detect automatically</option>
+              <option value="english">English</option><option value="spanish">Español</option><option value="french">Français</option><option value="german">Deutsch</option>
+              <option value="hindi">हिन्दी</option><option value="marathi">मराठी</option><option value="portuguese">Português</option><option value="japanese">日本語</option><option value="chinese">中文</option>
+            </select>
+          </label>
+          <label class="check"><input id="translate" type="checkbox" /> <span data-i18n="translate">Translate to English</span></label>
         </div>
         <p id="plan" class="muted" data-testid="plan">Checking your device…</p>
         <progress id="progress" max="1" value="0" hidden></progress>
@@ -40,15 +53,17 @@
       </section>
 
       <section class="card">
-        <textarea id="transcript" placeholder="Your transcript appears here." data-testid="transcript"></textarea>
-        <div class="row" style="margin-top:8px">
-          <button id="copy" disabled>Copy</button>
-          <a id="txt" class="button" hidden download="transcript.txt">Download .txt</a>
-          <a id="srt" class="button" hidden download="transcript.srt" data-testid="srt">Download .srt (subtitles)</a>
+        <h2><span class="step">3</span> <span data-i18n="step3">Transcript</span></h2>
+        <textarea id="transcript" data-i18n-placeholder="placeholder" placeholder="Your transcript appears here." data-testid="transcript"></textarea>
+        <div class="stats" id="stats" hidden></div>
+        <div class="row" style="margin-top:12px">
+          <button id="copy" disabled data-i18n="copy">📋 Copy</button>
+          <a id="txt" class="button" hidden download="transcript.txt" data-i18n="txt">⬇ .txt</a>
+          <a id="srt" class="button" hidden download="transcript.srt" data-testid="srt" data-i18n="srt">⬇ .srt (subtitles)</a>
         </div>
       </section>
 
-      <footer>
+      <footer data-i18n-html="footer">
         Built with <a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> · Whisper (MIT) / Moonshine (MIT) via transformers.js ·
         Models download once and are cached on this site only.
       </footer>

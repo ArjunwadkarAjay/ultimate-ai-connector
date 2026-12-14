@@ -1,6 +1,10 @@
 import '../../shared/style.css';
 import { toSamples } from '@ultimate-ai-connector/sdk';
 import { Segment, toSrt, toTimestampedText } from './subtitles';
+import { initPrefs } from '../../shared/prefs';
+import { dict } from './i18n';
+
+const { t, onLanguage } = initPrefs(dict);
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const recordButton = $<HTMLButtonElement>('record');
@@ -15,10 +19,28 @@ const transcript = $<HTMLTextAreaElement>('transcript');
 const copy = $<HTMLButtonElement>('copy');
 const txt = $<HTMLAnchorElement>('txt');
 const srt = $<HTMLAnchorElement>('srt');
+const timer = $<HTMLSpanElement>('timer');
+const stats = $<HTMLDivElement>('stats');
+let tick: ReturnType<typeof setInterval> | undefined;
 
 const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
 let recorder: MediaRecorder | null = null;
 let busy = false;
+let planConfig: any = null;
+let lastDone: { words: number; seconds: number; segments: number; took: number } | null = null;
+
+function renderPlan() {
+    if (!planConfig) return void (plan.textContent = t('checking'));
+    const c = planConfig;
+    plan.textContent = t('plan', { model: c.model.name, device: t(c.device === 'webgpu' ? 'gpu' : 'cpu'), mb: c.downloadMB, langs: t(c.model.languages === 'en' ? 'englishOnly' : 'multilingual') });
+}
+function renderStats() {
+    if (!lastDone) return;
+    stats.innerHTML = [t('words', { n: lastDone.words }), t('audioSecs', { n: lastDone.seconds.toFixed(1) }), t('segments', { n: lastDone.segments })].map(x => `<span class="stat">${x}</span>`).join('');
+    stats.hidden = false;
+}
+const recordLabel = () => t(recorder ? 'stop' : 'record');
+onLanguage(() => { renderPlan(); renderStats(); recordButton.textContent = recordLabel(); });
 
 function setStatus(text: string, kind: '' | 'error' | 'ok' = '') {
     status.textContent = text;
@@ -35,7 +57,8 @@ worker.onmessage = (event: MessageEvent) => {
     const message = event.data;
     if (message.type === 'plan') {
         const c = message.config;
-        plan.textContent = `This device: ${c.model.name} on ${c.device === 'webgpu' ? 'GPU (WebGPU)' : 'CPU (WASM)'} · ~${c.downloadMB} MB one-time download · ${c.model.languages === 'en' ? 'English only' : 'multilingual'}`;
+        planConfig = c;
+        renderPlan();
     } else if (message.type === 'progress') {
         progress.hidden = false;
         progress.value = message.progress;
@@ -50,9 +73,11 @@ worker.onmessage = (event: MessageEvent) => {
         srt.href = subtitles;
         txt.hidden = srt.hidden = false;
         copy.disabled = false;
+        lastDone = { words: text.trim() ? text.trim().split(/\s+/).length : 0, seconds: durationSeconds, segments: segments.length, took: message.ms };
+        renderStats();
         progress.hidden = true;
         const speed = durationSeconds / (message.ms / 1000);
-        setStatus(`Transcribed ${durationSeconds.toFixed(1)} s of audio in ${(message.ms / 1000).toFixed(1)} s (${speed.toFixed(1)}× real time).`, 'ok');
+        setStatus(t('transcribed', { secs: durationSeconds.toFixed(1), took: (message.ms / 1000).toFixed(1), speed: speed.toFixed(1) }), 'ok');
         setBusy(false);
     } else if (message.type === 'error') {
         progress.hidden = true;
@@ -63,12 +88,12 @@ worker.onmessage = (event: MessageEvent) => {
 
 async function transcribe(audio: Blob) {
     setBusy(true);
-    setStatus('Decoding audio…');
+    setStatus(t('decoding'));
     try {
         // Decode and resample to 16 kHz mono here: Web Audio decoding is not available in workers.
         const samples = await toSamples(audio, 16000);
-        if (samples.length < 1600) throw new Error('The recording is too short.');
-        setStatus('Transcribing…');
+        if (samples.length < 1600) throw new Error(t('tooShort'));
+        setStatus(t('transcribing'));
         worker.postMessage(
             { type: 'transcribe', model: modelSelect.value || undefined, samples, language: languageSelect.value || undefined, translate: translate.checked },
             [samples.buffer],
@@ -90,17 +115,24 @@ recordButton.addEventListener('click', async () => {
             stream.getTracks().forEach(track => track.stop());
             const type = recorder?.mimeType;
             recorder = null;
-            recordButton.textContent = '● Record';
+            recordButton.textContent = t('record');
+            recordButton.classList.remove('recording');
+            clearInterval(tick);
+            timer.hidden = true;
             void transcribe(new Blob(chunks, { type }));
         };
         recorder.start();
-        recordButton.textContent = '■ Stop';
-        setStatus('Recording… press Stop when you are done.');
+        recordButton.textContent = t('stop');
+        recordButton.classList.add('recording');
+        const started = Date.now();
+        timer.hidden = false;
+        tick = setInterval(() => { const t = Math.floor((Date.now() - started) / 1000); timer.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }, 250);
+        setStatus(t('recording'));
     } catch (error) {
-        setStatus(`Microphone unavailable: ${error instanceof Error ? error.message : error}`, 'error');
+        setStatus(t('micError', { error: error instanceof Error ? error.message : String(error) }), 'error');
     }
 });
 fileInput.addEventListener('change', () => fileInput.files?.[0] && !busy && void transcribe(fileInput.files[0]));
-copy.addEventListener('click', () => navigator.clipboard.writeText(transcript.value).then(() => setStatus('Copied.', 'ok')));
+copy.addEventListener('click', () => navigator.clipboard.writeText(transcript.value).then(() => setStatus(t('copied'), 'ok')));
 modelSelect.addEventListener('change', () => worker.postMessage({ type: 'plan', model: modelSelect.value || undefined }));
 worker.postMessage({ type: 'plan' });

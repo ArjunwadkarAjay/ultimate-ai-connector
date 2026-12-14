@@ -7,25 +7,38 @@
     <meta name="description" content="Upscale photos 2× or 4× on your own device. Nothing is uploaded." />
   </head>
   <body>
-    <main>
-      <h1>Photo upscaler</h1>
-      <p class="lead">Make photos sharper and 2× or 4× larger with an AI model that runs on your device. Your photo never leaves this page.</p>
+    <main data-i18n-title="title">
+      <div id="prefs"></div>
+      <header class="hero">
+        <span class="badge" data-i18n="badge">Runs on your device · nothing is uploaded</span>
+        <h1 data-i18n="title">Photo upscaler</h1>
+        <p class="lead" data-i18n="lead">Make photos sharper and 2× or 4× larger with an AI super-resolution model that runs right here in your browser.</p>
+        <div class="pills"><span class="pill">Swin2SR</span><span class="pill" data-i18n="pillGpu">WebGPU or CPU</span><span class="pill" data-i18n="pillPrivate">Private by design</span></div>
+      </header>
 
       <section class="card">
+        <h2><span class="step">1</span> <span data-i18n="step1">Choose a photo</span></h2>
         <div id="drop" class="drop" tabindex="0" role="button" data-testid="drop">
-          <strong>Drop a photo here</strong>, paste one, or click to choose a file
+          <span class="glyph" aria-hidden="true">🖼️</span>
+          <span data-i18n-html="drop"><strong>Drop a photo here</strong>, paste one, or click to choose a file</span>
+          <span id="fname" class="name" hidden></span>
           <input id="file" type="file" accept="image/*" hidden data-testid="file" />
         </div>
-        <div class="row" style="margin-top:12px">
-          <label for="model" class="muted">Model</label>
-          <select id="model" data-testid="model">
-            <option value="">Auto (best for this device)</option>
-            <option value="swin2sr-lightweight-x2">Fast ×2 (6 MB)</option>
-            <option value="swin2sr-classical-x2">Sharp ×2 (18 MB)</option>
-            <option value="swin2sr-realworld-x4">Photos ×4 (20 MB)</option>
-          </select>
-          <button id="run" class="primary" disabled data-testid="run">Upscale</button>
-          <a id="download" class="button" hidden download="upscaled.png" data-testid="download">Download PNG</a>
+      </section>
+
+      <section class="card">
+        <h2><span class="step">2</span> <span data-i18n="step2">Upscale</span></h2>
+        <div class="row">
+          <label class="field"><span data-i18n="model">Model</span>
+            <select id="model" data-testid="model">
+              <option value="" data-i18n="auto">Auto (best for this device)</option>
+              <option value="swin2sr-lightweight-x2" data-i18n="fast2">Fast ×2 (6 MB)</option>
+              <option value="swin2sr-classical-x2" data-i18n="sharp2">Sharp ×2 (18 MB)</option>
+              <option value="swin2sr-realworld-x4" data-i18n="photos4">Photos ×4 (20 MB)</option>
+            </select>
+          </label>
+          <button id="run" class="primary" disabled data-testid="run" data-i18n="run">✨ Upscale</button>
+          <a id="download" class="button" hidden download="upscaled.png" data-testid="download" data-i18n="download">⬇ Download PNG</a>
         </div>
         <p id="plan" class="muted" data-testid="plan">Checking your device…</p>
         <progress id="progress" max="1" value="0" hidden></progress>
@@ -33,15 +46,17 @@
       </section>
 
       <section class="card" id="compare-card" hidden>
+        <h2><span class="step">3</span> <span data-i18n="step3">Compare</span></h2>
         <div class="compare" id="compare">
           <img id="after" alt="Upscaled" data-testid="after" />
           <div class="before-clip" id="before-clip"><img id="before" alt="Original" /></div>
-          <input id="slider" type="range" min="0" max="100" value="50" aria-label="Compare original and upscaled" />
+          <span class="tag l" data-i18n="original">Original</span><span class="tag r" data-i18n="upscaled">Upscaled</span>
+          <input id="slider" type="range" min="0" max="100" value="50" data-i18n-aria="slider" aria-label="Compare original and upscaled" />
         </div>
         <p class="muted" id="sizes" data-testid="sizes"></p>
       </section>
 
-      <footer>
+      <footer data-i18n-html="footer">
         Built with <a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> · Swin2SR models (Apache-2.0) via transformers.js ·
         Models download once and are cached on this site only.
       </footer>
