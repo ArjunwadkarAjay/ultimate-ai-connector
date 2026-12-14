@@ -19,6 +19,7 @@ async function main() {
         catalogUrl: config.catalogUrl,
         mirrorOrg: config.mirrorOrg,
         tierModels: config.tierModels,
+        downloadPolicy: config.downloadPolicy,
         apiConfig: config.apiConfig,
         // With API_KEY set, serve from the cloud provider instead of a local model.
         forceEngine: config.apiConfig ? 'http-api' : undefined,

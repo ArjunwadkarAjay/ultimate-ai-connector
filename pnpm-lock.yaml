@@ -121,6 +121,9 @@ importers:
       '@ultimate-ai-connector/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@ultimate-ai-connector/react':
+        specifier: workspace:*
+        version: link:../../packages/react
       '@ultimate-ai-connector/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk

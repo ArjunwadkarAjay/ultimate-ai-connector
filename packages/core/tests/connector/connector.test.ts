@@ -264,6 +264,16 @@ describe('download consent', () => {
         expect(onDownloadRequest).toHaveBeenCalledTimes(1);
     });
 
+    it("'ask' waits briefly for a UI that subscribes just after the load starts", async () => {
+        const { ai } = harness({ downloadPolicy: 'ask' });
+        const loading = ai.initialize();
+        setTimeout(() => ai.subscribe(state => {
+            if (state.status === 'needs-consent') void ai.approveDownload();
+        }), 60);
+        await loading;
+        expect(ai.getState().status).toBe('ready');
+    });
+
     it("'ask' with nobody to answer explains what is missing", async () => {
         const { ai } = harness({ downloadPolicy: 'ask' });
         await expect(ai.initialize()).rejects.toThrow(/needs onDownloadRequest, or a UI subscribed/);

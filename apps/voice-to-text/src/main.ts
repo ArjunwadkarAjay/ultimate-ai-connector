@@ -2,9 +2,12 @@ import '../../shared/style.css';
 import { toSamples } from '@ultimate-ai-connector/sdk';
 import { Segment, toSrt, toTimestampedText } from './subtitles';
 import { initPrefs } from '../../shared/prefs';
+import { answerConsent, mountAskToggle } from '../../shared/consent';
 import { dict } from './i18n';
 
 const { t, onLanguage } = initPrefs(dict);
+// Models download automatically; this switch (off by default) makes the app ask first.
+const askDownloads = mountAskToggle('ask-downloads');
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const recordButton = $<HTMLButtonElement>('record');
@@ -55,6 +58,7 @@ function setBusy(value: boolean) {
 
 worker.onmessage = (event: MessageEvent) => {
     const message = event.data;
+    if (answerConsent(worker, t, message)) return;
     if (message.type === 'plan') {
         const c = message.config;
         planConfig = c;
@@ -81,7 +85,7 @@ worker.onmessage = (event: MessageEvent) => {
         setBusy(false);
     } else if (message.type === 'error') {
         progress.hidden = true;
-        setStatus(message.message, 'error');
+        setStatus(message.declined ? t('declined') : message.message, message.declined ? '' : 'error');
         setBusy(false);
     }
 };
@@ -95,7 +99,7 @@ async function transcribe(audio: Blob) {
         if (samples.length < 1600) throw new Error(t('tooShort'));
         setStatus(t('transcribing'));
         worker.postMessage(
-            { type: 'transcribe', model: modelSelect.value || undefined, samples, language: languageSelect.value || undefined, translate: translate.checked },
+            { type: 'transcribe', model: modelSelect.value || undefined, samples, language: languageSelect.value || undefined, translate: translate.checked, askDownloads: askDownloads() },
             [samples.buffer],
         );
     } catch (error) {

@@ -2,9 +2,12 @@ import '../../shared/style.css';
 import './upscaler.css';
 import { fitWithin, formatSize, maxInputPixels, rgbToRgba } from './pixels';
 import { initPrefs } from '../../shared/prefs';
+import { answerConsent, mountAskToggle } from '../../shared/consent';
 import { dict } from './i18n';
 
 const { t, onLanguage } = initPrefs(dict);
+// Models download automatically; this switch (off by default) makes the app ask first.
+const askDownloads = mountAskToggle('ask-downloads');
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const drop = $<HTMLDivElement>('drop');
@@ -55,6 +58,7 @@ function setStatus(text: string, kind: '' | 'error' | 'ok' = '') {
 
 worker.onmessage = async (event: MessageEvent) => {
     const message = event.data;
+    if (answerConsent(worker, t, message)) return;
     if (message.type === 'plan') {
         const c = message.config;
         device = c.device;
@@ -89,7 +93,7 @@ worker.onmessage = async (event: MessageEvent) => {
     } else if (message.type === 'error') {
         progress.hidden = true;
         runButton.disabled = !source;
-        setStatus(message.message, 'error');
+        setStatus(message.declined ? t('declined') : message.message, message.declined ? '' : 'error');
     }
 };
 
@@ -121,7 +125,7 @@ function upscale() {
     context.drawImage(source, 0, 0, fitted.width, fitted.height);
     const pixels = context.getImageData(0, 0, fitted.width, fitted.height);
     if (fitted.scaled) setStatus(t('large', { size: formatSize(fitted.width, fitted.height) }));
-    worker.postMessage({ type: 'upscale', model: modelSelect.value || undefined, image: { data: pixels.data, width: pixels.width, height: pixels.height } }, [pixels.data.buffer]);
+    worker.postMessage({ type: 'upscale', model: modelSelect.value || undefined, image: { data: pixels.data, width: pixels.width, height: pixels.height }, askDownloads: askDownloads() }, [pixels.data.buffer]);
 }
 
 drop.addEventListener('click', () => fileInput.click());

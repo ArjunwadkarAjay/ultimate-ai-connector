@@ -100,3 +100,10 @@ textarea { width: 100%; min-height: 220px; font: inherit; line-height: 1.6; bord
 footer { margin-top: 34px; color: var(--muted); font-size: .84rem; text-align: center; }
 @media (max-width: 560px) { main { padding: 14px 14px 56px; } .field { min-width: 100%; } .toolbar { justify-content: flex-start; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Download consent dialog (apps/shared/consent.ts) */
+dialog.consent { max-width: 28rem; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; background: var(--card); color: var(--fg); box-shadow: var(--shadow); }
+dialog.consent::backdrop { background: rgb(0 0 0 / .45); }
+dialog.consent h2 { margin: 0 0 8px; font-size: 1.1rem; }
+dialog.consent p { margin: 0 0 12px; }
+dialog.consent .row { justify-content: flex-end; }

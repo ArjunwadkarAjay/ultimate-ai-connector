@@ -179,6 +179,27 @@ test.describe('voice to text', () => {
         await expect(page.getByTestId('srt')).toBeHidden();
     });
 
+    test('asks before downloading when the switch is on, and nothing downloads when declined', async ({ page }) => {
+        const modelRequests: string[] = [];
+        await page.context().route(/huggingface\.co|hf\.co|cdn-lfs|xethub/, route => {
+            modelRequests.push(route.request().url());
+            return route.abort();
+        });
+        await openApp(page, './voice-to-text/');
+        await expect(page.getByTestId('ask-downloads')).not.toBeChecked();
+        await page.getByTestId('ask-downloads').check();
+        await page.getByTestId('file').setInputFiles({ name: 'tone.wav', mimeType: 'audio/wav', buffer: wav() });
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toContainText('Download an AI model?', { timeout: 30_000 });
+        await expect(dialog).toContainText(/Whisper|Moonshine/i);
+        await dialog.getByRole('button', { name: 'Not now' }).click();
+        await expect(page.getByTestId('status')).toHaveText('Download cancelled. Nothing was downloaded.');
+        expect(modelRequests).toEqual([]);
+        // The choice is remembered.
+        await page.reload();
+        await expect(page.getByTestId('ask-downloads')).toBeChecked();
+    });
+
     test('rejects recordings that are too short', async ({ page }) => {
         await openApp(page, './voice-to-text/');
         await page.getByTestId('file').setInputFiles({ name: 'blip.wav', mimeType: 'audio/wav', buffer: wav(0.02) });

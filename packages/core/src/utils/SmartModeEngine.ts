@@ -129,6 +129,8 @@ export interface SmartEngineOptions extends InitializeOptions {
 type StateListener = (state: AIState) => void;
 
 const CONSENT_KEY = 'download-consent';
+/** How long 'ask' waits for a UI to subscribe before it fails for want of anyone to ask. */
+const CONSENT_SUBSCRIBE_GRACE_MS = 500;
 
 /** Engines that run a model without the catalog (provider-hosted or built into the browser). */
 const MODELLESS_ENGINES: Engine[] = ['native', 'http-api', 'acp', 'account'];
@@ -747,6 +749,10 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         if (opts.onDownloadRequest) {
             allowed = await opts.onDownloadRequest(request);
         } else {
+            // A UI that creates the engine and renders its consent prompt subscribes a moment later.
+            for (let waited = 0; this.listeners.size === 0 && waited < CONSENT_SUBSCRIBE_GRACE_MS; waited += 25) {
+                await new Promise(resolve => setTimeout(resolve, 25));
+            }
             if (this.listeners.size === 0) {
                 throw new Error(`downloadPolicy 'ask' needs onDownloadRequest, or a UI subscribed to the engine state, to ask before downloading ${request.modelName}.`);
             }

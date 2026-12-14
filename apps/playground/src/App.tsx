@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { UltimateAIConnector, InitializeProgress, SignInRequiredError, ModelStorage } from '@ultimate-ai-connector/sdk';
 import {
-  TerminalSquare, MessageSquare, Cpu, Settings, Power, Menu, X, Layers, Zap, Activity, Sparkles, Gauge
+  TerminalSquare, MessageSquare, Cpu, Settings, Power, Menu, X, Layers, Zap, Activity, Sparkles, Gauge, LayoutGrid
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -11,6 +11,9 @@ import { SystemDetails } from './components/SystemDetails';
 import { Studio } from './components/Studio';
 import { Benchmark } from './components/Benchmark';
 import { StoragePanel } from './components/StoragePanel';
+import { ComponentsDemo } from './components/ComponentsDemo';
+import { AIProvider } from '@ultimate-ai-connector/react';
+import '@ultimate-ai-connector/react/styles.css';
 import { BackendSettings, BackendChoice, signInLabel } from './components/BackendSettings';
 import { storageOptions } from './lib/storageSetting';
 
@@ -27,11 +30,13 @@ import {
 } from "@/components/ui/select"
 
 function App() {
-  const [activeTab, setActiveTab] = useState<'test' | 'chat' | 'studio' | 'bench' | 'system'>('chat');
+  const [activeTab, setActiveTab] = useState<'test' | 'chat' | 'studio' | 'bench' | 'system' | 'components'>('chat');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Bridge State
   const [engine, setEngine] = useState<any>(null);
+  /** The engine being connected: rendered in <AIProvider> right away so its download question can show. */
+  const [connecting, setConnecting] = useState<UltimateAIConnector | null>(null);
   const [bridgeStatus, setBridgeStatus] = useState<string>('Not Init');
   const [bridgeStatusType, setBridgeStatusType] = useState<'info' | 'success' | 'error' | 'warning'>('info');
   const [engineType, setEngineType] = useState<string>('-');
@@ -126,7 +131,10 @@ function App() {
         apiConfig: backend.apiConfig,
         agent: backend.agent,
         account: backend.account,
+        // A chat app always asks before downloading a model; models already on this device load without asking.
+        downloadPolicy: 'ask',
       });
+      setConnecting(initEngine);
 
       const forceEngine = selectedEngine === 'auto' ? undefined : selectedEngine as any;
       if (isDeviceConnection) {
@@ -194,9 +202,16 @@ function App() {
       addLog(`Bridge initialized successfully on ${config?.engine}. Tier: ${config?.tierName}`);
 
     } catch (error: any) {
-      updateStatus(`Failed`, 'error');
-      addLog(`Initialization error: ${error.message}`, 'error');
+      if (error?.code === 'download-declined') {
+        updateStatus('Download declined', 'warning');
+        setInitProgress(null);
+        addLog('Download declined: nothing was downloaded. Pick a smaller model, an API key or an account instead.', 'warn');
+      } else {
+        updateStatus(`Failed`, 'error');
+        addLog(`Initialization error: ${error.message}`, 'error');
+      }
     }
+    setConnecting(null);
     setIsInitializing(false);
   };
 
@@ -312,7 +327,8 @@ function App() {
     warning: 'bg-yellow-500'
   };
 
-  return (
+  const consentEngine = connecting ?? engine;
+  const page = (
     <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground font-sans">
 
       {/* Mobile Overlay */}
@@ -771,6 +787,16 @@ function App() {
                 <span className="relative z-10 flex items-center gap-2"><Gauge size={16} /> Bench</span>
               </button>
               <button
+                data-testid="tab-components"
+                className={`relative flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'components' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                onClick={() => setActiveTab('components')}
+              >
+                {activeTab === 'components' && (
+                  <motion.div layoutId="active-tab" className="absolute inset-0 bg-background shadow-sm rounded-md" transition={{ type: "spring", bounce: 0.2, duration: 0.6 }} />
+                )}
+                <span className="relative z-10 flex items-center gap-2"><LayoutGrid size={16} /> Components</span>
+              </button>
+              <button
                 data-testid="tab-system"
                 className={`relative flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'system' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                 onClick={() => setActiveTab('system')}
@@ -878,6 +904,17 @@ function App() {
               >
                 <Benchmark />
               </motion.div>
+            ) : activeTab === 'components' ? (
+              <motion.div
+                key="components"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+                className="w-full max-w-6xl h-full flex flex-col p-6 overflow-y-auto"
+              >
+                <ComponentsDemo />
+              </motion.div>
             ) : activeTab === 'studio' ? (
               <motion.div
                 key="studio"
@@ -910,6 +947,14 @@ function App() {
       </main>
 
     </div>
+  );
+  // <AIProvider> with no children renders just the download question for the engine being connected
+  // (or in use), next to the page so the page itself never remounts.
+  return (
+    <>
+      {page}
+      {consentEngine ? <AIProvider engine={consentEngine} /> : null}
+    </>
   );
 }
 

@@ -22,7 +22,7 @@ export default defineConfig({
             { resolve: { alias }, test: { name: 'bridge-client', environment: 'node', include: ['packages/bridge-client/tests/**/*.test.ts'] } },
             { resolve: { alias }, test: { name: 'bridge', environment: 'node', include: ['packages/bridge/tests/**/*.test.ts'] } },
             { resolve: { alias }, test: { name: 'backend', environment: 'node', include: ['apps/nodejs-backend/tests/**/*.test.ts'] } },
-            { resolve: { alias }, test: { name: 'apps', environment: 'happy-dom', include: ['apps/*/src/**/*.test.ts'] } },
+            { resolve: { alias }, test: { name: 'apps', environment: 'happy-dom', include: ['apps/*/src/**/*.test.ts', 'apps/shared/**/*.test.ts'] } },
         ],
         coverage: {
             provider: 'v8',

@@ -28,7 +28,7 @@ export function ModelStatus({ className, details = true }: ModelStatusProps) {
             {details && state.status === 'ready' && config ? (
                 <span className="uac-muted">{config.model.name}{config.model.size !== 'remote' ? ` · ${config.tierName} · ${config.engine}` : ''}</span>
             ) : null}
-            {state.error && state.status !== 'ready' ? <span className="uac-error">{state.error.message}</span> : null}
+            {state.error && state.status === 'error' ? <span className="uac-error">{state.error.message}</span> : null}
         </div>
     );
 }

@@ -11,6 +11,8 @@ export default defineConfig({
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
+    // One React for the app and @ultimate-ai-connector/react.
+    dedupe: ["react", "react-dom"],
   },
   optimizeDeps: {
     exclude: ["@ultimate-ai-connector/browser", "@wllama/wllama", "@huggingface/transformers"]
