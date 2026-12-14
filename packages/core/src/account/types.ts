@@ -10,6 +10,16 @@ export interface AccountConfig {
     provider: string;
     /** The provider's model id. Default: the provider's `defaultModel`. */
     model?: string;
+    /**
+     * Which saved account to use (an id from `listAccounts()`), when the user signed in with more than
+     * one. Default: the account used last.
+     */
+    accountId?: string;
+    /**
+     * signIn(): add another account instead of replacing the one in use. A sign-in whose identity
+     * (account id or e-mail) matches a saved account always updates that account.
+     */
+    addAccount?: boolean;
     /** Your app's name, shown to the user on the provider's sign-in page (and sent as the OpenRouter title). */
     appName?: string;
     /** Your site's URL (OpenRouter attribution). Browser default: the page's origin. */

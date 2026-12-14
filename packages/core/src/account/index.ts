@@ -8,4 +8,5 @@ export * from './providers/openrouter.js';
 export * from './providers/chatgpt.js';
 export * from './providers/puter.js';
 export * from './registry.js';
+export * from './AccountManager.js';
 export * from './AccountEngine.js';

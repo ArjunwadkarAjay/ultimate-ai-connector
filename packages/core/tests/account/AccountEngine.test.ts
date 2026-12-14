@@ -96,7 +96,9 @@ describe('AccountEngine', () => {
         expect(a.content).toBe('t1:a');
         expect(b.content).toBe('t1:b');
         expect(provider.refresh).toHaveBeenCalledTimes(1);
-        expect((await store.get<AccountCredential>(accountKeys.credential('test-provider')))?.secret).toBe('t1');
+        // The single sign-in an earlier version saved was moved into the account list, and renewed there.
+        expect(await store.get(accountKeys.credential('test-provider'))).toBeUndefined();
+        expect((await store.get<AccountCredential>(accountKeys.credential('test-provider', 'account-1')))?.secret).toBe('t1');
     });
 
     it('renews once and retries when the provider rejects the token', async () => {
@@ -114,9 +116,11 @@ describe('AccountEngine', () => {
         await store.set(accountKeys.credential('test-provider'), { provider: 'test-provider', kind: 'oauth', secret: 'old', expiresAt: 0, clientId: 'client-1', savedAt: 0 });
         const engine = new AccountEngine(platform(store));
         await expect(engine.initialize({ account: { provider: 'test-provider' } })).rejects.toBeInstanceOf(SignInRequiredError);
-        const kept = await store.get<AccountCredential>(accountKeys.credential('test-provider'));
+        const kept = await store.get<AccountCredential>(accountKeys.registration('test-provider'));
         expect(kept).toMatchObject({ clientId: 'client-1' });
         expect(kept?.secret).toBeUndefined();
+        expect(await store.get(accountKeys.credential('test-provider', 'account-1'))).toBeUndefined();
+        expect(await engine.listAccounts()).toEqual([expect.objectContaining({ id: 'account-1', signedIn: false })]);
     });
 
     it('signs out with the provider and forgets the tokens', async () => {
