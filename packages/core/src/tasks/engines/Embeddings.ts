@@ -25,7 +25,7 @@ export class Embeddings extends PipelineTaskEngine<'embeddings'> {
         const defaults = this.requireSelection().model.defaults ?? {};
         const prefix = options.kind === 'query' ? defaults.queryPrefix : options.kind === 'document' ? defaults.documentPrefix : undefined;
         const inputs = prefix ? list.map(text => `${prefix}${text}`) : list;
-        const output = await this.pipe(inputs, { pooling: (defaults.pooling as string) ?? 'mean', normalize: options.normalize ?? true });
+        const output = await this.runPipe(inputs, { pooling: (defaults.pooling as string) ?? 'mean', normalize: options.normalize ?? true });
         return output.tolist();
     }
 

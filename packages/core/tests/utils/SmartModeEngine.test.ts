@@ -153,7 +153,7 @@ describe('SmartModeEngine — catalog routing', () => {
         expect(engines[0].dispose).toHaveBeenCalled();
         const config = engine.getResolvedConfig()!;
         expect(config).toMatchObject({ engine: 'wasm', tier: 2, urlSource: 'catalog' });
-        expect(config.warnings).toContain('WebGPU load failed (device lost); fell back to WASM.');
+        expect(config.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/^WebGPU failed for .* \(device lost\); using the CPU \(WASM\)\.$/)]));
         expect(logger.warn).toHaveBeenCalled();
     });
 

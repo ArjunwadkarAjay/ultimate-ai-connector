@@ -98,7 +98,7 @@ export class TextToSpeech extends PipelineTaskEngine<'text-to-speech'> {
         const parts: Float32Array[] = [];
         let sampleRate = 16000;
         for (const chunk of chunks) {
-            const output = this.vocoder ? await this.speecht5(chunk, speaker) : await this.pipe(chunk, kwargs);
+            const output = await this.withWasmFallback(() => (this.vocoder ? this.speecht5(chunk, speaker) : this.pipe(chunk, kwargs)));
             const audio = Array.isArray(output) ? output[0] : output;
             parts.push(audio.audio);
             sampleRate = audio.sampling_rate;

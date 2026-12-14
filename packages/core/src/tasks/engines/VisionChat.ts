@@ -20,7 +20,7 @@ export class VisionChat extends TaskEngine<'image-text-to-text'> {
         this.requireReady();
         const list = Array.isArray(image) ? image : [image];
         const images = await Promise.all(list.map(item => toRawImage(this.transformers, item)));
-        return this.runner.ask(images, question, options.maxNewTokens);
+        return this.withWasmFallback(() => this.runner.ask(images, question, options.maxNewTokens));
     }
 
     /** Shortcut: describe an image in a sentence or two. */

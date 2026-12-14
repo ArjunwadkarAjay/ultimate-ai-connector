@@ -17,6 +17,7 @@ import {
 import { MODEL_CACHE_NAMES, ModelStorage, ModelStorageOptions, resolveSharing } from './deps.js';
 import { detectProfile, loadTransformers, progressReporter, TransformersLoader, TransformersModule } from './runtime.js';
 import { createTaskModelCache } from './storage.js';
+import { webgpuFallbackWarning, withoutWebGPU } from '../utils/webgpuFallback.js';
 
 export interface TaskEngineOptions {
     /**
@@ -123,19 +124,39 @@ export abstract class TaskEngine<T extends ModelTask = ModelTask> {
         if (init.dryRun) return;
         this.transformers = await loadTransformers(this.options.transformers);
         this.configureEnvironment(this.transformers);
-        const storageEnv = { ...await this.storageEnvironment(this.selection.model.id), ...this.sourceEnvironment(this.selection.model) };
-        const loadSelected = () => withPinnedRevision(this.transformers, this.selection!.model.revision, () =>
-            this.load(this.transformers, this.selection!, progressReporter(init.onProgress)), storageEnv);
         try {
-            await loadSelected();
+            await this.loadSelection(init.onProgress);
         } catch (error) {
             // Some browsers report WebGPU but cannot run ONNX models on it (Safari today): use the CPU instead.
             if (!this.useWasmInstead(error)) throw error;
             await this.release().catch(() => undefined);
-            await loadSelected();
+            await this.loadSelection(init.onProgress);
         }
         init.onProgress?.({ progress: 1, text: `${this.selection.model.name} ready on ${this.selection.device}` });
         this.initialized = true;
+    }
+
+    /** Load the current selection: the pinned revision and the cache location are set up the same way every time. */
+    private async loadSelection(onProgress?: TaskInitializeOptions['onProgress']): Promise<void> {
+        const selection = this.selection!;
+        const storageEnv = { ...await this.storageEnvironment(selection.model.id), ...this.sourceEnvironment(selection.model) };
+        await withPinnedRevision(this.transformers, selection.model.revision, () =>
+            this.load(this.transformers, selection, progressReporter(onProgress)), storageEnv);
+    }
+
+    /**
+     * Run model work. If it fails on WebGPU, reload the model on the CPU (WASM) and run it once more, so a browser
+     * with a half-working GPU stack (Safari) still gets an answer. Errors on other devices pass through untouched.
+     */
+    protected async withWasmFallback<T>(run: () => Promise<T>): Promise<T> {
+        try {
+            return await run();
+        } catch (error) {
+            if (!this.useWasmInstead(error)) throw error;
+            await this.release().catch(() => undefined);
+            await this.loadSelection();
+            return run();
+        }
     }
 
     /**
@@ -145,11 +166,10 @@ export abstract class TaskEngine<T extends ModelTask = ModelTask> {
     protected useWasmInstead(error: unknown): boolean {
         const selection = this.selection;
         if (!selection || !this.detected || selection.device !== 'webgpu' || selection.model.requiresWebGPU || this.options.device === 'webgpu') return false;
-        const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0].slice(0, 160);
         // Plan again as for a device without WebGPU (as SmartModeEngine does for text models), so the router can pick
         // a model that suits the CPU. A model the caller chose explicitly stays.
         const { profile, platform } = this.detected;
-        const cpuProfile = { ...profile, capabilities: { ...profile.capabilities, hasWebGPU: false } };
+        const cpuProfile = withoutWebGPU(profile);
         let replanned: TaskSelection;
         try {
             replanned = TaskRouter.select(this.task, cpuProfile, {
@@ -166,8 +186,8 @@ export abstract class TaskEngine<T extends ModelTask = ModelTask> {
         } catch {
             return false;
         }
-        const changed = replanned.model.id !== selection.model.id ? ` and switched to ${replanned.model.name}` : '';
-        this.selection = { ...replanned, warnings: [...selection.warnings, ...replanned.warnings, `WebGPU failed for ${selection.model.name} (${reason}); using the CPU (WASM)${changed}.`] };
+        const outcome = replanned.model.id !== selection.model.id ? `switched to ${replanned.model.name}` : '';
+        this.selection = { ...replanned, warnings: [...selection.warnings, ...replanned.warnings, webgpuFallbackWarning(selection.model.name, error, outcome)] };
         return true;
     }
 
@@ -321,16 +341,9 @@ export abstract class PipelineTaskEngine<T extends ModelTask> extends TaskEngine
         this.pipe = await t.pipeline(selection.model.pipelineTask, this.repo(selection), this.pretrained(selection, progress));
     }
 
-    /** Run the pipeline; if WebGPU fails while running, reload on the CPU (WASM) and try once more. */
-    protected async runPipe(input: unknown): Promise<any> {
-        try {
-            return await this.pipe(input);
-        } catch (error) {
-            if (!this.useWasmInstead(error)) throw error;
-            await this.release().catch(() => undefined);
-            await this.load(this.transformers, this.selection!);
-            return this.pipe(input);
-        }
+    /** Run the pipeline with the WebGPU → WASM fallback. */
+    protected runPipe(...args: unknown[]): Promise<any> {
+        return this.withWasmFallback(() => this.pipe(...args));
     }
 
     protected async release(): Promise<void> {

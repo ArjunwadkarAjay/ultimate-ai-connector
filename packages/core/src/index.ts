@@ -8,6 +8,7 @@ export * from './catalog/ModelReference.js';
 export * from './catalog/TaskCatalog.js';
 export * from './catalog/Lineup.js';
 export * from './utils/TaskRouter.js';
+export * from './utils/webgpuFallback.js';
 export * from './utils/HuggingFaceModelResolver.js';
 export * from './utils/SmartRouter.js';
 export * from './utils/SmartModeEngine.js';

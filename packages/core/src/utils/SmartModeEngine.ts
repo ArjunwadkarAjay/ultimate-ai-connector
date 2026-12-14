@@ -22,6 +22,7 @@ import { ModelTask, TaskCatalog, validateTaskCatalog } from '../catalog/TaskCata
 import { TaskRouter, TaskSupport } from './TaskRouter.js';
 import type { UnsupportedTask } from '../catalog/TaskCatalog.js';
 import { createTaskEngine, TaskEngineMap } from '../tasks/index.js';
+import { webgpuFallbackWarning, withoutWebGPU } from './webgpuFallback.js';
 import type { TaskEngineOptions, TaskInitializeOptions, TaskResolvedConfig } from '../tasks/TaskEngine.js';
 import type { ImageGeneratorOptions } from '../tasks/engines/ImageGenerator.js';
 import type { TransformersLoader, TransformersModule } from '../tasks/runtime.js';
@@ -248,10 +249,10 @@ export class SmartModeEngine extends AbstractInferenceEngine {
             const canFallBack = plan.config.engine === 'webgpu' && opts.forceEngine !== 'webgpu';
             await this.disposeActive();
             if (!canFallBack) throw error;
-            const reason = error instanceof Error ? error.message : String(error);
-            this.logger.warn(`[ultimate-ai-connector] WebGPU load failed (${reason}); falling back to WASM.`);
-            warnings.push(`WebGPU load failed (${reason}); fell back to WASM.`);
-            plan = await this.plan({ ...profile, capabilities: { ...profile.capabilities, hasWebGPU: false } },
+            const warning = webgpuFallbackWarning(plan.config.model.name, error);
+            this.logger.warn(`[ultimate-ai-connector] ${warning}`);
+            warnings.push(warning);
+            plan = await this.plan(withoutWebGPU(profile),
                 platform, catalog, opts, 'wasm', warnings, hfReference);
             await this.load(plan, opts, profile);
         }
@@ -326,7 +327,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
             const resolution = await resolver.resolveRepository(hfReference.repo, {
                 revision: hfReference.revision,
                 file: hfReference.file,
-                profile: platform === 'node' ? profile : { ...profile, capabilities: { ...profile.capabilities, hasWebGPU: false } },
+                profile: platform === 'node' ? profile : withoutWebGPU(profile),
                 platform,
                 contextWindow: config.maxContextWindow,
                 hubBaseUrl: opts.hubBaseUrl,
@@ -375,13 +376,13 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         if (opts.modelSource === 'hugging-face-search') {
             try {
                 const resolution = await this.modelResolver.resolveGguf(config.modelSearch, {
-                    profile: { ...profile, capabilities: { ...profile.capabilities, hasWebGPU: false } },
+                    profile: withoutWebGPU(profile),
                     contextWindow: config.maxContextWindow,
                 });
                 const performanceEstimate = platform === 'node'
                     ? PerformanceEstimator.assessNode(resolution.model, profile, config.maxContextWindow)
                     : PerformanceEstimator.assess(resolution.model,
-                        { ...profile, capabilities: { ...profile.capabilities, hasWebGPU: false } }, config.maxContextWindow);
+                        withoutWebGPU(profile), config.maxContextWindow);
                 return {
                     config: {
                         ...config,
