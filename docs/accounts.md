@@ -74,10 +74,25 @@ Anthropic (Claude) subscriptions are not offered: Anthropic's terms forbid third
 
 | Where | Stored in | Cleared by |
 |---|---|---|
-| Browser | `localStorage` for your site only (`uac:account:<provider>`) | `signOut()` or the user clearing site data |
+| Browser | `localStorage` for your site only (`uac:account:…`) | `signOut()` or the user clearing site data |
 | Node | `~/.config/ultimate-ai-connector/accounts.json` (mode 0600), or `$ULTIMATE_AI_CONNECTOR_ACCOUNTS_FILE` | `signOut()` or `npx @ultimate-ai-connector/bridge logout <provider>` |
 
 `remember: false` keeps the sign-in in memory only. Pass `store` to keep it somewhere else (anything with `get`, `set` and `remove`). Expired ChatGPT tokens are refreshed before a request and after a 401; when the refresh is refused, the engine throws `SignInRequiredError` again. Signing out of ChatGPT also revokes the refresh token.
+
+## Several accounts
+
+Users can keep more than one account per provider (a personal and a work OpenRouter account, say) and switch without signing in again:
+
+```typescript
+await ai.signIn();                    // first account
+await ai.addAccount();                // another one (from a click); the first stays saved
+const accounts = await ai.listAccounts();   // [{ id, provider, account: { email }, active, signedIn }, …]
+await ai.switchAccount('account-1');  // no window opens
+await ai.removeAccount('account-2');  // signs that account out with the provider and forgets it here
+new UltimateAIConnector({ forceEngine: 'account', account: { provider: 'openrouter', accountId: 'account-1' } });
+```
+
+A sign-in whose identity (account id or e-mail) matches a saved account updates it instead of adding a duplicate. `signOut()` keeps the account listed as signed out, so it can be signed in again. Each account is stored as `credential:<provider>:<id>`, with an index in `accounts:<provider>`. A sign-in saved by an earlier version (`credential:<provider>`) is moved over the first time it is read. ChatGPT through the bridge keeps one account, on the user's computer. In React, `<AccountSwitcher />` does all of this ([React](./react.md)).
 
 ## The sign-in popup
 

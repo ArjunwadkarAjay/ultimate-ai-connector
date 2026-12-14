@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { UltimateAIConnector, InitializeProgress, SignInRequiredError, ModelStorage } from '@ultimate-ai-connector/sdk';
 import {
-  TerminalSquare, MessageSquare, Cpu, Settings, Power, Menu, X, Layers, Zap, Activity, Sparkles, Gauge, LayoutGrid
+  TerminalSquare, MessageSquare, Cpu, Settings, Power, Menu, X, Activity, Sparkles, Gauge, LayoutGrid, KeyRound, UserRound, Laptop
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -29,6 +29,16 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
+type ConnectionType = 'device' | 'http-api' | 'account' | 'acp';
+
+/** The four ways chat can reach a model, all shown at once; only the chosen one's settings appear below. */
+const CONNECTIONS: Array<{ value: ConnectionType; label: string; hint: string; Icon: typeof Cpu }> = [
+  { value: 'device', label: 'This device', hint: 'Private, offline after download', Icon: Cpu },
+  { value: 'http-api', label: 'API key', hint: 'Your provider key (BYOK)', Icon: KeyRound },
+  { value: 'account', label: 'AI account', hint: 'OpenRouter, Puter, ChatGPT', Icon: UserRound },
+  { value: 'acp', label: 'Local agent', hint: 'Agent on your computer', Icon: Laptop },
+];
+
 function App() {
   const [activeTab, setActiveTab] = useState<'test' | 'chat' | 'studio' | 'bench' | 'system' | 'components'>('chat');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -49,7 +59,7 @@ function App() {
 
   // Global Settings State
   const [selectedEngine, setSelectedEngine] = useState<string>('auto');
-  const [connectionType, setConnectionType] = useState<'device' | 'http-api' | 'account' | 'acp'>('device');
+  const [connectionType, setConnectionType] = useState<ConnectionType>('device');
   const [selectedFamily, setSelectedFamily] = useState<string>('auto');
   const [backend, setBackend] = useState<BackendChoice>({});
   const isDeviceConnection = connectionType === 'device';
@@ -373,30 +383,112 @@ function App() {
 
             <div className="space-y-3">
               <div className="space-y-2">
-                <label className="text-[11px] font-medium text-muted-foreground uppercase">How should chat use AI?</label>
-                <Select
-                  value={connectionType}
-                  onValueChange={value => {
-                    const next = value as typeof connectionType;
-                    setConnectionType(next);
-                    setSelectedEngine(next === 'device' ? 'auto' : next);
-                  }}
-                  disabled={Boolean(engine)}
-                >
-                  <SelectTrigger data-testid="engine-select" className="w-full bg-background/50 border-border/50 text-xs h-9">
-                    <SelectValue placeholder="Choose a connection" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="device">On this device · automatic</SelectItem>
-                    <SelectItem value="http-api">Provider API key</SelectItem>
-                    <SelectItem value="account">Sign in to an AI account</SelectItem>
-                    <SelectItem value="acp">Assistant on this computer</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="text-[10px] text-muted-foreground">This choice powers Assistant and Testing. Studio task demos load separate on-device models.</p>
+                <label id="connection-label" className="text-[11px] font-medium text-muted-foreground uppercase">How should chat use AI?</label>
+                <div role="radiogroup" aria-labelledby="connection-label" data-testid="engine-select" className="grid grid-cols-2 gap-2">
+                  {CONNECTIONS.map(({ value, label, hint, Icon }) => {
+                    const selected = connectionType === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        data-testid={`connection-${value}`}
+                        disabled={Boolean(engine) && !selected}
+                        onClick={() => {
+                          if (engine || selected) return;
+                          setConnectionType(value);
+                          setSelectedEngine(value === 'device' ? 'auto' : value);
+                        }}
+                        className={`text-left rounded-lg border p-2.5 transition-colors disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'border-primary bg-primary/10 shadow-sm' : 'border-border/60 bg-background/50 hover:border-primary/50'}`}
+                      >
+                        <span className={`flex items-center gap-1.5 text-xs font-semibold ${selected ? 'text-primary' : 'text-foreground'}`}><Icon size={14} /> {label}</span>
+                        <span className="block text-[10px] text-muted-foreground mt-0.5 leading-snug">{hint}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] text-muted-foreground">Powers Assistant and Testing. Studio task demos load separate on-device models.</p>
                 {engine && <p className="text-[10px] text-muted-foreground">Disconnect before changing the connection.</p>}
               </div>
-              <BackendSettings engine={isDeviceConnection ? 'auto' : selectedEngine} onChange={setBackend} disabled={Boolean(engine)} />
+              <div className="rounded-lg border border-border/50 bg-background/30 p-3">
+                {isDeviceConnection ? (
+                <div className="space-y-4" data-testid="device-settings">
+                  <p className="text-[11px] text-muted-foreground">Runs privately on this device. The model is picked for this device and downloaded once (you are asked first).</p>
+              <div className="space-y-2">
+                <label className="text-[11px] font-medium text-muted-foreground uppercase flex items-center gap-1.5">
+                  Preferred Family
+                </label>
+                <Select value={selectedFamily} onValueChange={setSelectedFamily} disabled={Boolean(engine)}>
+                  <SelectTrigger className="w-full bg-background/50 border-border/50 text-xs h-8">
+                    <SelectValue placeholder="Select Model Family" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Auto (Hardware Optimized)</SelectItem>
+                    <SelectItem value="llama">Llama (Meta)</SelectItem>
+                    <SelectItem value="qwen">Qwen (Alibaba)</SelectItem>
+                    <SelectItem value="phi">Phi (Microsoft)</SelectItem>
+                    <SelectItem value="smollm">SmolLM (HuggingFace)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+
+
+              <div className="space-y-2">
+                <label htmlFor="customModel" className="text-[11px] font-medium text-muted-foreground uppercase flex items-center gap-1.5">
+                  Custom Model (optional)
+                </label>
+                <Input
+                  id="customModel"
+                  data-testid="custom-model"
+                  value={customModel}
+                  disabled={Boolean(engine)}
+                  onChange={e => setCustomModel(e.target.value)}
+                  placeholder="owner/repo, hf:owner/repo:file.gguf, URL, or …-MLC"
+                  className="bg-background/50 border-border/50 text-xs h-8"
+                />
+                <p className="text-[10px] text-muted-foreground leading-snug">
+                  Any Hugging Face GGUF repo (best file for this device is picked), a .gguf URL, a catalog id, or a WebLLM id.
+                </p>
+              </div>
+
+              <div className="flex items-center space-x-2 pt-1">
+                <Checkbox
+                  id="speedPriority"
+                  checked={prioritizeSpeed}
+                  disabled={Boolean(engine)}
+                  onCheckedChange={(c: boolean | string) => setPrioritizeSpeed(c === true)}
+                />
+                <label htmlFor="speedPriority" className="text-xs font-semibold leading-none cursor-pointer text-muted-foreground">
+                  Prioritize Speed (smallest model)
+                </label>
+              </div>
+                  <details className="group">
+                    <summary className="text-[11px] font-medium text-muted-foreground uppercase cursor-pointer select-none">Advanced: runtime</summary>
+                    <div className="pt-3 space-y-2">
+                  <div className="space-y-2">
+                  <label className="text-[11px] font-medium text-muted-foreground uppercase">Runtime</label>
+                  <Select value={selectedEngine} onValueChange={setSelectedEngine} disabled={Boolean(engine)}>
+                    <SelectTrigger data-testid="runtime-select" className="w-full bg-background/50 border-border/50 text-xs h-8">
+                      <SelectValue placeholder="Automatic" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">Automatic · recommended</SelectItem>
+                      <SelectItem value="webgpu">WebGPU</SelectItem>
+                      <SelectItem value="wasm">WASM · CPU</SelectItem>
+                      <SelectItem value="native">Built-in browser AI</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                      <p className="text-[10px] text-muted-foreground">Choose a runtime only to troubleshoot or compare device backends.</p>
+                    </div>
+                  </details>
+                </div>
+                ) : (
+                  <BackendSettings engine={selectedEngine} onChange={setBackend} disabled={Boolean(engine)} />
+                )}
+              </div>
 
               <div className="pt-2">
                 {!engine ? (
@@ -444,90 +536,6 @@ function App() {
               </div>
             </div>
           </div>
-
-          <div className="mb-6">
-            <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2 font-semibold">
-              <Layers size={14} /> Model Selector
-            </h3>
-
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-[11px] font-medium text-muted-foreground uppercase flex items-center gap-1.5">
-                  Preferred Family
-                </label>
-                <Select value={selectedFamily} onValueChange={setSelectedFamily} disabled={Boolean(engine) || !isDeviceConnection}>
-                  <SelectTrigger className="w-full bg-background/50 border-border/50 text-xs h-8">
-                    <SelectValue placeholder="Select Model Family" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="auto">Auto (Hardware Optimized)</SelectItem>
-                    <SelectItem value="llama">Llama (Meta)</SelectItem>
-                    <SelectItem value="qwen">Qwen (Alibaba)</SelectItem>
-                    <SelectItem value="phi">Phi (Microsoft)</SelectItem>
-                    <SelectItem value="smollm">SmolLM (HuggingFace)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-
-
-              <div className="space-y-2">
-                <label htmlFor="customModel" className="text-[11px] font-medium text-muted-foreground uppercase flex items-center gap-1.5">
-                  Custom Model (optional)
-                </label>
-                <Input
-                  id="customModel"
-                  data-testid="custom-model"
-                  value={customModel}
-                  disabled={Boolean(engine) || !isDeviceConnection}
-                  onChange={e => setCustomModel(e.target.value)}
-                  placeholder="owner/repo, hf:owner/repo:file.gguf, URL, or …-MLC"
-                  className="bg-background/50 border-border/50 text-xs h-8"
-                />
-                <p className="text-[10px] text-muted-foreground leading-snug">
-                  Any Hugging Face GGUF repo (best file for this device is picked), a .gguf URL, a catalog id, or a WebLLM id.
-                </p>
-              </div>
-
-              <div className="flex items-center space-x-2 pt-1">
-                <Checkbox
-                  id="speedPriority"
-                  checked={prioritizeSpeed}
-                  disabled={Boolean(engine) || !isDeviceConnection}
-                  onCheckedChange={(c: boolean | string) => setPrioritizeSpeed(c === true)}
-                />
-                <label htmlFor="speedPriority" className="text-xs font-semibold leading-none cursor-pointer text-muted-foreground">
-                  Prioritize Speed (smallest model)
-                </label>
-              </div>
-            </div>
-          </div>
-
-          {isDeviceConnection && (
-            <div className="mb-6">
-              <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2 font-semibold">
-                <Zap size={14} /> Device runtime
-              </h3>
-
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-[11px] font-medium text-muted-foreground uppercase">Runtime (optional)</label>
-                  <Select value={selectedEngine} onValueChange={setSelectedEngine} disabled={Boolean(engine)}>
-                    <SelectTrigger data-testid="runtime-select" className="w-full bg-background/50 border-border/50 text-xs h-8">
-                      <SelectValue placeholder="Automatic" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="auto">Automatic · recommended</SelectItem>
-                      <SelectItem value="webgpu">WebGPU</SelectItem>
-                      <SelectItem value="wasm">WASM · CPU</SelectItem>
-                      <SelectItem value="native">Built-in browser AI</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <p className="text-[10px] text-muted-foreground">Choose a runtime only to troubleshoot or compare device backends.</p>
-              </div>
-            </div>
-          )}
 
           <div className="mb-2">
             <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2 font-semibold">

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const packages = ['bridge-client', 'core', 'browser', 'node', 'bridge', 'sdk'];
+const packages = ['bridge-client', 'core', 'browser', 'node', 'bridge', 'sdk', 'react'];
 const run = (cmd, args, cwd, env) =>
     execFileSync(cmd, args, { cwd, env: env ? { ...process.env, ...env } : undefined, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' });
 
@@ -32,7 +32,9 @@ try {
         }
         if (!manifest.license) throw new Error(`${manifest.name}: package.json has no license metadata`);
         if (manifest.types || manifest.exports) {
-            run('npx', ['--no-install', 'attw', '--profile', 'esm-only', tgz], root);
+            // Stylesheets (e.g. @ultimate-ai-connector/react/styles.css) have no types to check.
+            const assets = Object.keys(manifest.exports ?? {}).filter(entry => /\.css$/.test(entry));
+            run('npx', ['--no-install', 'attw', tgz, '--profile', 'esm-only', ...(assets.length ? ['--exclude-entrypoints', ...assets] : [])], root);
         }
     }
 
@@ -44,11 +46,13 @@ try {
     // runs a model, and a slow nuget used to fail the whole release check.
     run('npm', ['install', '--no-audit', '--no-fund', '--omit=optional', ...tarballs], proj, { ONNXRUNTIME_NODE_INSTALL: 'skip' });
 
-    const entries = ['@ultimate-ai-connector/bridge-client', '@ultimate-ai-connector/core', '@ultimate-ai-connector/browser', '@ultimate-ai-connector/node', '@ultimate-ai-connector/bridge', '@ultimate-ai-connector/sdk'];
+    const entries = ['@ultimate-ai-connector/bridge-client', '@ultimate-ai-connector/core', '@ultimate-ai-connector/browser', '@ultimate-ai-connector/node', '@ultimate-ai-connector/bridge', '@ultimate-ai-connector/sdk', '@ultimate-ai-connector/react'];
     for (const spec of entries) {
         const probe = `import(${JSON.stringify(spec)}).then(m => { if (!Object.keys(m).length) throw new Error('no exports'); console.log('ok ${spec}', Object.keys(m).length, 'exports'); })`;
         console.log(run('node', ['--input-type=module', '-e', probe], proj).trim());
     }
+    // The React package ships its stylesheet as a subpath export.
+    console.log(run('node', ['--input-type=module', '-e', "import.meta.resolve('@ultimate-ai-connector/react/styles.css'); console.log('ok @ultimate-ai-connector/react/styles.css')"], proj).trim());
     for (const bin of ['ultimate-ai-connector-bridge', 'ultimate-ai-connector-acp']) {
         const p = path.join(proj, 'node_modules', '.bin', bin);
         if (!readFileSync(p, 'utf8')) throw new Error(`missing bin ${bin}`);

@@ -96,18 +96,37 @@ export function parseCli(argv: string[], env: Record<string, string | undefined>
     };
 }
 
+type ConnectorAgent = Awaited<ReturnType<typeof createConnectorAgent>>;
+
+/** What runAgentCli talks to; the defaults are the real process (tests pass their own). */
+export interface CliRuntime {
+    createEngine?: (options: NodeEngineOptions) => NodeEngine;
+    /** Serve the agent until the client disconnects. Default: ACP over stdin/stdout. */
+    serve?: (agent: ConnectorAgent) => Promise<void>;
+    log?: (message: string) => void;
+    env?: Record<string, string | undefined>;
+    exit?: (code: number) => never;
+}
+
+async function serveOnStdio(agent: ConnectorAgent): Promise<void> {
+    const acp = await loadAcpSdk();
+    const stream = acp.ndJsonStream(Writable.toWeb(process.stdout) as WritableStream<Uint8Array>, Readable.toWeb(process.stdin) as unknown as ReadableStream<Uint8Array>);
+    await agent.connect(stream).closed;
+}
+
 /** Run `ultimate-ai-connector-acp`: parse flags, start the engine, serve ACP on stdio until the client disconnects. */
-export async function runAgentCli(argv: string[] = process.argv.slice(2)): Promise<void> {
-    const log = (message: string) => process.stderr.write(`[ultimate-ai-connector-acp] ${message}\n`);
+export async function runAgentCli(argv: string[] = process.argv.slice(2), runtime: CliRuntime = {}): Promise<void> {
+    const log = runtime.log ?? ((message: string) => process.stderr.write(`[ultimate-ai-connector-acp] ${message}\n`));
+    const createEngine = runtime.createEngine ?? ((engineOptions: NodeEngineOptions) => new NodeEngine(engineOptions));
     let options: CliOptions;
     try {
-        options = parseCli(argv);
+        options = parseCli(argv, runtime.env);
     } catch (error) {
         log((error as Error).message);
-        process.exit(2);
+        return (runtime.exit ?? process.exit)(2);
     }
     const progress: { listener?: (info: { progress: number; text: string }) => void } = {};
-    let activeEngine = new NodeEngine({ ...options.engine, onProgress: info => progress.listener?.(info) });
+    let activeEngine = createEngine({ ...options.engine, onProgress: info => progress.listener?.(info) });
     if (options.accountAction) {
         await runAccountAction(activeEngine, options.accountAction, options.engine.account!.provider);
         return;
@@ -152,15 +171,12 @@ export async function runAgentCli(argv: string[] = process.argv.slice(2)): Promi
             else chosenTasks[task] = { ...chosenTasks[task], model: value };
         } else return;
         const previous = activeEngine;
-        activeEngine = new NodeEngine({ ...options.engine, model: chosenModel, family: chosenModel ? undefined : options.engine.family, tierModels: chosenModel ? undefined : options.engine.tierModels, tasks: chosenTasks, onProgress: info => progress.listener?.(info) });
+        activeEngine = createEngine({ ...options.engine, model: chosenModel, family: chosenModel ? undefined : options.engine.family, tierModels: chosenModel ? undefined : options.engine.tierModels, tasks: chosenTasks, onProgress: info => progress.listener?.(info) });
         await disposeWhenIdle(previous);
     };
     const agent = await createConnectorAgent(agentEngine, { title: options.title, systemPrompt: options.systemPrompt, progress, log, account, configOptions, onConfigOption });
-    const acp = await loadAcpSdk();
-    const stream = acp.ndJsonStream(Writable.toWeb(process.stdout) as WritableStream<Uint8Array>, Readable.toWeb(process.stdin) as unknown as ReadableStream<Uint8Array>);
-    const connection = agent.connect(stream);
     log(`ready (${options.engine.forceEngine ? options.title : 'on-device'})`);
-    await connection.closed;
+    await (runtime.serve ?? serveOnStdio)(agent);
     await activeEngine.dispose();
 }
 

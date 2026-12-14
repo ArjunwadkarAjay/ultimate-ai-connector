@@ -10,7 +10,7 @@
         "build:libs": "pnpm -r --filter \"./packages/*\" run build",
         "build:apps": "pnpm -r --filter \"./apps/*\" run build",
         "clean": "pnpm -r --filter \"./packages/*\" run clean",
-        "typecheck": "tsc -b packages/bridge-client packages/core packages/browser packages/node packages/bridge && pnpm --filter nodejs-backend exec tsc --noEmit",
+        "typecheck": "tsc -b packages/bridge-client packages/core packages/browser packages/node packages/bridge packages/react && pnpm --filter nodejs-backend exec tsc --noEmit",
         "test": "vitest run",
         "test:watch": "vitest",
         "test:coverage": "vitest run --coverage",

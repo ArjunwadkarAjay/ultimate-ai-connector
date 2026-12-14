@@ -273,7 +273,8 @@ describe('AgentConnect', () => {
         const { engine } = makeEngine();
         FakeEngine.fail.acp = 'agent crashed';
         vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: async () => { throw new Error('denied'); } } });
-        render(<AIProvider engine={engine}><AgentConnect bridgeUrl="ws://127.0.0.1:9999" /></AIProvider>);
+        render(<AIProvider engine={engine}><AgentConnect bridgeUrl="ws://127.0.0.1:9999" command="npx @ultimate-ai-connector/bridge@beta" /></AIProvider>);
+        expect(screen.getByText('npx @ultimate-ai-connector/bridge@beta')).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
         fireEvent.change(screen.getByLabelText('Pairing code'), { target: { value: 'good' } });
         fireEvent.click(screen.getByRole('button', { name: 'Pair' }));

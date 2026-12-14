@@ -5,7 +5,7 @@ Use the same Node API with an on-device model, a provider API key, a supported s
 ## Install
 
 ```bash
-npm install @ultimate-ai-connector/node
+npm install @ultimate-ai-connector/node@beta
 ```
 
 The beta packages are not on npm yet. To try this checkout, follow the [workspace setup](https://github.com/ArjunwadkarAjay/ultimate-ai-connector#working-on-it).

@@ -3,7 +3,7 @@
 React hooks and ready-made components for [ultimate-ai-connector](https://github.com/ArjunwadkarAjay/ultimate-ai-connector). With them users can choose where the AI runs (a model on their device, the browser's built-in AI, their own API key, their AI account or the agent on their computer), approve model downloads, switch between several accounts, and chat.
 
 ```bash
-npm install @ultimate-ai-connector/react @ultimate-ai-connector/sdk @ultimate-ai-connector/browser
+npm install @ultimate-ai-connector/react@beta @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta
 ```
 
 ## Five lines to a chat

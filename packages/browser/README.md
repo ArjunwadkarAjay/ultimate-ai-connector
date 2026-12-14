@@ -5,7 +5,7 @@ In-browser AI for [ultimate-ai-connector](https://github.com/ArjunwadkarAjay/ult
 ## Install
 
 ```bash
-npm install @ultimate-ai-connector/browser
+npm install @ultimate-ai-connector/browser@beta
 ```
 
 ## Usage

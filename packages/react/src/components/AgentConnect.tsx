@@ -8,6 +8,8 @@ export interface AgentConnectProps {
     bridgeUrl?: string;
     /** The site the bridge must allow. Default: this page's origin. */
     origin?: string;
+    /** The command shown to start the bridge. Default: `npx @ultimate-ai-connector/bridge --allow-origin <origin>`. */
+    command?: string;
     onConnected?: (agent: string) => void;
 }
 
@@ -15,7 +17,7 @@ export interface AgentConnectProps {
  * Use the AI agent on the user's computer (OpenCode, Claude Code, Codex…): shows the command that
  * starts the bridge, takes the pairing code it prints, and lists the agents it offers.
  */
-export function AgentConnect({ className, bridgeUrl, origin, onConnected }: AgentConnectProps) {
+export function AgentConnect({ className, bridgeUrl, origin, command: customCommand, onConnected }: AgentConnectProps) {
     const engine = useAI();
     const labels = useLabels();
     const [code, setCode] = useState(() => pairingCodeFromLocation() ?? '');
@@ -24,7 +26,7 @@ export function AgentConnect({ className, bridgeUrl, origin, onConnected }: Agen
     const [error, setError] = useState('');
     const { status, refresh } = useLocalBridge({ bridgeUrl, pairingCode: submitted });
     const site = origin ?? (globalThis as { location?: Location }).location?.origin ?? 'https://your.site';
-    const command = `npx @ultimate-ai-connector/bridge --allow-origin ${site}`;
+    const command = customCommand ?? `npx @ultimate-ai-connector/bridge --allow-origin ${site}`;
 
     const copy = async () => {
         try {

@@ -7,7 +7,7 @@ This package speaks the Agent Client Protocol (ACP); it does not include inferen
 ## Install
 
 ```bash
-npm install @ultimate-ai-connector/bridge-client
+npm install @ultimate-ai-connector/bridge-client@beta
 ```
 
 ## Connect to a local agent

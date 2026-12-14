@@ -7,8 +7,8 @@ Choose where inference should run, then create the matching platform engine. The
 Install the entry package and one platform package:
 
 ```bash
-npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/browser  # browser: WebGPU and WASM
-npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/node     # Node: llama.cpp and ONNX Runtime
+npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta  # browser: WebGPU and WASM
+npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/node@beta     # Node: llama.cpp and ONNX Runtime
 ```
 
 These install commands apply after the beta packages are published. They are not on npm yet; to run this checkout, follow the [workspace setup](https://github.com/ArjunwadkarAjay/ultimate-ai-connector#working-on-it). For a provider API without local inference runtimes, use `@ultimate-ai-connector/core` directly.

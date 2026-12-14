@@ -110,15 +110,15 @@ The npm commands below apply after the beta packages are published. They are not
 ::: code-group
 
 ```bash [Web apps]
-npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/browser
+npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta
 ```
 
 ```bash [Node.js]
-npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/node
+npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/node@beta
 ```
 
 ```bash [Core only]
-npm install @ultimate-ai-connector/core
+npm install @ultimate-ai-connector/core@beta
 ```
 
 :::
