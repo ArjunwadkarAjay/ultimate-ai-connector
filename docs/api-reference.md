@@ -61,6 +61,14 @@ for await (const token of ai.generateStream('Tell me a story.', { maxTokens: 500
 }
 ```
 
+### Accounts
+
+- `signIn()` / `addAccount()`: sign in with the account provider; call from a click. `listAccounts()`, `switchAccount(id)`, `removeAccount(id)`, `signOut()`, `getAccount()`, `isSignedIn()`.
+- `prepareSignIn(provider?): () => void`: open the sign-in window now, inside the click (Safari and Firefox block it later); `signIn()` calls it itself. Call the returned function if you do not sign in.
+- `hasSavedSignIn(provider)` (browser package): whether a sign-in is saved on this device, without awaiting.
+
+See [Sign in with your account](./accounts.md).
+
 ### Models, usage and context
 
 - `listModels(): Promise<ApiModel[]>`: the current source's models (`{ id, name, contextWindow?, maxOutputTokens? }`): a key's from the provider, an account's, an agent's, or the device catalog.

@@ -118,7 +118,7 @@ The wllama (WASM) and llama.cpp (Node) engines take `contextWindow` and `kvCache
 
 `<ChatWindow>` shows these controls under its input, as chat apps do: the model, the reasoning effort and fast mode for keys and accounts, an agent's own settings, and how full the context is. Use `<ChatControls>` on its own, or the hooks `useModels()`, `useAgentSettings()` and `useUsage()`. See [React](./react.md#chat-controls).
 
-The [playground](/examples/playground/) has every option in its sidebar under **Cloud API, KV cache & usage**, and the same controls under the chat input.
+The [playground](https://arjunwadkarajay.github.io/ultimate-ai-connector/examples/playground/) has every option in its sidebar under **Cloud API, KV cache & usage**, and the same controls under the chat input.
 
 ## Node: the ACP agent
 

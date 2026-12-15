@@ -14,7 +14,7 @@
 - ✅ **Cloud options, usage and context**: reasoning `effort`, fast `speed`, `jsonSchema` output and any extra field, mapped to each provider; the provider's model list; token usage with cached tokens; conversations that track how full the context is ([cloud options](docs/cloud-options.md))
 - ✅ **The user's own AI account**: one-click sign-in with OpenRouter, Puter or their ChatGPT plan, billed to them ([accounts](docs/accounts.md))
 - ✅ **Switch at runtime, with consent**: `ai.use(source)` moves between all of the above; `downloadPolicy: 'ask'` asks before any model download; several accounts per provider ([switching and consent](docs/configuration.md#switching-source-at-runtime))
-- ✅ **React components**: source picker, API-key form, account switcher, agent pairing, download prompt and a chat window with model, effort and context controls (`@ultimate-ai-connector/react`, [React](docs/react.md))
+- ✅ **React components**: a complete `<AIChat>` (sign-in page, chat, settings), source picker, API-key form, account switcher, agent pairing, download prompt, privacy notice, loaders, a settings panel for every engine option, and a chat window with model, effort and context controls; texts in 8 languages and themes (`@ultimate-ai-connector/react`, [React](docs/react.md))
 - ✅ **The user's own agent**: OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI or Pi on their computer, through the open Agent Client Protocol (`npx @ultimate-ai-connector/bridge` for web apps) ([agents](docs/agents.md))
 - ✅ **Private by default**: models are cached only for your site; opt-in sharing via Cross-Origin Storage ([storage](docs/storage.md))
 - ✅ **Bring any model**: a Hugging Face repo, a URL, a local file or a WebLLM id via one `model` option
