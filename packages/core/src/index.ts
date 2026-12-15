@@ -29,3 +29,4 @@ export type { WebSocketLikeConstructor, BridgeConnectOptions, LocalBridgeStatus,
 export * from './connector/types.js';
 export * from './connector/sources.js';
 export * from './connector/cache.js';
+export * from './connector/conversation.js';

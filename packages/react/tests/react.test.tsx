@@ -17,6 +17,7 @@ import {
     useChat,
     useSources,
     useTask,
+    useUsage,
 } from '../src/index.js';
 import { accountStore, bridgeFetch, FakeEngine, makeEngine, testAccountProvider, wrapper } from './helpers.js';
 
@@ -375,5 +376,53 @@ describe('useTask and useSources', () => {
 describe('formatSize', () => {
     it('formats MB and GB', () => {
         expect([formatSize(0), formatSize(850), formatSize(1638)]).toEqual(['?', '850 MB', '1.6 GB']);
+    });
+});
+
+describe('ChatControls', () => {
+    it('shows the key\'s models, effort and speed, passes them on, and switches model', async () => {
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).endsWith('/models')
+            ? new Response(JSON.stringify({ data: [{ id: 'gpt-b' }, { id: 'gpt-a' }] }))
+            : new Response('no', { status: 404 })));
+        const { engine } = makeEngine({ forceEngine: 'http-api', apiConfig: { provider: 'openai', apiKey: 'k', modelName: 'gpt-a' } });
+        const seen: any[] = [];
+        const original = engine.generateStream.bind(engine);
+        engine.generateStream = ((text: string, options: any) => { seen.push(options); return original(text, options); }) as typeof engine.generateStream;
+        render(<AIProvider engine={engine}><ChatWindow status={false} defaultSettings={{ effort: 'high' }} /></AIProvider>);
+
+        const model = await screen.findByRole('combobox', { name: 'Model' }) as HTMLSelectElement;
+        await waitFor(() => expect([...model.options].map(o => o.value)).toEqual(['gpt-a', 'gpt-b']));
+        expect(model.value).toBe('gpt-a');
+        expect((screen.getByRole('combobox', { name: 'Effort' }) as HTMLSelectElement).value).toBe('high');
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Fast' }));
+
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hi' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        await screen.findByText('Hello hi');
+        expect(seen[0]).toMatchObject({ effort: 'high', speed: 'fast' });
+        // The context meter appears after the first reply (estimated: the fake engine reports no counts).
+        expect(await screen.findByText(/Context: .* tokens \(estimated\)/)).toBeTruthy();
+
+        await act(async () => { fireEvent.change(model, { target: { value: 'gpt-b' } }); });
+        await waitFor(() => expect(engine.getSource()).toMatchObject({ kind: 'key', provider: 'openai', model: 'gpt-b' }));
+    });
+
+    it('hides effort and speed on the device, and every control with controls={false}', async () => {
+        const { engine } = makeEngine();
+        const view = render(<AIProvider engine={engine} consent={false}><ChatWindow status={false} /></AIProvider>);
+        await screen.findByRole('combobox', { name: 'Model' }); // the device catalog
+        expect(screen.queryByRole('combobox', { name: 'Effort' })).toBeNull();
+        view.unmount();
+        render(<AIProvider engine={engine} consent={false}><ChatWindow status={false} controls={false} /></AIProvider>);
+        expect(screen.queryByRole('combobox', { name: 'Model' })).toBeNull();
+    });
+
+    it('useUsage adds up every request', async () => {
+        const { engine } = makeEngine({ forceEngine: 'wasm' });
+        const { result } = renderHook(() => useUsage(), { wrapper: wrapper(engine) });
+        await act(async () => { await engine.generate('hello'); });
+        expect(result.current.totals?.requests).toBe(1);
+        expect(result.current.lastTurn?.estimated).toBe(true);
+        expect(result.current.usedTokens).toBeGreaterThan(0);
     });
 });

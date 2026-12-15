@@ -142,3 +142,61 @@ describe('AcpEngine (Agent Client Protocol v1)', () => {
         await idle.dispose(); // nothing to close
     });
 });
+
+describe('AcpEngine: the agent\'s settings and context', () => {
+    const configOptions = [
+        { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: 'sonnet', options: [{ value: 'sonnet', name: 'Sonnet' }, { value: 'opus', name: 'Opus' }] },
+        { id: 'effort', name: 'Reasoning', category: 'thought_level', type: 'select', currentValue: 'medium', options: [{ group: 'g', name: 'Levels', options: [{ value: 'low', name: 'Low' }, { value: 'medium', name: 'Medium' }, { value: 'high', name: 'High' }] }] },
+    ];
+
+    it('lists the agent\'s settings and models, and applies a choice to every new session', async () => {
+        const agent = fakeAgent({ configOptions });
+        const engine = new AcpEngine(agent.transport);
+        await engine.initialize({ agent: { name: 'fake' } });
+        const options = await engine.getConfigOptions();
+        expect(options.map(option => option.id)).toEqual(['model', 'effort']);
+        expect(options[1].options?.map(choice => choice.value)).toEqual(['low', 'medium', 'high']);
+        expect(await engine.listModels()).toEqual([{ id: 'sonnet', name: 'Sonnet' }, { id: 'opus', name: 'Opus' }]);
+
+        await engine.setConfigOption('model', 'opus');
+        await expect(engine.setConfigOption('model', 'gpt')).rejects.toThrow('"gpt" is not a choice for Model');
+        await expect(engine.setConfigOption('voice', 'x')).rejects.toThrow('has no setting "voice"');
+        expect((await engine.getConfigOptions())[0].currentValue).toBe('opus');
+
+        await collect(engine.generateStream('hi'));
+        const lastSession = `s${agent.seen.sessions.length}`;
+        expect(agent.seen.configSets).toContainEqual({ sessionId: lastSession, configId: 'model', value: 'opus' });
+        await engine.dispose();
+    });
+
+    it('maps effort onto the agent\'s reasoning setting and reports context use', async () => {
+        const agent = fakeAgent({ configOptions, usage: { used: 1200, size: 200000, cost: { amount: 0.01, currency: 'USD' } } });
+        const engine = new AcpEngine(agent.transport);
+        await engine.initialize({ agent: { name: 'fake' } });
+        await engine.getConfigOptions();
+        const onFinish = vi.fn();
+        await collect(engine.generateStream('hi', { effort: 'high', onFinish }));
+        expect(agent.seen.configSets).toContainEqual(expect.objectContaining({ configId: 'effort', value: 'high' }));
+        expect(onFinish).toHaveBeenCalledWith({ stopReason: 'end', context: { usedTokens: 1200, contextWindow: 200000 }, cost: { amount: 0.01, currency: 'USD' } });
+        expect(engine.getLastFinish().context).toEqual({ usedTokens: 1200, contextWindow: 200000 });
+        // An effort level the agent does not have is left alone.
+        agent.seen.configSets.length = 0;
+        await collect(engine.generateStream('hi', { effort: 'max' }));
+        expect(agent.seen.configSets).toEqual([]);
+        await engine.dispose();
+    });
+
+    it('an agent with no settings has an empty list', async () => {
+        const engine = new AcpEngine(fakeAgent().transport);
+        await engine.initialize({ agent: { name: 'fake' } });
+        expect(await engine.getConfigOptions()).toEqual([]);
+        expect(await engine.listModels()).toEqual([]);
+        await engine.dispose();
+    });
+});
+
+async function collect(stream: AsyncGenerator<string>): Promise<string[]> {
+    const out: string[] = [];
+    for await (const chunk of stream) out.push(chunk);
+    return out;
+}

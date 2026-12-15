@@ -1,5 +1,5 @@
 import { AbstractInferenceEngine, GenerateOptions, GenerateResponse, Engine, InitializeOptions, ResolvedWebGPUModel } from '@ultimate-ai-connector/core';
-import { DEFAULT_WEBLLM_MODEL_ID } from '@ultimate-ai-connector/core';
+import { DEFAULT_WEBLLM_MODEL_ID, webllmChatOptions } from '@ultimate-ai-connector/core';
 import { WorkerMessenger } from '../utils/WorkerMessenger.js';
 
 export class WebGPUEngine extends AbstractInferenceEngine {
@@ -35,6 +35,7 @@ export class WebGPUEngine extends AbstractInferenceEngine {
                 webgpuMemoryBudgetGB: options?.webgpuMemoryBudgetGB,
                 webgpuFeatures: options?.webgpuFeatures,
                 webgpuBufferSizeBytes: options?.webgpuBufferSizeBytes,
+                chatOptions: webllmChatOptions(options?.webllmKvCache),
                 options: {}
             }, options?.onProgress);
 

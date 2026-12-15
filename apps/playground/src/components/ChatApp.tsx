@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { AIProvider, ChatControls, type ChatSettings } from '@ultimate-ai-connector/react';
 
 interface ChatAppProps {
     engine: any;
@@ -20,10 +21,13 @@ interface ChatAppProps {
     chatMessages: { role: 'user' | 'ai' | 'system', content: string, info?: string, parsedContent?: string }[];
     setChatMessages: React.Dispatch<React.SetStateAction<{ role: 'user' | 'ai' | 'system', content: string, info?: string, parsedContent?: string }[]>>;
     generationOptions?: any;
+    /** Effort and speed, shared with the sidebar; the controls under the input change them. */
+    chatSettings?: ChatSettings;
+    onChatSettings?: (next: ChatSettings) => void;
 }
 
 export function ChatApp({
-    engine, chatMessages, setChatMessages, generationOptions
+    engine, chatMessages, setChatMessages, generationOptions, chatSettings, onChatSettings
 }: ChatAppProps) {
     const [chatInput, setChatInput] = useState('');
     const [isThinking, setIsThinking] = useState(false);
@@ -335,6 +339,12 @@ export function ChatApp({
                         <Send size={20} className="ml-1" />
                     </Button>
                 </div>
+                {/* Model, effort, speed and context, as chat apps show them (from @ultimate-ai-connector/react). */}
+                {engine && onChatSettings ? (
+                    <AIProvider engine={engine} consent={false}>
+                        <ChatControls className="px-2 pt-2" value={chatSettings ?? {}} onChange={onChatSettings} />
+                    </AIProvider>
+                ) : null}
             </div>
 
         </div>

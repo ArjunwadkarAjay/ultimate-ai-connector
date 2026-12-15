@@ -164,7 +164,12 @@ ultimate-ai-connector-acp                                   # the model sized fo
 ultimate-ai-connector-acp --family qwen                     # one family's lineup
 ultimate-ai-connector-acp --model smollm2-360m-instruct     # a specific model
 ultimate-ai-connector-acp --byok anthropic --model claude-sonnet-4-5   # the user's key (ANTHROPIC_API_KEY)
+ultimate-ai-connector-acp --byok openai --model gpt-5 --effort high --speed fast   # starting effort and speed
 ```
+
+**Session settings.** Clients that show ACP session settings get, on the device, a model picker (the catalog, or "Automatic"), the task models, **Response length** and **Creativity**. With a key or an account they get the provider's own models, **Reasoning effort** (`auto`, `none` … `max`) and **Speed** (`standard` or `fast`) instead of the device models. Picking a cloud model switches in place, without a new engine.
+
+**Context.** Each session remembers its turns and drops the oldest when the next would not fit the model's context window. After each turn the agent sends ACP `usage_update` with how full the context is, for clients that show a context meter.
 
 **Zed** (`settings.json`):
 
@@ -187,4 +192,5 @@ While a model downloads, progress shows as the agent's "thoughts". Cancelling wo
 - **ACP version:** ACP v1 only. The remote transports of the v2 draft are not used.
 - **Sessions:** `session/load` is not offered; sessions live as long as the connection.
 - **Text only from agents:** `generate()` returns the agent's text. Tool calls and plans are available through `agent.onUpdate`, but ultimate-ai-connector does not show them.
+- **Agent settings:** `ai.getAgentConfigOptions()` and `ai.setAgentConfigOption(id, value)` read and change an agent's own settings (its model, mode and reasoning level, ACP `configOptions`); a choice applies to every new session. `effort` maps to the agent's reasoning-level setting when it has that level. Agents that send `usage_update` report their context fill through `onFinish`.
 - **Not tested here:** real third-party agents with paid accounts, Safari and Firefox, and editors. The bridge, the protocol and ultimate-ai-connector's own agent are tested end to end. Claude Code, OpenCode and the others are tested only through the same protocol code.

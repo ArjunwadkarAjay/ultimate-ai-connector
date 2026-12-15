@@ -15,6 +15,7 @@ import { ComponentsDemo } from './components/ComponentsDemo';
 import { AIProvider } from '@ultimate-ai-connector/react';
 import '@ultimate-ai-connector/react/styles.css';
 import { BackendSettings, BackendChoice, signInLabel } from './components/BackendSettings';
+import { ApiOptionsPanel, apiGenerateOptions, engineLoadOptions, type ApiOptionsValue } from './components/ApiOptions';
 import { storageOptions } from './lib/storageSetting';
 
 import { Button } from '@/components/ui/button';
@@ -77,6 +78,8 @@ function App() {
   const [allowFullGeneration, setAllowFullGeneration] = useState(false);
   const [stopSequences, setStopSequences] = useState<string>('');
   const [seed, setSeed] = useState<number | undefined>(undefined);
+  /** Cloud API options (effort, speed, structured output…) and the KV cache settings. */
+  const [apiOptions, setApiOptions] = useState<ApiOptionsValue>({});
 
   // Test Mode State
   const [prompt, setPrompt] = useState('The capital of France is');
@@ -141,6 +144,7 @@ function App() {
         apiConfig: backend.apiConfig,
         agent: backend.agent,
         account: backend.account,
+        ...engineLoadOptions(apiOptions),
         // A chat app always asks before downloading a model; models already on this device load without asking.
         downloadPolicy: 'ask',
       });
@@ -268,6 +272,7 @@ function App() {
     const startTime = performance.now();
     try {
       const options = {
+        ...apiGenerateOptions(apiOptions),
         maxTokens: allowFullGeneration ? undefined : Number(maxTokens),
         temperature: temperature,
         topP: topP,
@@ -680,6 +685,8 @@ function App() {
                 </div>
               </div>
             </details>
+
+            <ApiOptionsPanel value={apiOptions} onChange={setApiOptions} engine={engine} />
           </div>
 
         </div>
@@ -856,6 +863,7 @@ function App() {
                   output={output}
                   logs={logs}
                   generationOptions={{
+                    ...apiGenerateOptions(apiOptions),
                     maxTokens: allowFullGeneration ? undefined : Number(maxTokens),
                     temperature,
                     topP,
@@ -888,7 +896,10 @@ function App() {
                   handleDisposeBridge={handleDisposeBridge}
                   chatMessages={chatMessages}
                   setChatMessages={setChatMessages}
+                  chatSettings={{ effort: apiOptions.effort, speed: apiOptions.speed }}
+                  onChatSettings={next => setApiOptions(prev => ({ ...prev, effort: next.effort, speed: next.speed }))}
                   generationOptions={{
+                    ...apiGenerateOptions(apiOptions),
                     maxTokens: allowFullGeneration ? undefined : Number(maxTokens),
                     temperature,
                     topP,

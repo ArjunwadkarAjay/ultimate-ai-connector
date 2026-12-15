@@ -57,6 +57,8 @@ const ai = new NodeEngine({
 const { content } = await ai.generate('Summarise this ticket.');
 ```
 
+Pick the provider's model with `ai.listModels()`, and set `effort`, `speed` or a `jsonSchema` per request; every reply reports `usage` and `stopReason`. See [Cloud options, usage and context](./cloud-options.md).
+
 ### Sign in to an AI account
 
 Account support depends on the provider and platform. For example, OpenRouter works in browser and Node, while browser ChatGPT sign-in uses the local bridge. See [account support and setup](./accounts.md).

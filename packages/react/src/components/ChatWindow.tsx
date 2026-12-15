@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLabels } from '../context.js';
 import { useChat, type ChatOptions } from '../hooks.js';
 import { ModelStatus } from './ModelStatus.js';
+import { ChatControls, type ChatControlsProps, type ChatSettings } from './ChatControls.js';
 
 export interface ChatWindowProps extends ChatOptions {
     className?: string;
@@ -12,15 +13,23 @@ export interface ChatWindowProps extends ChatOptions {
     renderContent?: (content: string, role: 'user' | 'assistant') => ReactNode;
     /** Extra controls in the header (e.g. a button that opens a SourcePicker). */
     header?: ReactNode;
+    /**
+     * The model picker, effort, speed and context meter under the input (default true); pass an
+     * object to set ChatControls' props, or false to hide them.
+     */
+    controls?: boolean | Partial<Omit<ChatControlsProps, 'value' | 'onChange'>>;
+    /** Starting effort and speed for the controls. */
+    defaultSettings?: ChatSettings;
 }
 
 /**
  * A complete chat: messages, streaming replies, stop and clear. It always asks before downloading
  * a model (downloadPolicy 'ask') unless you pass another `downloadPolicy`.
  */
-export function ChatWindow({ className, placeholder, status = true, renderContent, header, ...options }: ChatWindowProps) {
+export function ChatWindow({ className, placeholder, status = true, renderContent, header, controls = true, defaultSettings, ...options }: ChatWindowProps) {
     const labels = useLabels();
-    const chat = useChat(options);
+    const [settings, setSettings] = useState<ChatSettings>(defaultSettings ?? {});
+    const chat = useChat({ ...options, generateOptions: { ...options.generateOptions, ...settings } });
     const [input, setInput] = useState('');
     const end = useRef<HTMLDivElement>(null);
 
@@ -74,6 +83,7 @@ export function ChatWindow({ className, placeholder, status = true, renderConten
                     : <button type="submit" className="uac-button uac-button--primary" disabled={!input.trim()}>{labels.send}</button>}
                 {chat.messages.length > 0 && !chat.streaming ? <button type="button" className="uac-button uac-button--quiet" onClick={chat.clear}>{labels.clear}</button> : null}
             </form>
+            {controls ? <ChatControls {...(typeof controls === 'object' ? controls : {})} value={settings} onChange={setSettings} /> : null}
         </section>
     );
 }

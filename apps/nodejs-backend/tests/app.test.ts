@@ -111,6 +111,21 @@ describe('POST /api/v1/chat', () => {
         expect(calls[0].options.sessionId).toBeUndefined();
     });
 
+    it('passes effort and speed to cloud backends and returns usage and the stop reason', async () => {
+        const { engine, calls } = fakeEngine({
+            generate: vi.fn(async (prompt: string, options: GenerateOptions) => {
+                calls.push({ prompt, options });
+                return { content: 'ok', latency: 1, engine: 'http-api' as const, stopReason: 'max_tokens', usage: { inputTokens: 9, outputTokens: 64 } };
+            }),
+        });
+        const { post } = await start(engine);
+        const res = await post('/api/v1/chat', { message: 'Hi', effort: 'high', speed: 'fast' });
+        expect(await res.json()).toMatchObject({ stopReason: 'max_tokens', usage: { inputTokens: 9, outputTokens: 64 } });
+        expect(calls[0].options).toMatchObject({ effort: 'high', speed: 'fast' });
+        expect((await post('/api/v1/chat', { message: 'Hi', effort: 'huge' })).status).toBe(400);
+        expect((await post('/api/v1/chat', { message: 'Hi', speed: 'warp' })).status).toBe(400);
+    });
+
     it('summarises long histories and keeps only recent turns', async () => {
         const { engine, calls } = fakeEngine();
         const { post } = await start(engine, { summaryThreshold: 4, retentionCount: 3 });

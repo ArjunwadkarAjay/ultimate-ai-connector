@@ -39,7 +39,9 @@ export function App() {
 | `<AgentConnect>` | `bridgeUrl`, `origin` (shown in the `npx` command), `command` (replace the shown command), `onConnected(agent)` |
 | `<ModelStatus>` | `details` |
 | `<DownloadConsent>` | `inline` |
-| `<ChatWindow>` | `systemPrompt`, `downloadPolicy` (default `'ask'`), `renderContent` (Markdown), `header`, `placeholder`, `onReply` |
+| `<ApiKeyForm>` (models) | `suggestModels` (default on): once a key is entered, the model field suggests the provider's models |
+| `<ChatWindow>` | `systemPrompt`, `downloadPolicy` (default `'ask'`), `renderContent` (Markdown), `header`, `placeholder`, `onReply`, `controls` (the chat controls under the input; `false` hides them), `defaultSettings` (`{ effort, speed }`) |
+| `<ChatControls>` | `value` / `onChange` (`{ effort, speed }`), `model`, `reasoning`, `agentSettings`, `usage` (show or hide each part), `labels` |
 
 Every component takes `className`.
 
@@ -53,6 +55,9 @@ const speech = useTask('speech-to-text');   // { state, run(audio), prepare() }
 const accounts = useAccounts('openrouter'); // { accounts, signIn, addAccount, switchAccount, removeAccount, signOut, busy, error }
 const { sources, refresh } = useSources();  // device model + download size, browser AI, bridge agents, saved accounts
 const { status } = useLocalBridge({ pairingCode });
+const models = useModels();                 // { models, current, select(id), loading, error, refresh }
+const agent = useAgentSettings();           // a local agent's own settings: { options, set(id, value) }
+const usage = useUsage();                   // { totals, lastTurn, usedTokens, contextWindow, fraction }
 ```
 
 `state` (`AIState`):
@@ -67,6 +72,23 @@ const { status } = useLocalBridge({ pairingCode });
 | `account`, `accountId` | who is signed in (account source) |
 | `generating` | a request is running |
 | `tasks` | per task (`speech-to-text`, …): `{ status, progress, error }` |
+| `usage` | every request added up: `requests`, `inputTokens`, `outputTokens`, `cachedInputTokens`, `cacheWriteTokens` |
+| `lastTurn` | how the last request finished: `stopReason`, `usage`, `context: { usedTokens, contextWindow }` |
+
+## Chat controls
+
+`<ChatWindow>` shows, under its input, what chat apps show next to theirs. Each control appears only where the current source supports it:
+
+- **Model:** the key's or account's models from the provider, the agent's model setting, or the device catalog. Picking one switches the source to it.
+- **Effort** and **Fast:** for keys and accounts. They go with each request as `effort` and `speed` ([Cloud options](./cloud-options.md)).
+- **The agent's settings:** a local agent's own modes and reasoning levels.
+- **Context:** how full the model's context is after the last reply, with the session's token totals in its tooltip ("estimated" for on-device engines, which report no counts).
+
+```tsx
+const [settings, setSettings] = useState<ChatSettings>({ effort: 'medium' });
+const chat = useChat({ generateOptions: settings });
+<ChatControls value={settings} onChange={setSettings} usage={false} />
+```
 
 ## Downloads
 

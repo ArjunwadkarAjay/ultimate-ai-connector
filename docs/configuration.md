@@ -44,6 +44,13 @@ const engine = new BrowserEngine({
   /** Quiet routing logs */
   logger: false,
 
+  /** wllama (WASM) / llama.cpp (Node): context size and KV cache precision */
+  contextWindow: 8192,
+  kvCacheDtype: 'q8_0',
+
+  /** WebLLM (WebGPU): KV cache size; its precision comes with the model build (see Cloud options, usage and context) */
+  webllmKvCache: { contextWindow: 8192 },
+
   /** Optional: credentials for HttpApiEngine cloud usage (modelName is required) */
   apiConfig: {
     provider: 'openai',
@@ -107,7 +114,9 @@ const { content } = await ai.generate('Hello!');
 | `openai-compatible` (alias `custom`) | Any OpenAI-compatible server: OpenRouter, Groq, Together, vLLM, Ollama, LM Studio, llama.cpp server, gateways | **required** | optional (local servers need none) |
 | `anthropic-compatible` | Any server speaking the Anthropic Messages API | **required** | as the server needs |
 
-There are no default model names: providers retire them often, so `modelName` is always yours to choose. Add `headers` for gateways that need extra headers (for example OpenRouter's `HTTP-Referer`).
+There are no default model names: providers retire them often, so `modelName` is always yours to choose. `ai.listModels()` lists the models a key may use (`listApiModels(apiConfig)` before connecting). Add `headers` for gateways that need extra headers (for example OpenRouter's `HTTP-Referer`).
+
+**Effort, speed, structured output and usage:** every request can set `effort`, `speed`, `jsonSchema`, `userId` and `extraBody`, which map to each provider's own fields, and every reply reports `usage` (cached tokens included) and `stopReason`. See [Cloud options, usage and context](./cloud-options.md).
 
 **Errors:** failed requests throw `ApiRequestError`, with `status` (the HTTP status) and, for rate limits, `retryAfterSeconds` from the provider's `Retry-After` header. A rejected key (401), a key without access (403) and a rate limit (429) come with a plain hint for the user. Errors a provider sends after the stream has started (Anthropic `overloaded_error`, OpenRouter error chunks) are raised too. An Anthropic refusal (`stop_reason: "refusal"`) is an error, not an empty reply.
 

@@ -1,4 +1,4 @@
-import type { ChatMessage } from '@ultimate-ai-connector/core';
+import { REASONING_EFFORTS, type ChatMessage, type FinishInfo, type ReasoningEffort } from '@ultimate-ai-connector/core';
 import type { EngineManager } from './engine-manager.js';
 import type { BackendConfig } from './config.js';
 
@@ -13,6 +13,10 @@ export interface ChatRequest {
     topP?: number;
     maxTokens?: number;
     systemPrompt?: string | null;
+    /** Cloud backends (API_KEY): how much the model reasons. Ignored by the on-device model. */
+    effort?: ReasoningEffort;
+    /** Cloud backends: 'fast' asks for the provider's fast mode. */
+    speed?: 'standard' | 'fast';
 }
 
 export interface ChatResponse {
@@ -22,6 +26,10 @@ export interface ChatResponse {
     model: string;
     engine: string;
     latencyMs: number;
+    /** Why the reply ended ('max_tokens' = cut off). */
+    stopReason?: FinishInfo['stopReason'];
+    /** Tokens used (estimated for the on-device model). */
+    usage?: FinishInfo['usage'];
 }
 
 export interface PreparedChat {
@@ -74,6 +82,12 @@ export function parseChatRequest(body: unknown, config: BackendConfig): ChatRequ
         }
         return value;
     };
+    const choice = <T extends string>(key: string, allowed: readonly T[]): T | undefined => {
+        const value = b[key];
+        if (value === undefined || value === null) return undefined;
+        if (typeof value !== 'string' || !allowed.includes(value as T)) throw new ValidationError(`${key} must be one of ${allowed.join(', ')}`);
+        return value as T;
+    };
 
     return {
         message: b.message,
@@ -84,6 +98,8 @@ export function parseChatRequest(body: unknown, config: BackendConfig): ChatRequ
         temperature: number('temperature', 0, 2),
         topP: number('topP', 0, 1),
         maxTokens: number('maxTokens', 1, config.maxTokensLimit),
+        effort: choice('effort', REASONING_EFFORTS),
+        speed: choice('speed', ['standard', 'fast'] as const),
     };
 }
 

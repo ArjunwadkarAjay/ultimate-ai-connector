@@ -61,6 +61,17 @@ for await (const token of ai.generateStream('Tell me a story.', { maxTokens: 500
 }
 ```
 
+### Models, usage and context
+
+- `listModels(): Promise<ApiModel[]>`: the current source's models (`{ id, name, contextWindow?, maxOutputTokens? }`): a key's from the provider, an account's, an agent's, or the device catalog.
+- `listApiModels(apiConfig)`: a provider's models before connecting.
+- `getUsage(): UsageTotals` / `resetUsage()`: every request added up (`requests`, `inputTokens`, `outputTokens`, `cachedInputTokens`, `cacheWriteTokens`, `estimated`). Also in `getState().usage`, with `getState().lastTurn`.
+- `getContextWindow(): number | undefined`: the text model's context window, when known.
+- `conversation(options?): Conversation`: turns kept across requests, with `stream()`, `send()`, `getContext()`, `subscribe()`, `clear()`, `setMessages()` and `toJSON()`. Drops the oldest turns when the next would not fit (`trim: false` keeps them).
+- `getAgentConfigOptions()` / `setAgentConfigOption(id, value)`: a local agent's own settings (model, mode, reasoning level).
+
+See [Cloud options, usage and context](./cloud-options.md).
+
 ### `getResolvedConfig(): ResolvedConfig | null`
 
 Returns a full snapshot of the text model's state and decisions. Returns `null` before the text model is planned or loaded.
@@ -196,8 +207,18 @@ interface GenerateOptions {
     repeatPenalty?: number;
     minP?: number;
     signal?: AbortSignal;
+    // Cloud APIs (keys, accounts, agents); on-device engines ignore them.
+    effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+    speed?: 'standard' | 'fast';
+    jsonSchema?: { name?: string; schema: Record<string, unknown>; strict?: boolean };
+    userId?: string;
+    extraBody?: Record<string, unknown>;
+    /** Every engine: tokens used (estimated on the device), stop reason, context fill. */
+    onFinish?: (info: FinishInfo) => void;
 }
 ```
+
+`GenerateResponse` adds `stopReason`, `usage` (`inputTokens`, `outputTokens`, `cachedInputTokens`, `cacheWriteTokens`) and `model` for cloud replies.
 
 ## `InitializeOptions`
 
@@ -208,8 +229,9 @@ interface InitializeOptions {
     forceEngine?: Engine;
     flashAttention?: boolean;
     offloadLayers?: number;
-    contextWindow?: number;
-    kvCacheDtype?: 'f16' | 'q8_0' | 'q4_0';
+    contextWindow?: number;                       // wllama / llama.cpp
+    kvCacheDtype?: 'f16' | 'q8_0' | 'q4_0';       // wllama / llama.cpp
+    webllmKvCache?: { contextWindow?: number; slidingWindow?: number; attentionSink?: number }; // WebLLM
     apiConfig?: ApiConfig;
     webllmModelId?: string;
     onProgress?: (info: InitializeProgress) => void;
@@ -220,9 +242,10 @@ interface InitializeOptions {
 
 ```typescript
 interface ApiConfig {
-    provider: 'openai' | 'anthropic' | 'gemini' | 'grok' | 'custom';
-    apiKey: string;
-    modelName?: string;
-    baseUrl?: string;
+    provider: 'openai' | 'anthropic' | 'gemini' | 'grok' | 'openai-compatible' | 'anthropic-compatible' | 'openai-responses' | 'custom';
+    apiKey?: string;       // optional for compatible servers that need none
+    modelName?: string;    // required to connect
+    baseUrl?: string;      // required for the compatible providers
+    headers?: Record<string, string>;
 }
 ```

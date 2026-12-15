@@ -8,3 +8,5 @@ export { AccountSwitcher, type AccountSwitcherProps } from './components/Account
 export { AgentConnect, type AgentConnectProps } from './components/AgentConnect.js';
 export { SourcePicker, type SourcePickerProps } from './components/SourcePicker.js';
 export { ChatWindow, type ChatWindowProps } from './components/ChatWindow.js';
+export { useModels, useAgentSettings, useUsage, type Models, type AgentSettings, type Usage } from './models.js';
+export { ChatControls, defaultChatControlsLabels, type ChatControlsProps, type ChatControlsLabels, type ChatSettings } from './components/ChatControls.js';

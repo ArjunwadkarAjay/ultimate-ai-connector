@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { parseChatRequest, prepareChatContext, ChatResponse, ValidationError } from '../chat-context.js';
 import { EngineManager, EngineNotReadyError } from '../engine-manager.js';
 import type { BackendConfig } from '../config.js';
+import type { FinishInfo } from '@ultimate-ai-connector/core';
 
 export function createChatRouter(engine: EngineManager, config: BackendConfig): Router {
     const router = Router();
@@ -36,6 +37,8 @@ export function createChatRouter(engine: EngineManager, config: BackendConfig): 
                 maxTokens: body.maxTokens ?? config.defaultMaxTokens,
                 temperature: body.temperature ?? 0.7,
                 topP: body.topP ?? 0.9,
+                ...(body.effort ? { effort: body.effort } : {}),
+                ...(body.speed ? { speed: body.speed } : {}),
                 signal: controller.signal,
             });
             const resolved = engine.getResolvedConfig();
@@ -46,6 +49,8 @@ export function createChatRouter(engine: EngineManager, config: BackendConfig): 
                 model: resolved?.model.name ?? 'unknown',
                 engine: result.engine,
                 latencyMs: Math.round(result.latency),
+                ...(result.stopReason ? { stopReason: result.stopReason } : {}),
+                ...(result.usage ? { usage: result.usage } : {}),
             };
             res.json(response);
         } catch (error) {
@@ -72,6 +77,7 @@ export function createChatRouter(engine: EngineManager, config: BackendConfig): 
 
         const started = Date.now();
         let full = '';
+        let finish: FinishInfo = {};
         try {
             for await (const token of engine.generateStream(chat.message, {
                 messages: chat.history,
@@ -79,6 +85,9 @@ export function createChatRouter(engine: EngineManager, config: BackendConfig): 
                 maxTokens: body.maxTokens ?? config.defaultMaxTokens,
                 temperature: body.temperature ?? 0.7,
                 topP: body.topP ?? 0.9,
+                ...(body.effort ? { effort: body.effort } : {}),
+                ...(body.speed ? { speed: body.speed } : {}),
+                onFinish: info => { finish = info; },
                 signal: controller.signal,
             })) {
                 full += token;
@@ -92,6 +101,8 @@ export function createChatRouter(engine: EngineManager, config: BackendConfig): 
                     model: resolved?.model.name ?? 'unknown',
                     engine: resolved?.engine ?? 'node-native',
                     latencyMs: Date.now() - started,
+                    ...(finish.stopReason ? { stopReason: finish.stopReason } : {}),
+                    ...(finish.usage ? { usage: finish.usage } : {}),
                 },
             })}\n\n`);
             res.write('data: [DONE]\n\n');

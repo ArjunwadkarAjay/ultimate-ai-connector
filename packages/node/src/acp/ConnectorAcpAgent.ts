@@ -1,12 +1,14 @@
 import { randomUUID } from 'crypto';
-import type { ChatMessage, GenerateOptions, InitializeProgress } from '@ultimate-ai-connector/core';
-import { DEFAULT_MODEL_CATALOG, DEFAULT_TASK_CATALOG, loadAcpSdk } from '@ultimate-ai-connector/core';
+import type { GenerateOptions, InitializeProgress, ReasoningEffort } from '@ultimate-ai-connector/core';
+import { Conversation, DEFAULT_MODEL_CATALOG, DEFAULT_TASK_CATALOG, loadAcpSdk, REASONING_EFFORTS } from '@ultimate-ai-connector/core';
 
 /** The parts of NodeEngine the agent uses (a fake can stand in for tests). */
 export interface AgentEngine {
     generateStream(text: string, options?: GenerateOptions): AsyncGenerator<string, void, unknown>;
     transcribe?(audio: Uint8Array): Promise<{ text: string }>;
     caption?(image: string): Promise<string>;
+    /** The text model's context window, for the client's context meter (ACP `usage_update`). */
+    getContextWindow?(): number | undefined;
 }
 
 interface AcpSelectOption {
@@ -61,19 +63,77 @@ export interface AgentAccountStatus {
 export const ACCOUNT_META_KEY = 'ultimate-ai-connector/account';
 
 interface SessionState {
-    history: ChatMessage[];
+    conversation: Conversation;
     abort?: AbortController;
     config: Record<string, string>;
 }
 
-const EFFORT = {
+const RESPONSE_LENGTH = {
     concise: { maxTokens: 512 },
     balanced: { maxTokens: 1024 },
     detailed: { maxTokens: 2048 },
 } as const;
 
+export interface ConnectorSettings {
+    model?: string;
+    responseLength?: string;
+    creativity?: string;
+    /** Cloud sources: reasoning effort ('auto' leaves it to the provider). */
+    effort?: string;
+    /** Cloud sources: 'standard' or 'fast'. */
+    speed?: string;
+    tasks?: Record<string, string>;
+}
+
+export interface ConnectorAvailable {
+    /** Offer the on-device model catalog (default true). */
+    model?: boolean;
+    tasks?: boolean;
+    /** A cloud source (key or account): offer effort and speed, and `models` as the model choices. */
+    cloud?: boolean;
+    /** The key's or account's models, from the provider's list. */
+    models?: Array<{ id: string; name: string }>;
+}
+
+const EFFORT_NAMES: Record<ReasoningEffort, string> = { none: 'None', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
+
 /** ACP dropdowns that compatible clients can show in their session settings UI. */
-export function connectorConfigOptions(current: { model?: string; responseLength?: string; creativity?: string; tasks?: Record<string, string> } = {}, available: { model?: boolean; tasks?: boolean } = {}): AcpSelectConfigOption[] {
+export function connectorConfigOptions(current: ConnectorSettings = {}, available: ConnectorAvailable = {}): AcpSelectConfigOption[] {
+    if (available.cloud) return cloudConfigOptions(current, available.models ?? []);
+    return deviceConfigOptions(current, available);
+}
+
+const responseLengthOption = (current: ConnectorSettings): AcpSelectConfigOption => ({
+    id: 'response-length', name: 'Response length', description: 'Controls the maximum number of generated tokens.', category: 'model_config', type: 'select', currentValue: current.responseLength ?? 'balanced', options: [
+        { value: 'concise', name: 'Concise' }, { value: 'balanced', name: 'Balanced' }, { value: 'detailed', name: 'Detailed' },
+    ],
+});
+
+const creativityOption = (current: ConnectorSettings): AcpSelectConfigOption => ({
+    id: 'creativity', name: 'Creativity', description: 'Controls sampling temperature where supported by the selected engine.', category: 'model_config', type: 'select', currentValue: current.creativity ?? 'balanced', options: [
+        { value: 'focused', name: 'Focused' }, { value: 'balanced', name: 'Balanced' }, { value: 'creative', name: 'Creative' },
+    ],
+});
+
+/** A key or an account: the provider's models, reasoning effort and speed. */
+function cloudConfigOptions(current: ConnectorSettings, models: Array<{ id: string; name: string }>): AcpSelectConfigOption[] {
+    const modelOptions = models.map(model => ({ value: model.id, name: model.name }));
+    if (current.model && !modelOptions.some(option => option.value === current.model)) modelOptions.unshift({ value: current.model, name: `${current.model} (configured)` });
+    const effort = current.effort && (current.effort === 'auto' || REASONING_EFFORTS.includes(current.effort as ReasoningEffort)) ? current.effort : 'auto';
+    return [
+        ...(modelOptions.length ? [{ id: 'model', name: 'Model', description: 'The provider\'s model for this key or account.', category: 'model', type: 'select' as const, currentValue: current.model ?? modelOptions[0].value, options: modelOptions }] : []),
+        { id: 'effort', name: 'Reasoning effort', description: 'How much the model reasons before it answers (reasoning models only; not every model takes every level).', category: 'thought_level', type: 'select', currentValue: effort, options: [
+            { value: 'auto', name: 'Model default' }, ...REASONING_EFFORTS.map(level => ({ value: level, name: EFFORT_NAMES[level] })),
+        ] },
+        { id: 'speed', name: 'Speed', description: 'Fast asks for the provider\'s fast mode where the model has one (it can cost more).', category: 'model_config', type: 'select', currentValue: current.speed === 'fast' ? 'fast' : 'standard', options: [
+            { value: 'standard', name: 'Standard' }, { value: 'fast', name: 'Fast' },
+        ] },
+        responseLengthOption(current),
+        creativityOption(current),
+    ];
+}
+
+function deviceConfigOptions(current: ConnectorSettings, available: ConnectorAvailable): AcpSelectConfigOption[] {
     const includeModel = available.model ?? true;
     const includeTasks = available.tasks ?? true;
     const modelOptions = [
@@ -86,12 +146,8 @@ export function connectorConfigOptions(current: { model?: string; responseLength
     const selectedModel = modelOptions.some(option => option.value === current.model) ? current.model! : 'auto';
     const options: AcpSelectConfigOption[] = [
         ...(includeModel ? [{ id: 'model', name: 'Model', description: 'Choose a text model or let the device router select one.', category: 'model', type: 'select' as const, currentValue: selectedModel, options: modelOptions }] : []),
-        { id: 'response-length', name: 'Response length', description: 'Controls the maximum number of generated tokens.', category: 'model_config', type: 'select' as const, currentValue: current.responseLength ?? 'balanced', options: [
-            { value: 'concise', name: 'Concise' }, { value: 'balanced', name: 'Balanced' }, { value: 'detailed', name: 'Detailed' },
-        ] },
-        { id: 'creativity', name: 'Creativity', description: 'Controls sampling temperature where supported by the selected engine.', category: 'model_config', type: 'select' as const, currentValue: current.creativity ?? 'balanced', options: [
-            { value: 'focused', name: 'Focused' }, { value: 'balanced', name: 'Balanced' }, { value: 'creative', name: 'Creative' },
-        ] },
+        responseLengthOption(current),
+        creativityOption(current),
     ];
     if (!includeTasks) return options;
     for (const [task, label] of [['speech-to-text', 'Speech to text'], ['image-to-text', 'Image understanding']] as const) {
@@ -157,7 +213,9 @@ export async function createConnectorAgent(engine: AgentEngine, options: Connect
             requireSignIn();
             const sessionId = randomUUID();
             const config = Object.fromEntries(configOptions.map(option => [option.id, option.currentValue]));
-            sessions.set(sessionId, { history: [], config });
+            // Each session remembers its turns and drops the oldest when the next would not fit the context window.
+            const conversation = new Conversation({ generateStream: (text, o) => engine.generateStream(text, o), getContextWindow: () => engine.getContextWindow?.() }, { systemPrompt: options.systemPrompt });
+            sessions.set(sessionId, { conversation, config });
             return { sessionId, configOptions: configOptions.map(option => ({ ...option, currentValue: config[option.id] })) };
         })
         .onRequest(acp.methods.agent.session.setConfigOption, async ({ params }) => {
@@ -173,6 +231,7 @@ export async function createConnectorAgent(engine: AgentEngine, options: Connect
             session.config[id] = value;
             // The model and task models belong to the one shared engine, so every session sees the change.
             if (id === 'model' || id.startsWith('task:')) for (const other of sessions.values()) other.config[id] = value;
+            if (id === 'model') session.conversation.setMessages(session.conversation.messages); // a new model: its own context fill
             return { configOptions: configOptions.map(item => ({ ...item, currentValue: session.config[item.id] })) };
         })
         .onRequest(acp.methods.agent.session.prompt, async ({ params, client, signal }) => {
@@ -199,16 +258,26 @@ export async function createConnectorAgent(engine: AgentEngine, options: Connect
 
             try {
                 const text = await promptText(params.prompt as any[], engine, note => send('agent_thought_chunk', note));
-                let reply = '';
-                const responseLength = EFFORT[session.config['response-length'] as keyof typeof EFFORT] ?? EFFORT.balanced;
+                const responseLength = RESPONSE_LENGTH[session.config['response-length'] as keyof typeof RESPONSE_LENGTH] ?? RESPONSE_LENGTH.balanced;
                 const temperature = session.config.creativity === 'focused' ? 0.3 : session.config.creativity === 'creative' ? 1 : 0.7;
-                for await (const chunk of engine.generateStream(text, { ...responseLength, temperature, systemPrompt: options.systemPrompt, messages: session.history, signal: abort.signal })) {
+                const effort = REASONING_EFFORTS.includes(session.config.effort as ReasoningEffort) ? session.config.effort as ReasoningEffort : undefined;
+                let stopReason: string | undefined;
+                for await (const chunk of session.conversation.stream(text, {
+                    ...responseLength, temperature, signal: abort.signal,
+                    ...(effort ? { effort } : {}),
+                    ...(session.config.speed === 'fast' ? { speed: 'fast' as const } : {}),
+                    onFinish: info => { stopReason = info.stopReason; },
+                })) {
                     if (abort.signal.aborted) break;
-                    reply += chunk;
                     await send('agent_message_chunk', chunk);
                 }
-                session.history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
-                return { stopReason: abort.signal.aborted ? 'cancelled' : 'end_turn' };
+                if (abort.signal.aborted) return { stopReason: 'cancelled' };
+                // Tell the client how full the context is (ACP usage_update), when the window is known.
+                const context = session.conversation.getContext();
+                if (context.contextWindow) {
+                    await client.notify(acp.methods.client.session.update, { sessionId: params.sessionId, update: { sessionUpdate: 'usage_update', used: context.usedTokens, size: context.contextWindow } as any }).catch(() => undefined);
+                }
+                return { stopReason: stopReason === 'max_tokens' ? 'max_tokens' : 'end_turn' };
             } catch (error) {
                 if (abort.signal.aborted) return { stopReason: 'cancelled' };
                 const message = (error as Error)?.message ?? String(error);

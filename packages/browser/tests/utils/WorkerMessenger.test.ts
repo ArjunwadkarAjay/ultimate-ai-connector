@@ -130,4 +130,18 @@ describe('WorkerMessenger', () => {
         expect(id1).not.toBe(id2);
         expect(id1.length).toBeGreaterThan(10);
     });
+
+    it('never sends functions to the worker, and reports the worker\'s token counts to onFinish', async () => {
+        const onFinish = vi.fn();
+        const stream = messenger.generateStream('hi', { maxTokens: 5, onFinish, onProgress: () => undefined, signal: new AbortController().signal });
+        const next = stream.next();
+        const call = mockWorker.postMessage.mock.calls[0][0];
+        expect(call.payload.options).toEqual({ maxTokens: 5 });
+        expect(() => structuredClone(call)).not.toThrow();
+        mockWorker.onmessage({ data: { type: 'STREAM_TOKEN', id: call.id, payload: { token: 'yo' } } });
+        mockWorker.onmessage({ data: { type: 'STREAM_END', id: call.id, payload: { finish: { stopReason: 'end', usage: { inputTokens: 4, outputTokens: 1 } } } } });
+        expect((await next).value).toBe('yo');
+        expect((await stream.next()).done).toBe(true);
+        expect(onFinish).toHaveBeenCalledWith({ stopReason: 'end', usage: { inputTokens: 4, outputTokens: 1 } });
+    });
 });

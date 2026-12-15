@@ -681,3 +681,91 @@ describe('SmartModeEngine — agent wording', () => {
         expect(byok.engine.getResolvedConfig()!.warnings).toContain('Prompts go to your AI provider with your API key, from this computer.');
     });
 });
+
+describe('usage, context and model lists', () => {
+    it('reports estimated usage for engines that give no counts, and adds it up', async () => {
+        const { engine } = harness({ forceEngine: 'wasm' });
+        const onFinish = vi.fn();
+        const chunks: string[] = [];
+        for await (const chunk of engine.generateStream('hello there', { onFinish })) chunks.push(chunk);
+        expect(chunks.join('')).toBe('ahello there');
+        const info = onFinish.mock.calls[0][0];
+        expect(info).toMatchObject({ estimated: true, usage: { inputTokens: expect.any(Number), outputTokens: 3 } });
+        expect(info.context.usedTokens).toBe(info.usage.inputTokens + info.usage.outputTokens);
+        await engine.generate('x');
+        expect(engine.getUsage()).toMatchObject({ requests: 2, estimated: true });
+        expect(engine.getState().usage?.requests).toBe(2);
+        expect(engine.getState().lastTurn?.estimated).toBe(true);
+        engine.resetUsage();
+        expect(engine.getUsage().requests).toBe(0);
+    });
+
+    it('keeps the counts an engine reports, and the device model\'s context window', async () => {
+        const { engine, engines } = harness({ forceEngine: 'wasm', streaming: false });
+        await engine.initialize();
+        engines[0].generate.mockImplementation(async (_text: string, options: GenerateOptions) => {
+            options.onFinish?.({ stopReason: 'end', usage: { inputTokens: 10, outputTokens: 3, cachedInputTokens: 6 } });
+            return { content: 'ok', latency: 1, engine: 'wasm' as Engine };
+        });
+        const response = await engine.generate('x');
+        expect(response.usage).toEqual({ inputTokens: 10, outputTokens: 3, cachedInputTokens: 6 });
+        const window = engine.getContextWindow();
+        expect(window).toBeGreaterThan(0);
+        expect(engine.getState().lastTurn).toMatchObject({ stopReason: 'end', context: { usedTokens: 13, contextWindow: window } });
+        expect(engine.getUsage()).toMatchObject({ requests: 1, inputTokens: 10, outputTokens: 3, cachedInputTokens: 6, estimated: false });
+    });
+
+    it('lists the catalog\'s models on the device, nothing for an agent, and the key\'s models from the provider', async () => {
+        const device = harness({ platform: 'node' }).engine;
+        const models = await device.listModels();
+        expect(models.length).toBeGreaterThan(0);
+        expect(models[0]).toMatchObject({ id: expect.any(String), name: expect.any(String), contextWindow: expect.any(Number) });
+
+        const agent = harness({ forceEngine: 'acp', agent: { name: 'x' } }).engine;
+        expect(await agent.listModels()).toEqual([]);
+
+        const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: [{ id: 'claude-x', display_name: 'Claude X', max_input_tokens: 500000 }] }), { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+        try {
+            const key = harness({ forceEngine: 'http-api', apiConfig: { provider: 'anthropic', apiKey: 'k', modelName: 'claude-x' } }).engine;
+            expect(await key.listModels()).toEqual([{ id: 'claude-x', name: 'Claude X', contextWindow: 500000 }]);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('initialize({ forceEngine }) chooses the source that getSource(), the state and listModels() report', async () => {
+        const { engine } = harness({ apiConfig: { provider: 'openai', apiKey: 'k', modelName: 'gpt-x' } });
+        expect(engine.getSource().kind).toBe('device');
+        await engine.initialize({ forceEngine: 'http-api' });
+        expect(engine.getSource()).toMatchObject({ kind: 'key', provider: 'openai', model: 'gpt-x' });
+        expect(engine.getState().source).toMatchObject({ kind: 'key' });
+        await engine.use({ kind: 'device' }, { load: false });
+        expect(engine.getSource().kind).toBe('device');
+    });
+
+    it('a conversation keeps the turns, tracks the context and trims the oldest turns to fit', async () => {
+        const { engine } = harness({ forceEngine: 'wasm' });
+        const chat = engine.conversation({ systemPrompt: 'Be brief.', contextWindow: 1100 });
+        const statuses: number[] = [];
+        chat.subscribe(status => statuses.push(status.messages));
+        await chat.send('first');
+        const reply = await chat.send('second');
+        expect(reply.content).toBe('asecond');
+        expect(chat.messages.map(m => m.content)).toEqual(['first', 'afirst', 'second', 'asecond']);
+        const context = chat.getContext();
+        expect(context).toMatchObject({ messages: 4, contextWindow: 1100, estimated: true, trimmedMessages: 0 });
+        expect(context.totals.requests).toBe(2);
+        expect(context.fraction).toBeGreaterThan(0);
+        expect(statuses).toEqual([2, 4]);
+
+        // A long turn no longer fits next to the history: the oldest pairs go (1024 tokens are kept for the reply).
+        await chat.send('y'.repeat(240));
+        expect(chat.getContext().trimmedMessages).toBe(4);
+        expect(chat.messages[0].content).toBe('y'.repeat(240));
+
+        expect(chat.toJSON()).toEqual({ systemPrompt: 'Be brief.', messages: chat.messages });
+        chat.clear();
+        expect(chat.getContext()).toMatchObject({ messages: 0, trimmedMessages: 0, totals: { requests: 0 } });
+    });
+});

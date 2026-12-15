@@ -108,3 +108,10 @@
 @media (prefers-reduced-motion: reduce) {
     .uac-progress__bar { transition: none; }
 }
+
+/* Chat controls: model, effort, speed and context under the input */
+.uac-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85em; color: var(--uac-muted); }
+.uac-control select { font: inherit; padding: 0.15rem 0.35rem; }
+.uac-context { display: inline-flex; gap: 0.35rem; align-items: center; margin-inline-start: auto; }
+.uac-context meter { width: 4.5rem; }
+.uac-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

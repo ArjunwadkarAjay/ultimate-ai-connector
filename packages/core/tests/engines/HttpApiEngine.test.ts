@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anthropicMessages, ApiRequestError, geminiContents, HttpApiEngine, openAIMessages, readSse } from '../../src/engines/HttpApiEngine.js';
+import { anthropicMessages, listApiModels, ApiRequestError, geminiContents, HttpApiEngine, openAIMessages, readSse } from '../../src/engines/HttpApiEngine.js';
 import type { ApiConfig } from '../../src/engine.js';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -60,7 +60,7 @@ describe('HttpApiEngine initialization', () => {
     it('rejects unknown providers', async () => {
         const engine = await engineFor({ provider: 'mystery' as any });
         await expect(engine.generate('x', {})).rejects.toThrow('Unsupported provider: mystery');
-        await expect(collect(engine.generateStream('x', {}))).rejects.toThrow('Unsupported provider for streaming: mystery');
+        await expect(collect(engine.generateStream('x', {}))).rejects.toThrow('Unsupported provider: mystery');
     });
 });
 
@@ -81,7 +81,10 @@ describe('OpenAI-compatible providers', () => {
         expect(init.headers.Authorization).toBe('Bearer sk-test');
         expect(init.signal).toBe(controller.signal);
         const body = JSON.parse(init.body);
-        expect(body).toMatchObject({ model: 'model-x', temperature: 0, max_tokens: 10, stream: false });
+        expect(body).toMatchObject({ model: 'model-x', temperature: 0, stream: false });
+        // api.openai.com deprecated max_tokens; Grok and compatible servers still read it.
+        expect(body[provider === 'openai' ? 'max_completion_tokens' : 'max_tokens']).toBe(10);
+        expect(body[provider === 'openai' ? 'max_tokens' : 'max_completion_tokens']).toBeUndefined();
         expect(body.messages).toEqual([
             { role: 'system', content: 'Be brief.' }, { role: 'user', content: 'hi' }, { role: 'assistant', content: 'hello' },
             { role: 'system', content: 'Extra rule.' }, { role: 'user', content: 'next' },
@@ -333,5 +336,127 @@ describe('bring your own key: compatible servers, headers and browser calls', ()
             vi.unstubAllGlobals();
             vi.stubGlobal('fetch', fetchMock);
         }
+    });
+});
+
+describe('options common to the OpenAI and Anthropic formats', () => {
+    const schema = { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] };
+    const all = { effort: 'high' as const, speed: 'fast' as const, jsonSchema: { name: 'place', schema }, userId: 'user-hash', maxTokens: 300 };
+
+    it('maps effort, speed, JSON schema and the user id for OpenAI', async () => {
+        fetchMock.mockResolvedValue(json({ model: 'gpt-x-2026', choices: [{ message: { content: '{"city":"Paris"}' }, finish_reason: 'stop' }], usage: { prompt_tokens: 12, completion_tokens: 5, prompt_tokens_details: { cached_tokens: 8 } } }));
+        const engine = await engineFor({});
+        const onFinish = vi.fn();
+        const result = await engine.generate('Where?', { ...all, onFinish });
+        const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+        expect(body).toMatchObject({
+            reasoning_effort: 'high', service_tier: 'fast', safety_identifier: 'user-hash', max_completion_tokens: 300,
+            response_format: { type: 'json_schema', json_schema: { name: 'place', schema, strict: true } },
+        });
+        expect(result).toMatchObject({ stopReason: 'end', model: 'gpt-x-2026', usage: { inputTokens: 12, outputTokens: 5, cachedInputTokens: 8 } });
+        expect(onFinish).toHaveBeenCalledWith({ stopReason: 'end', model: 'gpt-x-2026', usage: { inputTokens: 12, outputTokens: 5, cachedInputTokens: 8 } });
+    });
+
+    it('sends `user` (not safety_identifier) to compatible servers, and leaves unset options out', async () => {
+        fetchMock.mockResolvedValue(json({ choices: [{ message: { content: 'ok' }, finish_reason: 'length' }] }));
+        const engine = await engineFor({ provider: 'openai-compatible', baseUrl: 'https://openrouter.ai/api/v1' });
+        expect((await engine.generate('x', { userId: 'u1', effort: 'low' })).stopReason).toBe('max_tokens');
+        const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+        expect(body).toMatchObject({ user: 'u1', reasoning_effort: 'low' });
+        expect(body).not.toHaveProperty('safety_identifier');
+        expect(body).not.toHaveProperty('service_tier');
+        expect(body).not.toHaveProperty('stream_options');
+    });
+
+    it('maps effort, speed, JSON schema and the user id for Anthropic, counting cached tokens in the prompt', async () => {
+        fetchMock.mockResolvedValue(json({ model: 'claude-x', content: [{ type: 'text', text: 'hi' }], stop_reason: 'max_tokens', usage: { input_tokens: 10, cache_read_input_tokens: 100, cache_creation_input_tokens: 5, output_tokens: 7 } }));
+        const engine = await engineFor({ provider: 'anthropic' });
+        const result = await engine.generate('Where?', { ...all, effort: 'minimal' });
+        const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+        expect(body).toMatchObject({ max_tokens: 300, speed: 'fast', metadata: { user_id: 'user-hash' }, output_config: { effort: 'low', format: { type: 'json_schema', schema } } });
+        expect(result).toMatchObject({ stopReason: 'max_tokens', model: 'claude-x', usage: { inputTokens: 115, outputTokens: 7, cachedInputTokens: 100, cacheWriteTokens: 5 } });
+    });
+
+    it('extraBody adds any provider field and wins over ours', async () => {
+        fetchMock.mockResolvedValue(json({ content: [{ type: 'text', text: 'hi' }] }));
+        const engine = await engineFor({ provider: 'anthropic' });
+        await engine.generate('x', { effort: 'high', extraBody: { thinking: { type: 'adaptive' }, max_tokens: 64000 } });
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ thinking: { type: 'adaptive' }, max_tokens: 64000, output_config: { effort: 'high' } });
+    });
+
+    it('reports usage and the stop reason after a stream (OpenAI asks for usage only when someone listens)', async () => {
+        fetchMock.mockResolvedValue(sse([
+            'data: {"model":"gpt-x","choices":[{"delta":{"content":"Hel"}}]}',
+            'data: {"choices":[{"delta":{"content":"lo"},"finish_reason":"stop"}]}',
+            'data: {"choices":[],"usage":{"prompt_tokens":3,"completion_tokens":2}}',
+            'data: [DONE]',
+        ]));
+        const engine = await engineFor({});
+        const onFinish = vi.fn();
+        expect(await collect(engine.generateStream('x', { onFinish }))).toEqual(['Hel', 'lo']);
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body).stream_options).toEqual({ include_usage: true });
+        expect(onFinish).toHaveBeenCalledWith({ model: 'gpt-x', stopReason: 'end', usage: { inputTokens: 3, outputTokens: 2 } });
+    });
+
+    it('reports usage and the stop reason after an Anthropic stream', async () => {
+        fetchMock.mockResolvedValue(sse([
+            'data: {"type":"message_start","message":{"model":"claude-x","usage":{"input_tokens":4,"cache_read_input_tokens":6,"output_tokens":1}}}',
+            'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hi"}}',
+            'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":9}}',
+        ]));
+        const engine = await engineFor({ provider: 'anthropic' });
+        const onFinish = vi.fn();
+        expect(await collect(engine.generateStream('x', { onFinish }))).toEqual(['Hi']);
+        expect(onFinish).toHaveBeenCalledWith({ model: 'claude-x', stopReason: 'end', usage: { inputTokens: 10, outputTokens: 9, cachedInputTokens: 6 } });
+    });
+
+    it('asks the Responses API for effort and structured output, and reads usage from response.completed', async () => {
+        fetchMock.mockResolvedValue(sse([
+            'data: {"type":"response.output_text.delta","delta":"ok"}',
+            'data: {"type":"response.completed","response":{"model":"gpt-r","usage":{"input_tokens":5,"output_tokens":1,"input_tokens_details":{"cached_tokens":2}}}}',
+        ]));
+        const engine = await engineFor({ provider: 'openai-responses' });
+        const result = await engine.generate('x', { effort: 'xhigh', jsonSchema: { schema } });
+        const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+        expect(body).toMatchObject({ reasoning: { effort: 'xhigh' }, text: { format: { type: 'json_schema', name: 'response', schema, strict: true } }, store: false });
+        expect(result).toMatchObject({ content: 'ok', stopReason: 'end', model: 'gpt-r', usage: { inputTokens: 5, outputTokens: 1, cachedInputTokens: 2 } });
+    });
+});
+
+describe('model lists', () => {
+    it('lists OpenAI models by id, and OpenRouter-style names and context lengths', async () => {
+        fetchMock.mockResolvedValueOnce(json({ data: [{ id: 'b-model' }, { id: 'a-model' }] }));
+        expect(await listApiModels({ provider: 'openai', apiKey: 'k' })).toEqual([{ id: 'a-model', name: 'a-model' }, { id: 'b-model', name: 'b-model' }]);
+        expect(fetchMock.mock.calls[0][0]).toBe('https://api.openai.com/v1/models');
+        expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer k');
+
+        fetchMock.mockResolvedValueOnce(json({ data: [{ id: 'x/y', name: 'X: Y', context_length: 128000, top_provider: { max_completion_tokens: 16000 } }] }));
+        expect(await listApiModels({ provider: 'openai-compatible', baseUrl: 'https://openrouter.ai/api/v1' })).toEqual([{ id: 'x/y', name: 'X: Y', contextWindow: 128000, maxOutputTokens: 16000 }]);
+    });
+
+    it('lists Anthropic models across pages with display names and limits', async () => {
+        fetchMock
+            .mockResolvedValueOnce(json({ data: [{ id: 'claude-a', display_name: 'Claude A', max_input_tokens: 1000000, max_tokens: 128000 }], has_more: true, last_id: 'claude-a' }))
+            .mockResolvedValueOnce(json({ data: [{ id: 'claude-b', display_name: 'Claude B' }], has_more: false }));
+        expect(await listApiModels({ provider: 'anthropic', apiKey: 'k' })).toEqual([
+            { id: 'claude-a', name: 'Claude A', contextWindow: 1000000, maxOutputTokens: 128000 }, { id: 'claude-b', name: 'Claude B' },
+        ]);
+        expect(fetchMock.mock.calls[1][0]).toBe('https://api.anthropic.com/v1/models?limit=1000&after_id=claude-a');
+        expect(fetchMock.mock.calls[1][1].headers['x-api-key']).toBe('k');
+    });
+
+    it('lists Gemini models that can generate text', async () => {
+        fetchMock.mockResolvedValueOnce(json({ models: [
+            { name: 'models/gemini-x', displayName: 'Gemini X', inputTokenLimit: 1048576, outputTokenLimit: 65536, supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/embedding-x', supportedGenerationMethods: ['embedContent'] },
+        ] }));
+        expect(await listApiModels({ provider: 'gemini', apiKey: 'k' })).toEqual([{ id: 'gemini-x', name: 'Gemini X', contextWindow: 1048576, maxOutputTokens: 65536 }]);
+    });
+
+    it('an initialized engine lists its own models and surfaces errors', async () => {
+        const engine = await engineFor({});
+        fetchMock.mockResolvedValueOnce(new Response('nope', { status: 401 }));
+        await expect(engine.listModels()).rejects.toThrow(/401/);
+        expect(engine.getApiConfig()).toEqual({ provider: 'openai', modelName: 'model-x' });
     });
 });

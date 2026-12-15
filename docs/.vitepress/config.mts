@@ -30,7 +30,7 @@ export default withMermaid(defineConfig({
         logo: '/logo.svg',
         siteTitle: 'ultimate-ai-connector',
         nav: [
-            { text: 'Guide', link: '/getting-started', activeMatch: '^/(getting-started|configuration|tiers|models|tasks|react|accounts|agents|storage)' },
+            { text: 'Guide', link: '/getting-started', activeMatch: '^/(getting-started|configuration|tiers|models|tasks|react|cloud-options|accounts|agents|storage)' },
             { text: 'Sign in with your account', link: '/accounts' },
             { text: 'API', link: '/api-reference' },
             { text: 'Architecture', link: '/adr/', activeMatch: '^/(adr|c4|user-flows|ears|terms)' },
@@ -56,6 +56,7 @@ export default withMermaid(defineConfig({
                     { text: 'Models & catalog', link: '/models' },
                     { text: 'Speech, vision, search & images', link: '/tasks' },
                     { text: 'React hooks & components', link: '/react' },
+                    { text: 'Cloud options, usage & context', link: '/cloud-options' },
                 ],
             },
             {

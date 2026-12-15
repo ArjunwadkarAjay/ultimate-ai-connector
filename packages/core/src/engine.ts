@@ -93,8 +93,35 @@ export interface InitializeOptions {
     webgpuFeatures?: string[];
     webgpuBufferSizeBytes?: number;
     onProgress?: (info: InitializeProgress) => void;
+    /** Context size in tokens for the wllama (WASM) and llama.cpp (Node) engines. */
     contextWindow?: number;
+    /** KV cache precision for the wllama (WASM) and llama.cpp (Node) engines: smaller saves memory. */
     kvCacheDtype?: 'f16' | 'q8_0' | 'q4_0';
+    /**
+     * KV cache size for WebLLM (WebGPU). WebLLM fixes the cache's precision when a model is
+     * compiled (q4f16 models keep it in f16, q4f32 in f32), so choose the model variant for that;
+     * its size is set here. Leave out to use the model's own settings.
+     */
+    webllmKvCache?: WebLLMKvCacheOptions;
+}
+
+export interface WebLLMKvCacheOptions {
+    /** Tokens the KV cache holds: the longest conversation (`context_window_size`). Larger takes more GPU memory. */
+    contextWindow?: number;
+    /** Keep only the last N tokens in the cache instead of a fixed window (`sliding_window_size`; set contextWindow to -1 with it). */
+    slidingWindow?: number;
+    /** With a sliding window, always keep the first N tokens (`attention_sink_size`). */
+    attentionSink?: number;
+}
+
+/** WebLLM's ChatOptions for a KV cache choice (only the fields that are set). */
+export function webllmChatOptions(kv: WebLLMKvCacheOptions | undefined): Record<string, number> | undefined {
+    if (!kv) return undefined;
+    const options: Record<string, number> = {};
+    if (kv.contextWindow !== undefined) options.context_window_size = kv.contextWindow;
+    if (kv.slidingWindow !== undefined) options.sliding_window_size = kv.slidingWindow;
+    if (kv.attentionSink !== undefined) options.attention_sink_size = kv.attentionSink;
+    return Object.keys(options).length ? options : undefined;
 }
 
 export interface WebGPUModelRecord {
@@ -148,6 +175,72 @@ export interface GenerateOptions {
     signal?: AbortSignal;
     sessionId?: string;
     useCache?: boolean;
+
+    // Cloud API options (bring your own key and signed-in accounts). Each maps to the field of
+    // the provider's own format; engines that run on the device ignore them.
+
+    /**
+     * How much the model reasons before it answers. OpenAI format: `reasoning_effort`
+     * (Responses: `reasoning.effort`); Anthropic format: `output_config.effort`, where 'none' and
+     * 'minimal' become 'low'. Only reasoning models accept it, and not every model takes every level.
+     */
+    effort?: ReasoningEffort;
+    /** 'fast' asks for the provider's fast mode: OpenAI `service_tier: 'fast'`, Anthropic `speed: 'fast'`. */
+    speed?: 'standard' | 'fast';
+    /** Reply with JSON that matches this schema (OpenAI `response_format` json_schema, Anthropic `output_config.format`). */
+    jsonSchema?: JsonSchemaFormat;
+    /** A stable, non-identifying id of your end user for the provider's abuse checks (OpenAI `safety_identifier`, Anthropic `metadata.user_id`). */
+    userId?: string;
+    /** Any other provider field, merged into the request body as-is, e.g. `{ service_tier: 'flex' }` or `{ thinking: { type: 'adaptive' } }`. */
+    extraBody?: Record<string, unknown>;
+    /** Called when a cloud reply has finished, streamed or not: tokens used and why it stopped. */
+    onFinish?: (info: FinishInfo) => void;
+}
+
+/** Reasoning levels across providers. OpenAI takes all of them; Anthropic takes low, medium, high, xhigh and max. */
+export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+export const REASONING_EFFORTS: readonly ReasoningEffort[] = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+
+export interface JsonSchemaFormat {
+    /** Name of the schema (OpenAI requires one; default 'response'). */
+    name?: string;
+    schema: Record<string, unknown>;
+    /** OpenAI strict mode (default true). */
+    strict?: boolean;
+}
+
+/** Why a reply ended: the providers' reasons in one vocabulary (other values are passed through). */
+export type StopReason = 'end' | 'max_tokens' | 'stop_sequence' | 'tool_use' | 'content_filter' | 'refusal' | (string & {});
+
+export interface TokenUsage {
+    /** Every prompt token of the request, cached ones included. */
+    inputTokens?: number;
+    outputTokens?: number;
+    /** Prompt tokens read from the provider's prompt cache (cheaper and faster). */
+    cachedInputTokens?: number;
+    /** Prompt tokens written to the prompt cache by this request (Anthropic). */
+    cacheWriteTokens?: number;
+}
+
+export interface FinishInfo {
+    stopReason?: StopReason;
+    usage?: TokenUsage;
+    /** The model that answered, as the provider reports it. */
+    model?: string;
+    /** True when `usage` is an estimate (about 4 characters a token) because the engine reports no counts. */
+    estimated?: boolean;
+    /** How full the conversation's context is, when the engine knows (ACP agents report it). */
+    context?: ContextFill;
+    /** What the session has cost so far, when the agent says (ACP `usage_update`). */
+    cost?: { amount: number; currency: string };
+}
+
+export interface ContextFill {
+    /** Tokens in the context now: the prompt plus the reply. */
+    usedTokens: number;
+    /** The model's context window, when known. */
+    contextWindow?: number;
 }
 
 export interface GenerateResponse {
@@ -156,6 +249,12 @@ export interface GenerateResponse {
     tokensPerSecond?: number;
     timeToFirstTokenMs?: number;
     engine: Engine;
+    /** Cloud APIs: why the reply ended ('max_tokens' means it was cut off). */
+    stopReason?: StopReason;
+    /** Cloud APIs: tokens used, as the provider reports them. */
+    usage?: TokenUsage;
+    /** Cloud APIs: the model that answered. */
+    model?: string;
 }
 
 /**

@@ -56,7 +56,7 @@ class WebGPUWorker extends BaseEngineWorker {
                 initProgressCallback: (report: any) => {
                     this.postProgress(id, report.progress, report.text, 'INIT_PROGRESS');
                 }
-            });
+            }, payload.chatOptions); // KV cache size (context_window_size, sliding_window_size, attention_sink_size)
         };
 
         const MAX_RETRIES = 3;
@@ -189,15 +189,22 @@ class WebGPUWorker extends BaseEngineWorker {
                 frequency_penalty: options.frequencyPenalty,
                 logit_bias: options.logitBias,
                 stop: options.stop,
+                seed: options.seed,
                 stream: true,
+                stream_options: { include_usage: true },
             });
 
             let fullContent = '';
+            let stopReason: string | undefined;
+            let usage: any;
             for await (const chunk of stream) {
                 // Check if aborted
                 if (streamAbortController.signal.aborted) {
                     break;
                 }
+                const reason = chunk.choices[0]?.finish_reason;
+                if (reason) stopReason = reason === 'stop' ? 'end' : reason === 'length' ? 'max_tokens' : reason;
+                if (chunk.usage) usage = chunk.usage;
 
                 const token = chunk.choices[0]?.delta?.content || '';
                 if (token) {
@@ -219,7 +226,11 @@ class WebGPUWorker extends BaseEngineWorker {
                 this.sessions.set(options.sessionId, sessionHistory);
             }
 
-            this.postStreamEnd(id);
+            this.postStreamEnd(id, usage || stopReason ? {
+                ...(stopReason ? { stopReason } : {}),
+                ...(usage ? { usage: { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens } } : {}),
+                model: this.modelId,
+            } : undefined);
         } finally {
             this.abortControllers.delete(id);
         }

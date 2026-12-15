@@ -94,7 +94,8 @@ export abstract class BaseEngineWorker {
         this.ctx.postMessage({ type: 'STREAM_TOKEN', id, payload: { token } });
     }
 
-    protected postStreamEnd(id: string): void {
-        this.ctx.postMessage({ type: 'STREAM_END', id });
+    /** End of a stream; `finish` carries the engine's token counts and stop reason when it has them. */
+    protected postStreamEnd(id: string, finish?: unknown): void {
+        this.ctx.postMessage({ type: 'STREAM_END', id, ...(finish ? { payload: { finish } } : {}) });
     }
 }
