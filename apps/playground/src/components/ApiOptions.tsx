@@ -89,7 +89,7 @@ export function ApiOptionsPanel({ value, onChange, engine }: { value: ApiOptions
                 <p className="text-[10px] text-muted-foreground">Cloud options apply to API keys, accounts and agents; on-device engines ignore them.</p>
                 <div className="grid grid-cols-2 gap-2">
                     <label className="space-y-1.5">
-                        <span className={label}>Reasoning effort</span>
+                        <span className={label}>Effort</span>
                         <select aria-label="Reasoning effort" className={select} value={value.effort ?? ''} onChange={e => set({ effort: (e.target.value || undefined) as ReasoningEffort | undefined })}>
                             <option value="">Model default</option>
                             {REASONING_EFFORTS.map(level => <option key={level} value={level}>{level}</option>)}
@@ -104,7 +104,7 @@ export function ApiOptionsPanel({ value, onChange, engine }: { value: ApiOptions
                     </label>
                 </div>
                 <label className="block space-y-1.5">
-                    <span className={label}>JSON schema (structured output)</span>
+                    <span className={label}>JSON schema output</span>
                     <textarea aria-label="JSON schema" rows={3} className={area} placeholder='{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"]}' value={value.jsonSchema ?? ''} onChange={e => set({ jsonSchema: e.target.value })} />
                     {schemaBad ? <span className="text-[10px] text-red-500">Not a JSON object: not sent.</span> : null}
                 </label>
