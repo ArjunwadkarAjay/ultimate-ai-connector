@@ -33,6 +33,7 @@ let planConfig: any = null;
 let lastDone: { words: number; seconds: number; segments: number; took: number } | null = null;
 
 function renderPlan() {
+    plan.classList.toggle('loading', !planConfig);
     if (!planConfig) return void (plan.textContent = t('checking'));
     const c = planConfig;
     plan.textContent = t('plan', { model: c.model.name, device: t(c.device === 'webgpu' ? 'gpu' : 'cpu'), mb: c.downloadMB, langs: t(c.model.languages === 'en' ? 'englishOnly' : 'multilingual') });
@@ -45,9 +46,10 @@ function renderStats() {
 const recordLabel = () => t(recorder ? 'stop' : 'record');
 onLanguage(() => { renderPlan(); renderStats(); recordButton.textContent = recordLabel(); });
 
-function setStatus(text: string, kind: '' | 'error' | 'ok' = '') {
+/** 'busy' shows a spinner before the text while work is running. */
+function setStatus(text: string, kind: '' | 'error' | 'ok' | 'busy' = '') {
     status.textContent = text;
-    status.className = kind || 'muted';
+    status.className = kind === 'busy' ? 'muted loading' : kind || 'muted';
 }
 
 function setBusy(value: boolean) {
@@ -66,7 +68,7 @@ worker.onmessage = (event: MessageEvent) => {
     } else if (message.type === 'progress') {
         progress.hidden = false;
         progress.value = message.progress;
-        setStatus(message.text);
+        setStatus(message.text, 'busy');
     } else if (message.type === 'done') {
         const { text, chunks, durationSeconds } = message.result;
         const segments: Segment[] = chunks ?? [{ text, timestamp: [0, durationSeconds] }];
@@ -92,12 +94,12 @@ worker.onmessage = (event: MessageEvent) => {
 
 async function transcribe(audio: Blob) {
     setBusy(true);
-    setStatus(t('decoding'));
+    setStatus(t('decoding'), 'busy');
     try {
         // Decode and resample to 16 kHz mono here: Web Audio decoding is not available in workers.
         const samples = await toSamples(audio, 16000);
         if (samples.length < 1600) throw new Error(t('tooShort'));
-        setStatus(t('transcribing'));
+        setStatus(t('transcribing'), 'busy');
         worker.postMessage(
             { type: 'transcribe', model: modelSelect.value || undefined, samples, language: languageSelect.value || undefined, translate: translate.checked, askDownloads: askDownloads() },
             [samples.buffer],

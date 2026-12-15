@@ -1,10 +1,10 @@
-import { SmartModeEngine, SmartEngineOptions, AbstractInferenceEngine, Engine, HttpApiEngine } from '@ultimate-ai-connector/core';
+import { SmartModeEngine, SmartEngineOptions, AbstractInferenceEngine, Engine, HttpApiEngine, OAuthPkceProvider, getAccountProvider } from '@ultimate-ai-connector/core';
 import { BrowserCapabilitiesDetector } from './utils/BrowserCapabilitiesDetector.js';
 import { WebGPUEngine } from './engines/WebGPUEngine.js';
 import { WASMEngine } from './engines/WASMEngine.js';
 import { NativeEngine } from './engines/NativeEngine.js';
 import { AcpBridgeEngine } from './engines/AcpBridgeEngine.js';
-import { AccountBrowserEngine, handleSignInCallback, LocalStorageAccountStore } from './engines/AccountBrowserEngine.js';
+import { AccountBrowserEngine, handleSignInCallback, LocalStorageAccountStore, reserveSignInWindow } from './engines/AccountBrowserEngine.js';
 
 /** "Always allow model downloads on this site", kept in localStorage when there is one. */
 function defaultConsentStore() {
@@ -57,5 +57,13 @@ export class BrowserEngine extends SmartModeEngine {
         });
         // A sign-in popup that came back to this page hands its answer to the page that opened it.
         if (options.forceEngine === 'account' || options.account) handleSignInCallback();
+    }
+
+    /** Opens the sign-in window now, in the click, for providers that sign in through one (OpenRouter). */
+    override prepareSignIn(provider?: string): () => void {
+        const source = this.getSource();
+        const name = provider ?? (source.kind === 'account' ? source.provider : undefined);
+        const chosen = name ? getAccountProvider(name) : undefined;
+        return chosen instanceof OAuthPkceProvider ? reserveSignInWindow() : () => undefined;
     }
 }

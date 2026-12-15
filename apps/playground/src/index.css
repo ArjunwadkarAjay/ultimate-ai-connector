@@ -2,57 +2,69 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Colours are HSL triplets. Teal is the default (same as the docs site); <html data-theme> picks another
+   accent and <html class="dark"> switches to dark (set from the Appearance control in the header). */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
+    --background: 180 20% 98%;
+    --foreground: 188 30% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 188 30% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    /* Electric Indigo (#6366f1) */
-    --primary: 238 81% 67%;
+    --popover-foreground: 188 30% 10%;
+    --primary: 175 77% 26%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 84.2% 60.2%;
+    --secondary: 180 18% 94%;
+    --secondary-foreground: 188 30% 10%;
+    --muted: 180 18% 94%;
+    --muted-foreground: 187 12% 38%;
+    --accent: 175 40% 90%;
+    --accent-foreground: 188 30% 10%;
+    --destructive: 0 72% 46%;
     --destructive-foreground: 0 0% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 238 81% 67%;
-    --radius: 0.5rem;
+    --border: 183 18% 86%;
+    --input: 183 18% 86%;
+    --ring: 175 77% 26%;
+    --radius: 0.625rem;
   }
 
   .dark {
-    /* Slate Gray (#0f172a) for background */
-    --background: 222 47% 11%;
-    --foreground: 0 0% 98%;
-    /* Slightly lighter slate (#1e293b) for cards */
-    --card: 215 32% 17%;
-    --card-foreground: 0 0% 98%;
-    --popover: 215 32% 17%;
-    --popover-foreground: 0 0% 98%;
-    /* Electric Indigo (#6366f1) for primary accents */
-    --primary: 238 81% 67%;
-    --primary-foreground: 0 0% 100%;
-    /* Muted slate for secondary elements */
-    --secondary: 215 25% 27%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 215 25% 27%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 238 81% 67%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 62.8% 30.6%;
+    --background: 190 24% 7%;
+    --foreground: 170 20% 94%;
+    --card: 190 22% 10%;
+    --card-foreground: 170 20% 94%;
+    --popover: 190 22% 11%;
+    --popover-foreground: 170 20% 94%;
+    --primary: 172 66% 50%;
+    --primary-foreground: 175 80% 8%;
+    --secondary: 190 18% 16%;
+    --secondary-foreground: 170 20% 94%;
+    --muted: 190 18% 16%;
+    --muted-foreground: 175 12% 66%;
+    --accent: 175 35% 18%;
+    --accent-foreground: 170 20% 94%;
+    --destructive: 0 70% 52%;
     --destructive-foreground: 0 0% 98%;
-    /* Border colors blending with slate */
-    --border: 215 32% 25%;
-    --input: 215 32% 25%;
-    --ring: 238 81% 67%;
+    --border: 190 16% 20%;
+    --input: 190 16% 20%;
+    --ring: 172 66% 50%;
   }
+
+  [data-theme=blue]  { --primary: 224 76% 48%; --ring: 224 76% 48%; }
+  [data-theme=green] { --primary: 142 72% 29%; --ring: 142 72% 29%; }
+  [data-theme=amber] { --primary: 26 90% 37%;  --ring: 26 90% 37%; }
+  [data-theme=rose]  { --primary: 336 80% 42%; --ring: 336 80% 42%; }
+  [data-theme=slate] { --primary: 215 19% 35%; --ring: 215 19% 35%; }
+  .dark[data-theme=blue]  { --primary: 224 100% 74%; --ring: 224 100% 74%; --accent: 224 35% 20%; }
+  .dark[data-theme=green] { --primary: 142 69% 58%;  --ring: 142 69% 58%;  --accent: 142 30% 18%; }
+  .dark[data-theme=amber] { --primary: 43 96% 56%;   --ring: 43 96% 56%;   --accent: 40 35% 18%; }
+  .dark[data-theme=rose]  { --primary: 340 92% 72%;  --ring: 340 92% 72%;  --accent: 340 30% 20%; }
+  .dark[data-theme=slate] { --primary: 215 25% 70%;  --ring: 215 25% 70%;  --accent: 215 18% 20%; }
+  [data-theme=blue]:not(.dark) { --accent: 224 60% 94%; }
+  [data-theme=green]:not(.dark) { --accent: 142 40% 92%; }
+  [data-theme=amber]:not(.dark) { --accent: 40 70% 92%; }
+  [data-theme=rose]:not(.dark) { --accent: 336 60% 94%; }
+  [data-theme=slate]:not(.dark) { --accent: 215 20% 92%; }
 }
 
 @layer base {
@@ -62,12 +74,19 @@
 
   body {
     @apply bg-background text-foreground h-screen w-screen overflow-hidden;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans JP", "Noto Sans SC", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
+
+  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
 }
 
 @layer utilities {
   .glass-panel {
     @apply bg-white/50 dark:bg-black/50 backdrop-blur-md border border-white/20 dark:border-white/10;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

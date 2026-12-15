@@ -12,7 +12,7 @@
       <header class="hero">
         <span class="badge" data-i18n="badge">Runs on your device · nothing is uploaded</span>
         <h1 data-i18n="title">Voice to text</h1>
-        <p class="lead" data-i18n="lead">Record or upload audio and get a transcript and subtitles, made by a speech model running right in your browser.</p>
+        <p class="lead" data-i18n="lead">Record or upload audio and get a transcript and subtitles, right in your browser.</p>
         <div class="pills"><span class="pill">Whisper &amp; Moonshine</span><span class="pill" data-i18n="pillTranslate">Translate to English</span><span class="pill" data-i18n="pillSrt">.srt subtitles</span></div>
       </header>
 
@@ -29,7 +29,7 @@
       <section class="card">
         <h2><span class="step">2</span> <span data-i18n="step2">Options</span></h2>
         <div class="row">
-          <label class="field"><span data-i18n="model">Model</span>
+          <label class="field"><span><span data-i18n="model">Model</span> <span class="tip" data-i18n-tip="modelTip"></span></span>
             <select id="model" data-testid="model">
               <option value="" data-i18n="auto">Auto (best for this device)</option>
               <option value="whisper-tiny" data-i18n="tiny">Whisper Tiny (45 MB, fastest)</option>
@@ -46,7 +46,7 @@
             </select>
           </label>
           <label class="check"><input id="translate" type="checkbox" /> <span data-i18n="translate">Translate to English</span></label>
-          <label class="check"><input id="ask-downloads" type="checkbox" data-testid="ask-downloads" /> <span data-i18n="askDownloads">Ask before downloading models</span></label>
+          <label class="check"><input id="ask-downloads" type="checkbox" data-testid="ask-downloads" /> <span data-i18n="askDownloads">Ask before downloading models</span> <span class="tip" data-i18n-tip="askDownloadsTip"></span></label>
         </div>
         <p id="plan" class="muted" data-testid="plan">Checking your device…</p>
         <progress id="progress" max="1" value="0" hidden></progress>

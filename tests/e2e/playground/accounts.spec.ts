@@ -25,6 +25,51 @@ async function chat(page: Page, text: string) {
     await input.press('Enter');
 }
 
+/** Record whether each window.open ran inside a click handler (window.event is set only while an event is dispatched), as Safari requires. */
+async function watchPopupTiming(page: Page) {
+    await page.addInitScript(() => {
+        const open = window.open.bind(window);
+        (window as any).__opens = [];
+        window.open = (...args: Parameters<typeof window.open>) => {
+            (window as any).__opens.push((window as any).event?.type ?? 'outside-event');
+            return open(...args);
+        };
+    });
+}
+
+/** OpenRouter's consent page, approved at once, and its API. */
+async function mockOpenRouter(page: Page) {
+    await page.context().route('https://openrouter.ai/auth?**', route => route.fulfill({
+        contentType: 'text/html',
+        body: `<script>const u = new URL(location.href); location.replace(u.searchParams.get('callback_url') + '?code=e2e-code&state=' + u.searchParams.get('state'));</script>`,
+    }));
+    await page.context().route('https://openrouter.ai/api/v1/auth/keys', route => route.fulfill({ status: 200, headers: CORS, json: { key: 'sk-or-e2e', user_id: 'user_e2e' } }));
+}
+
+test.describe('sign-in window opens inside the click (Safari blocks it otherwise)', () => {
+    test('from the sidebar', async ({ page }) => {
+        await watchPopupTiming(page);
+        await mockOpenRouter(page);
+        await chooseAccount(page, 'openrouter');
+        const popup = page.waitForEvent('popup');
+        await page.getByTestId('connect-area').getByRole('button', { name: 'Continue with OpenRouter' }).click();
+        await (await popup).waitForEvent('close');
+        await expect(page.getByText(/Connected: account:openrouter/).first()).toBeVisible();
+        expect(await page.evaluate(() => (window as any).__opens)).toEqual(['click']);
+    });
+
+    test('from the sign-in panel in the chat', async ({ page }) => {
+        await watchPopupTiming(page);
+        await mockOpenRouter(page);
+        await page.goto('/');
+        const popup = page.waitForEvent('popup');
+        await page.getByTestId('chat-sign-in').getByRole('button', { name: /Continue with OpenRouter/ }).click();
+        await (await popup).waitForEvent('close');
+        await expect(page.getByTestId('chat-sign-in')).toHaveCount(0);
+        expect(await page.evaluate(() => (window as any).__opens)).toEqual(['click']);
+    });
+});
+
 test.describe('sign in with your account', () => {
     test('OpenRouter: one-click sign-in in a popup, then chats on the user\'s credits', async ({ page }) => {
         let exchanged: any;
@@ -49,7 +94,7 @@ test.describe('sign in with your account', () => {
         await chooseAccount(page, 'openrouter');
         await expect(page.getByTestId('account-setup')).toContainText('Nothing to register');
         const popup = page.waitForEvent('popup');
-        await page.getByRole('button', { name: 'Continue with OpenRouter' }).click();
+        await page.getByTestId('connect-area').getByRole('button', { name: 'Continue with OpenRouter' }).click();
         await (await popup).waitForEvent('close');
         await expect(page.getByText(/Connected: account:openrouter/).first()).toBeVisible();
         expect(exchanged).toMatchObject({ code: 'e2e-code', code_challenge_method: 'S256' });
@@ -64,7 +109,7 @@ test.describe('sign in with your account', () => {
         await chooseAccount(page, 'openrouter');
         let popups = 0;
         page.on('popup', () => popups++);
-        await page.getByRole('button', { name: 'Continue with OpenRouter' }).click();
+        await page.getByTestId('connect-area').getByRole('button', { name: 'Continue with OpenRouter' }).click();
         await expect(page.getByText(/Connected: account:openrouter/).first()).toBeVisible();
         expect(popups).toBe(0);
 
@@ -93,7 +138,7 @@ test.describe('sign in with your account', () => {
             };`,
         }));
         await chooseAccount(page, 'puter');
-        await page.getByRole('button', { name: 'Continue with Puter' }).click();
+        await page.getByTestId('connect-area').getByRole('button', { name: 'Continue with Puter' }).click();
         await expect(page.getByText(/Connected: account:puter/).first()).toBeVisible();
         await chat(page, 'hi');
         await expect(page.getByText('Hello from Puter')).toBeVisible();
@@ -124,7 +169,7 @@ test.describe('sign in with your account', () => {
             await expect(page.getByTestId('account-bridge')).toContainText('npx @ultimate-ai-connector/bridge login chatgpt');
             await page.getByTestId('account-pairing').fill('E2E2-TEST');
             await page.getByTestId('account-bridge-url').fill('ws://127.0.0.1:7462');
-            await page.getByRole('button', { name: 'Continue with ChatGPT' }).click();
+            await page.getByTestId('connect-area').getByRole('button', { name: 'Continue with ChatGPT' }).click();
             await expect(page.getByText(/Connected: account:chatgpt/).first()).toBeVisible({ timeout: 20_000 });
             await expect(page.getByTestId('account-sign-out')).toHaveText('Sign out (plan-user@example.com)');
             await chat(page, 'hello plan');

@@ -12,7 +12,7 @@
       <header class="hero">
         <span class="badge" data-i18n="badge">Runs on your device · nothing is uploaded</span>
         <h1 data-i18n="title">Photo upscaler</h1>
-        <p class="lead" data-i18n="lead">Make photos sharper and 2× or 4× larger with an AI super-resolution model that runs right here in your browser.</p>
+        <p class="lead" data-i18n="lead">Make photos sharper and 2× or 4× larger, right in your browser.</p>
         <div class="pills"><span class="pill">Swin2SR</span><span class="pill" data-i18n="pillGpu">WebGPU or CPU</span><span class="pill" data-i18n="pillPrivate">Private by design</span></div>
       </header>
 
@@ -29,7 +29,7 @@
       <section class="card">
         <h2><span class="step">2</span> <span data-i18n="step2">Upscale</span></h2>
         <div class="row">
-          <label class="field"><span data-i18n="model">Model</span>
+          <label class="field"><span><span data-i18n="model">Model</span> <span class="tip" data-i18n-tip="modelTip"></span></span>
             <select id="model" data-testid="model">
               <option value="" data-i18n="auto">Auto (best for this device)</option>
               <option value="swin2sr-lightweight-x2" data-i18n="fast2">Fast ×2 (6 MB)</option>
@@ -37,7 +37,7 @@
               <option value="swin2sr-realworld-x4" data-i18n="photos4">Photos ×4 (20 MB)</option>
             </select>
           </label>
-          <label class="check"><input id="ask-downloads" type="checkbox" data-testid="ask-downloads" /> <span data-i18n="askDownloads">Ask before downloading models</span></label>
+          <label class="check"><input id="ask-downloads" type="checkbox" data-testid="ask-downloads" /> <span data-i18n="askDownloads">Ask before downloading models</span> <span class="tip" data-i18n-tip="askDownloadsTip"></span></label>
           <button id="run" class="primary" disabled data-testid="run" data-i18n="run">✨ Upscale</button>
           <a id="download" class="button" hidden download="upscaled.png" data-testid="download" data-i18n="download">⬇ Download PNG</a>
         </div>

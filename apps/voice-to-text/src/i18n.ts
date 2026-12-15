@@ -2,7 +2,7 @@ import type { Dictionaries } from '../../shared/prefs';
 
 export const dict: Dictionaries = {
     en: {
-        title: 'Voice to text', lead: 'Record or upload audio and get a transcript and subtitles, made by a speech model running right in your browser.',
+        title: 'Voice to text', lead: 'Record or upload audio and get a transcript and subtitles, right in your browser.',
         pillTranslate: 'Translate to English', pillSrt: '.srt subtitles', step1: 'Add audio', record: '● Record', stop: '■ Stop', upload: '📁 Upload audio or video',
         step2: 'Options', model: 'Model', auto: 'Auto (best for this device)', tiny: 'Whisper Tiny (45 MB, fastest)', base: 'Whisper Base (80 MB)', small: 'Whisper Small (260 MB, most accurate)', moonshine: 'Moonshine Base (English only, fast)',
         language: 'Language', detect: 'Detect automatically', translate: 'Translate to English', checking: 'Checking your device…',
@@ -13,7 +13,7 @@ export const dict: Dictionaries = {
         footer: 'Built with <a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> · Whisper (MIT) / Moonshine (MIT) via transformers.js · Models download once and are cached on this site only.',
     },
     es: {
-        title: 'Voz a texto', lead: 'Graba o sube audio y obtén una transcripción y subtítulos, generados por un modelo de voz que se ejecuta en tu navegador.',
+        title: 'Voz a texto', lead: 'Graba o sube audio y obtén la transcripción y subtítulos, en tu navegador.',
         pillTranslate: 'Traducir al inglés', pillSrt: 'Subtítulos .srt', step1: 'Añadir audio', record: '● Grabar', stop: '■ Detener', upload: '📁 Subir audio o vídeo',
         step2: 'Opciones', model: 'Modelo', auto: 'Auto (el mejor para este dispositivo)', tiny: 'Whisper Tiny (45 MB, el más rápido)', base: 'Whisper Base (80 MB)', small: 'Whisper Small (260 MB, el más preciso)', moonshine: 'Moonshine Base (solo inglés, rápido)',
         language: 'Idioma', detect: 'Detectar automáticamente', translate: 'Traducir al inglés', checking: 'Comprobando tu dispositivo…',
@@ -24,7 +24,7 @@ export const dict: Dictionaries = {
         footer: 'Hecho con <a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> · Whisper (MIT) / Moonshine (MIT) vía transformers.js · Los modelos se descargan una vez y se guardan solo en este sitio.',
     },
     fr: {
-        title: 'Voix en texte', lead: 'Enregistrez ou importez un audio et obtenez une transcription et des sous-titres, produits par un modèle vocal exécuté dans votre navigateur.',
+        title: 'Voix en texte', lead: 'Enregistrez ou importez un audio : transcription et sous-titres, dans votre navigateur.',
         pillTranslate: 'Traduire en anglais', pillSrt: 'Sous-titres .srt', step1: 'Ajouter de l’audio', record: '● Enregistrer', stop: '■ Arrêter', upload: '📁 Importer un audio ou une vidéo',
         step2: 'Options', model: 'Modèle', auto: 'Auto (le meilleur pour cet appareil)', tiny: 'Whisper Tiny (45 Mo, le plus rapide)', base: 'Whisper Base (80 Mo)', small: 'Whisper Small (260 Mo, le plus précis)', moonshine: 'Moonshine Base (anglais uniquement, rapide)',
         language: 'Langue', detect: 'Détection automatique', translate: 'Traduire en anglais', checking: 'Analyse de votre appareil…',
@@ -35,7 +35,7 @@ export const dict: Dictionaries = {
         footer: 'Créé avec <a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> · Whisper (MIT) / Moonshine (MIT) via transformers.js · Les modèles se téléchargent une fois et restent sur ce site uniquement.',
     },
     de: {
-        title: 'Sprache zu Text', lead: 'Audio aufnehmen oder hochladen und Transkript samt Untertiteln erhalten – erstellt von einem Sprachmodell, das direkt in deinem Browser läuft.',
+        title: 'Sprache zu Text', lead: 'Audio aufnehmen oder hochladen: Transkript und Untertitel, direkt im Browser.',
         pillTranslate: 'Ins Englische übersetzen', pillSrt: '.srt-Untertitel', step1: 'Audio hinzufügen', record: '● Aufnehmen', stop: '■ Stopp', upload: '📁 Audio oder Video hochladen',
         step2: 'Optionen', model: 'Modell', auto: 'Auto (das Beste für dieses Gerät)', tiny: 'Whisper Tiny (45 MB, am schnellsten)', base: 'Whisper Base (80 MB)', small: 'Whisper Small (260 MB, am genauesten)', moonshine: 'Moonshine Base (nur Englisch, schnell)',
         language: 'Sprache', detect: 'Automatisch erkennen', translate: 'Ins Englische übersetzen', checking: 'Gerät wird geprüft…',
@@ -46,7 +46,7 @@ export const dict: Dictionaries = {
         footer: 'Erstellt mit <a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> · Whisper (MIT) / Moonshine (MIT) über transformers.js · Modelle werden einmal geladen und nur auf dieser Seite gespeichert.',
     },
     hi: {
-        title: 'आवाज़ से टेक्स्ट', lead: 'ऑडियो रिकॉर्ड या अपलोड करें और ट्रांसक्रिप्ट व सबटाइटल पाएँ, जो सीधे आपके ब्राउज़र में चलने वाले स्पीच मॉडल से बनते हैं।',
+        title: 'आवाज़ से टेक्स्ट', lead: 'ऑडियो रिकॉर्ड या अपलोड करें, और ट्रांसक्रिप्ट व सबटाइटल पाएँ, सीधे ब्राउज़र में।',
         pillTranslate: 'अंग्रेज़ी में अनुवाद', pillSrt: '.srt सबटाइटल', step1: 'ऑडियो जोड़ें', record: '● रिकॉर्ड करें', stop: '■ रोकें', upload: '📁 ऑडियो या वीडियो अपलोड करें',
         step2: 'विकल्प', model: 'मॉडल', auto: 'ऑटो (इस डिवाइस के लिए सर्वश्रेष्ठ)', tiny: 'Whisper Tiny (45 MB, सबसे तेज़)', base: 'Whisper Base (80 MB)', small: 'Whisper Small (260 MB, सबसे सटीक)', moonshine: 'Moonshine Base (सिर्फ़ अंग्रेज़ी, तेज़)',
         language: 'भाषा', detect: 'अपने-आप पहचानें', translate: 'अंग्रेज़ी में अनुवाद करें', checking: 'आपका डिवाइस जाँचा जा रहा है…',
@@ -57,7 +57,7 @@ export const dict: Dictionaries = {
         footer: '<a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> से बना · transformers.js के ज़रिए Whisper (MIT) / Moonshine (MIT) · मॉडल एक बार डाउनलोड होते हैं और केवल इसी साइट पर सहेजे जाते हैं।',
     },
     mr: {
-        title: 'आवाजातून मजकूर', lead: 'ऑडिओ रेकॉर्ड किंवा अपलोड करा आणि थेट तुमच्या ब्राउझरमध्ये चालणाऱ्या स्पीच मॉडेलने बनवलेला ट्रान्सक्रिप्ट व सबटायटल मिळवा.',
+        title: 'आवाजातून मजकूर', lead: 'ऑडिओ रेकॉर्ड किंवा अपलोड करा, आणि ट्रान्सक्रिप्ट व सबटायटल मिळवा, थेट ब्राउझरमध्ये.',
         pillTranslate: 'इंग्रजीत भाषांतर', pillSrt: '.srt सबटायटल', step1: 'ऑडिओ जोडा', record: '● रेकॉर्ड करा', stop: '■ थांबवा', upload: '📁 ऑडिओ किंवा व्हिडिओ अपलोड करा',
         step2: 'पर्याय', model: 'मॉडेल', auto: 'ऑटो (या डिव्हाइससाठी सर्वोत्तम)', tiny: 'Whisper Tiny (45 MB, सर्वात जलद)', base: 'Whisper Base (80 MB)', small: 'Whisper Small (260 MB, सर्वात अचूक)', moonshine: 'Moonshine Base (फक्त इंग्रजी, जलद)',
         language: 'भाषा', detect: 'आपोआप ओळखा', translate: 'इंग्रजीत भाषांतर करा', checking: 'तुमचे डिव्हाइस तपासत आहे…',
@@ -68,7 +68,7 @@ export const dict: Dictionaries = {
         footer: '<a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> ने बनवले · transformers.js द्वारे Whisper (MIT) / Moonshine (MIT) · मॉडेल एकदाच डाउनलोड होतात आणि फक्त याच साइटवर साठवले जातात.',
     },
     ja: {
-        title: '音声文字起こし', lead: '音声を録音またはアップロードすると、ブラウザ上で動く音声モデルが文字起こしと字幕を作成します。',
+        title: '音声文字起こし', lead: '録音またはアップロードした音声から、文字起こしと字幕をブラウザ内で作成。',
         pillTranslate: '英語に翻訳', pillSrt: '.srt 字幕', step1: '音声を追加', record: '● 録音', stop: '■ 停止', upload: '📁 音声・動画をアップロード',
         step2: 'オプション', model: 'モデル', auto: '自動（このデバイスに最適）', tiny: 'Whisper Tiny（45 MB、最速）', base: 'Whisper Base（80 MB）', small: 'Whisper Small（260 MB、最高精度）', moonshine: 'Moonshine Base（英語のみ、高速）',
         language: '言語', detect: '自動検出', translate: '英語に翻訳', checking: 'デバイスを確認しています…',
@@ -79,7 +79,7 @@ export const dict: Dictionaries = {
         footer: '<a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> で構築 · transformers.js 経由の Whisper（MIT）/ Moonshine（MIT） · モデルは一度だけダウンロードされ、このサイトにのみ保存されます。',
     },
     zh: {
-        title: '语音转文字', lead: '录音或上传音频，即可获得转写文本和字幕，由在浏览器中运行的语音模型生成。',
+        title: '语音转文字', lead: '录音或上传音频，在浏览器中直接获得文字稿和字幕。',
         pillTranslate: '翻译成英语', pillSrt: '.srt 字幕', step1: '添加音频', record: '● 录音', stop: '■ 停止', upload: '📁 上传音频或视频',
         step2: '选项', model: '模型', auto: '自动（最适合此设备）', tiny: 'Whisper Tiny（45 MB，最快）', base: 'Whisper Base（80 MB）', small: 'Whisper Small（260 MB，最准确）', moonshine: 'Moonshine Base（仅英语，快速）',
         language: '语言', detect: '自动检测', translate: '翻译成英语', checking: '正在检查你的设备…',
