@@ -62,6 +62,32 @@ describe('ultimate-ai-connector as an ACP agent', () => {
         expect(calls[0].system).toBe('Be kind.');
     });
 
+    it('offers session settings, applies them to later prompts and shares model choices across sessions', async () => {
+        const { engine, calls } = fakeEngine();
+        const chosen: Array<[string, string | boolean]> = [];
+        const optionsSeen: any[] = [];
+        const wrapped: AgentEngine = { ...engine, generateStream: (text, options) => { optionsSeen.push(options); return engine.generateStream(text, options); } };
+        const { result } = await talk(wrapped, async ctx => {
+            const first = await ctx.request(acp.methods.agent.session.new, { cwd: '/work', mcpServers: [] });
+            const second = await ctx.request(acp.methods.agent.session.new, { cwd: '/work', mcpServers: [] });
+            const ids = first.configOptions.map((o: any) => o.id);
+            const set = (sessionId: string, configId: string, value: string) => ctx.request(acp.methods.agent.session.setConfigOption, { sessionId, configId, value });
+            const afterModel = await set(first.sessionId, 'model', first.configOptions[0].options[1].value);
+            await set(first.sessionId, 'response-length', 'detailed');
+            await set(first.sessionId, 'creativity', 'focused');
+            await expect(set(first.sessionId, 'creativity', 'nope')).rejects.toBeTruthy();
+            await expect(set('missing', 'creativity', 'focused')).rejects.toBeTruthy();
+            const secondOptions = await set(second.sessionId, 'creativity', 'balanced');
+            await ctx.request(acp.methods.agent.session.prompt, { sessionId: first.sessionId, prompt: [{ type: 'text', text: 'hi' }] });
+            return { ids, modelAfter: afterModel.configOptions.find((o: any) => o.id === 'model').currentValue, secondModel: secondOptions.configOptions.find((o: any) => o.id === 'model').currentValue, picked: first.configOptions[0].options[1].value };
+        }, { onConfigOption: async (id: string, value: string | boolean) => { chosen.push([id, value]); } });
+        expect(result.ids).toEqual(expect.arrayContaining(['model', 'response-length', 'creativity']));
+        expect(result.secondModel).toBe(result.picked);
+        expect(chosen[0][0]).toBe('model');
+        expect(optionsSeen[0]).toMatchObject({ maxTokens: 2048, temperature: 0.3 });
+        expect(calls).toHaveLength(1);
+    });
+
     it('cancels a running turn', async () => {
         const slow: AgentEngine = {
             async *generateStream(_text, options = {}) {

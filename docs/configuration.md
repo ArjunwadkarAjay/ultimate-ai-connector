@@ -145,6 +145,51 @@ await ai.generate('Hi');   // getResolvedConfig().warnings says which one is use
 
 `'device'` means the normal device-routed model. See [Local agents](./agents.md).
 
+## Switching source at runtime
+
+`use(source)` moves text generation to another source on the **same engine**: no new object, no re-wiring. Task models (speech, images…) stay loaded.
+
+```typescript
+const ai = new UltimateAIConnector();
+await ai.use({ kind: 'device' });                                  // on-device model (optionally { model, family })
+await ai.use({ kind: 'browser' });                                 // Chrome / Edge built-in AI
+await ai.use({ kind: 'key', provider: 'anthropic', apiKey, model: 'claude-sonnet-4-5' });
+await ai.use({ kind: 'account', provider: 'openrouter' });         // state 'needs-sign-in' → ai.signIn() from a click
+await ai.use({ kind: 'agent', name: 'codex', pairingCode });       // browsers: through the bridge
+await ai.use(source, { load: false });                             // switch now, load on the first request
+await ai.use(source, { fallback: ['device'] });                    // an explicit choice has no fallback unless you ask
+```
+
+`use()` resolves with the new state. Needing a sign-in and a declined download are states, not errors; other failures reject. `getSource()` returns the current source, `detectSources()` what this user can use (device model and its download size, browser AI, bridge agents, saved accounts), without downloading anything.
+
+### State
+
+```typescript
+const off = ai.subscribe(state => render(state));
+ai.getState(); // { status, source, progress, download, error, config, account, accountId, generating, tasks }
+```
+
+`status` is `idle`, `loading`, `needs-consent`, `needs-sign-in`, `ready` or `error`. `tasks['speech-to-text']` and the other tasks have their own `{ status, progress, error }`.
+
+### Asking before downloads
+
+| `downloadPolicy` | Behaviour |
+|---|---|
+| `'auto'` (default) | Download on first use |
+| `'ask'` | Ask first: `onDownloadRequest(request)` if you pass it, otherwise status `needs-consent` until `approveDownload()` or `declineDownload()` |
+| `'never'` | Use only models already on the device; otherwise `DownloadNotAllowedError` |
+
+```typescript
+const ai = new UltimateAIConnector({
+    downloadPolicy: 'ask',
+    onDownloadRequest: ({ modelName, downloadMB, license }) => confirm(`Download ${modelName} (${downloadMB} MB, ${license})?`),
+});
+ai.setDownloadPolicy('ask');                   // e.g. while a chat screen is open; undefined restores the option
+await ai.approveDownload({ remember: true });  // "don't ask again on this site" (forgetDownloadConsent() undoes it)
+```
+
+Models already on the device (browser model stores, Node's model folder) and local files never ask. A declined download stops the load with `DownloadDeclinedError`. The fallback chain does **not** move on to another backend, so nothing is downloaded and no prompt goes elsewhere without the user's say. Task models (speech, vision, images) follow the same policy. The Node example server reads `DOWNLOAD_POLICY=auto|never`.
+
 ## InitializeOptions
 
 Additional options can be passed to `initialize()`:

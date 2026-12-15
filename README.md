@@ -1,7 +1,7 @@
 # ultimate-ai-connector
 
 [![CI](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/actions/workflows/ci.yml/badge.svg)](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/actions/workflows/ci.yml)
-[![npm version](https://img.shields.io/npm/v/ultimate-ai-connector.svg)](https://www.npmjs.com/package/ultimate-ai-connector)
+[![npm (beta)](https://img.shields.io/npm/v/@ultimate-ai-connector/sdk/beta.svg?label=npm%20beta)](https://www.npmjs.com/package/@ultimate-ai-connector/sdk)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
 **Universal AI Connector.** One API for on-device models, your users' own API keys or AI accounts, and the AI agent already on their computer, in the browser and in Node.js. The library profiles the device, picks a model that fits from a curated, licence-checked catalog, and runs it on the best available backend: WebGPU, WASM or llama.cpp.
@@ -12,19 +12,22 @@
 - ✅ **One engine for every task**: text, speech-to-text, TTS, embeddings, image Q&A, detection, upscaling, image generation, video-to-text. Each task has its own device-routed model ([tasks](docs/tasks.md))
 - ✅ **Bring your own key**: Anthropic, OpenAI, Gemini, Grok, or any OpenAI- or Anthropic-compatible server, through the same API
 - ✅ **The user's own AI account**: one-click sign-in with OpenRouter, Puter or their ChatGPT plan, billed to them ([accounts](docs/accounts.md))
+- ✅ **Switch at runtime, with consent**: `ai.use(source)` moves between all of the above; `downloadPolicy: 'ask'` asks before any model download; several accounts per provider ([switching and consent](docs/configuration.md#switching-source-at-runtime))
+- ✅ **React components**: source picker, API-key form, account switcher, agent pairing, download prompt and a chat window (`@ultimate-ai-connector/react`, [React](docs/react.md))
 - ✅ **The user's own agent**: OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI or Pi on their computer, through the open Agent Client Protocol (`npx @ultimate-ai-connector/bridge` for web apps) ([agents](docs/agents.md))
 - ✅ **Private by default**: models are cached only for your site; opt-in sharing via Cross-Origin Storage ([storage](docs/storage.md))
 - ✅ **Bring any model**: a Hugging Face repo, a URL, a local file or a WebLLM id via one `model` option
 - ✅ **Tested on every device class**: unit, real-Chromium and real-Docker device matrices, plus per-tier benchmarks with real models ([testing](docs/testing.md), [benchmarks](docs/benchmarks.md))
 
-> **Status:** beta (`0.1.0-beta`). The packages are not on npm yet; see [Working on it](#working-on-it) to run everything from a clone.
+> **Status:** beta. Versions are published to npm under the `beta` tag, so install with `@beta` until the first stable release. To run everything from a clone, see [Working on it](#working-on-it).
 
 ## Install
 
 ```bash
-npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/browser   # web apps: WebGPU + WASM
-npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/node      # servers: llama.cpp (also Bun, Deno)
-npm install @ultimate-ai-connector/core                       # just the router, catalog and cloud APIs (no native deps)
+npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta   # web apps: WebGPU + WASM
+npm install @ultimate-ai-connector/react@beta                                    # + React hooks and components
+npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/node@beta      # servers: llama.cpp (also Bun, Deno)
+npm install @ultimate-ai-connector/core@beta                                     # just the router, catalog and cloud APIs (no native deps)
 ```
 
 ## Quick start
@@ -43,15 +46,55 @@ console.log(content, ai.getResolvedConfig());
 
 Serve your page with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` so WASM inference can use multiple threads.
 
-### Your own model, key or agent
+### Choose where AI runs
 
 ```typescript
-new BrowserEngine({ model: 'bartowski/Llama-3.2-3B-Instruct-GGUF' });                  // any Hugging Face GGUF repo
-new BrowserEngine({ forceEngine: 'http-api', apiConfig: { provider: 'anthropic', apiKey: userKey, modelName: 'claude-sonnet-4-5' } });
-new BrowserEngine({ forceEngine: 'account', account: { provider: 'openrouter' } });      // then: await ai.signIn() on a click
-new BrowserEngine({ forceEngine: 'acp', agent: { name: 'opencode', pairingCode } });     // after: npx @ultimate-ai-connector/bridge --allow-origin <your site>
-new BrowserEngine({ forceEngine: 'acp', agent: { name: 'claude', pairingCode }, apiConfig, fallback: ['http-api', 'device'] }); // try in order
+import { BrowserEngine } from '@ultimate-ai-connector/browser';
+import { NodeEngine } from '@ultimate-ai-connector/node';
+
+const local = new NodeEngine({ family: 'llama' }); // default: local, hardware-routed model
+const provider = new NodeEngine({
+  forceEngine: 'http-api',
+  apiConfig: { provider: 'anthropic', apiKey: userKey, modelName: 'claude-sonnet-4-5' },
+});
+const account = new NodeEngine({ forceEngine: 'account', account: { provider: 'openrouter' } });
+await account.signIn(); // opens the system browser; billed to the user's account
+
+// Browser equivalents use the same options where the provider supports browsers.
+const browserLocal = new BrowserEngine();
+const browserKey = new BrowserEngine({ forceEngine: 'http-api', apiConfig: { provider: 'openai', apiKey: userKey, modelName: 'gpt-4.1-mini' } });
+const agent = new BrowserEngine({ forceEngine: 'acp', agent: { name: 'opencode', pairingCode } }); // local bridge required
 ```
+
+Account providers, browser/Node availability, and local-agent setup differ. See [accounts](docs/accounts.md), [BYOK configuration](docs/configuration.md#bring-your-own-key-byok), and [local agents](docs/agents.md).
+
+### Switch at runtime, ask before downloads, several accounts
+
+```typescript
+const ai = new UltimateAIConnector({ downloadPolicy: 'ask' });   // 'auto' (default) | 'ask' | 'never'
+ai.subscribe(state => render(state));          // status: idle | loading | needs-consent | needs-sign-in | ready | error
+await ai.approveDownload();                    // or declineDownload(), when state.status is 'needs-consent'
+
+await ai.use({ kind: 'key', provider: 'openai', apiKey, model: 'gpt-4.1-mini' }); // same object, new source
+await ai.use({ kind: 'account', provider: 'openrouter' }); // then ai.signIn() / ai.addAccount() from a click
+await ai.switchAccount('account-2');           // several saved accounts per provider: ai.listAccounts()
+await ai.use({ kind: 'device' });              // back to the on-device model
+const sources = await ai.detectSources();      // what this user can use; nothing is downloaded
+```
+
+### React
+
+```tsx
+import { AIProvider, ChatWindow, SourcePicker } from '@ultimate-ai-connector/react';
+import '@ultimate-ai-connector/react/styles.css';
+
+<AIProvider engine={ai}>
+  <SourcePicker />   {/* device · browser AI · API key · accounts · local agent */}
+  <ChatWindow />     {/* streams replies; always asks before downloading a model */}
+</AIProvider>
+```
+
+Hooks for your own UI: `useAIState`, `useChat`, `useTask`, `useAccounts`, `useSources`, `useLocalBridge` ([React](docs/react.md)).
 
 ### See what would load, without downloading
 
@@ -89,6 +132,7 @@ One pnpm workspace; every package is published to npm separately.
 | `packages/bridge` | `@ultimate-ai-connector/bridge` | Lets a web app use the user's local AI agent |
 | `packages/bridge-client` | `@ultimate-ai-connector/bridge-client` | SDK for any app to find, pair with and prompt the bridge (no inference engines) |
 | `packages/sdk` | `@ultimate-ai-connector/sdk` | Entry package: one import for browser or Node |
+| `packages/react` | `@ultimate-ai-connector/react` | React hooks and components: source picker, key form, accounts, agent pairing, download consent, chat |
 | `apps/` | not published | Playground, image upscaler, voice to text, Express backend example |
 | `docs/` | not published | Documentation site (VitePress) |
 | `tests/` | not published | Device matrix, browser e2e, containers, real models, benchmarks |

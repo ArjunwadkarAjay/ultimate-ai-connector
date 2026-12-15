@@ -88,7 +88,7 @@ Adapters started through `npx` are pinned to reviewed versions. They are only us
 Any web or Node app can use the bridge without the rest of ultimate-ai-connector. The SDK has no inference engines; its only dependency is the ACP SDK.
 
 ```bash
-npm install @ultimate-ai-connector/bridge-client
+npm install @ultimate-ai-connector/bridge-client@beta
 ```
 
 ```ts

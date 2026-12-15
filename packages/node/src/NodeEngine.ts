@@ -3,6 +3,20 @@ import { NodeCapabilitiesDetector } from './utils/NodeCapabilitiesDetector.js';
 import { NodeNativeEngine } from './engines/NodeNativeEngine.js';
 import { AcpClientEngine } from './engines/AcpClientEngine.js';
 import { AccountNodeEngine } from './engines/AccountNodeEngine.js';
+import fs from 'fs';
+import { NodeModelStorage } from './utils/NodeModelStorage.js';
+import { ModelDownloader } from './utils/ModelDownloader.js';
+import type { DownloadRequest } from '@ultimate-ai-connector/core';
+
+/** Is this model already on disk: the GGUF file NodeEngine would download, or the task model's folder? */
+export function isCachedOnDisk(request: DownloadRequest, storage = new NodeModelStorage()): boolean {
+    try {
+        if (request.url && fs.existsSync(ModelDownloader.getCachePath(request.url, storage.modelsDir))) return true;
+        return request.repo !== undefined && request.task !== 'text-generation' && storage.list().some(model => model.kind === 'task' && model.id === request.repo);
+    } catch {
+        return false;
+    }
+}
 
 export type NodeEngineOptions = Omit<SmartEngineOptions, 'capabilitiesDetector' | 'engineFactory' | 'platform'> & {
     capabilitiesDetector?: SmartEngineOptions['capabilitiesDetector'];
@@ -39,6 +53,7 @@ export class NodeEngine extends SmartModeEngine {
             capabilitiesDetector: options.capabilitiesDetector ?? new NodeCapabilitiesDetector(),
             engineFactory: createNodeEngine,
             transformers: options.transformers ?? loadNodeTransformers,
+            isModelCached: options.isModelCached ?? (async request => isCachedOnDisk(request, new NodeModelStorage({ tasks: options.taskCacheDir }))),
         });
     }
 }

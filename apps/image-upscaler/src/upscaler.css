@@ -1,5 +1,7 @@
-.compare { position: relative; overflow: hidden; border-radius: 8px; background: #000; }
-.compare img { display: block; width: 100%; height: auto; image-rendering: auto; }
-.before-clip { position: absolute; inset: 0 auto 0 0; width: 50%; overflow: hidden; border-right: 2px solid #fff; }
+.compare { position: relative; overflow: hidden; border-radius: 12px; background: repeating-conic-gradient(#8883 0 25%, transparent 0 50%) 0 0 / 18px 18px; touch-action: none; user-select: none; }
+.compare img { display: block; width: 100%; height: auto; }
+.before-clip { position: absolute; inset: 0 auto 0 0; width: 50%; overflow: hidden; border-right: 2px solid #fff; box-shadow: 2px 0 12px rgba(0,0,0,.35); }
 .before-clip img { height: auto; max-width: none; image-rendering: pixelated; }
-.compare input[type=range] { position: absolute; inset: auto 0 8px 0; width: 90%; margin: 0 5%; }
+.tag { position: absolute; top: 10px; font-size: .72rem; font-weight: 650; padding: 3px 9px; border-radius: 99px; background: rgba(0,0,0,.6); color: #fff; backdrop-filter: blur(6px); pointer-events: none; }
+.tag.l { left: 10px; } .tag.r { right: 10px; }
+.compare input[type=range] { position: absolute; inset: auto 0 12px 0; width: 90%; margin: 0 5%; accent-color: #fff; cursor: ew-resize; }

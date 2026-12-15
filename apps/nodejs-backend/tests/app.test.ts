@@ -260,7 +260,8 @@ describe('EngineManager', () => {
 
 describe('TIER_MODELS', () => {
     it('parses a model per tier and rejects malformed entries', async () => {
-        const { parseTierModels } = await import('../src/config.js');
+        const { parseTierModels, parseDownloadPolicy } = await import('../src/config.js');
+        expect([parseDownloadPolicy(undefined), parseDownloadPolicy(' Never '), parseDownloadPolicy('ask')]).toEqual(['auto', 'never', 'auto']);
         expect(parseTierModels(undefined)).toBeUndefined();
         expect(parseTierModels('0=smollm2-360m-instruct, 4=hf:owner/repo@abc:model.gguf')).toEqual({ 0: 'smollm2-360m-instruct', 4: 'hf:owner/repo@abc:model.gguf' });
         expect(() => parseTierModels('7=model')).toThrow(/<tier 0-4>=<model>/);

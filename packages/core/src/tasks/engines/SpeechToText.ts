@@ -40,7 +40,7 @@ export class SpeechToText extends PipelineTaskEngine<'speech-to-text'> {
             }
         }
         if (options.timestamps) kwargs.return_timestamps = options.timestamps;
-        const output = await this.pipe(samples, kwargs);
+        const output = await this.runPipe(samples, kwargs);
         const result = Array.isArray(output) ? output[0] : output;
         return { text: String(result?.text ?? '').trim(), chunks: result?.chunks, durationSeconds };
     }

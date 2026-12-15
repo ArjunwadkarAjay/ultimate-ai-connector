@@ -7,6 +7,7 @@ const alias = {
     '@ultimate-ai-connector/bridge-client': path.resolve(__dirname, './packages/bridge-client/src/index.ts'),
     '@ultimate-ai-connector/browser': path.resolve(__dirname, './packages/browser/src/index.ts'),
     '@ultimate-ai-connector/node': path.resolve(__dirname, './packages/node/src/index.ts'),
+    '@ultimate-ai-connector/react': path.resolve(__dirname, './packages/react/src/index.ts'),
 };
 
 export default defineConfig({
@@ -17,10 +18,11 @@ export default defineConfig({
             { resolve: { alias }, test: { name: 'tasks', environment: 'node', include: ['packages/core/tests/tasks/**/*.test.ts'] } },
             { resolve: { alias }, test: { name: 'browser', environment: 'happy-dom', include: ['packages/browser/tests/**/*.test.ts'] } },
             { resolve: { alias }, test: { name: 'node', environment: 'node', include: ['packages/node/tests/**/*.test.ts'] } },
+            { resolve: { alias }, esbuild: { jsx: 'automatic' }, test: { name: 'react', environment: 'happy-dom', include: ['packages/react/tests/**/*.test.tsx'] } },
             { resolve: { alias }, test: { name: 'bridge-client', environment: 'node', include: ['packages/bridge-client/tests/**/*.test.ts'] } },
             { resolve: { alias }, test: { name: 'bridge', environment: 'node', include: ['packages/bridge/tests/**/*.test.ts'] } },
             { resolve: { alias }, test: { name: 'backend', environment: 'node', include: ['apps/nodejs-backend/tests/**/*.test.ts'] } },
-            { resolve: { alias }, test: { name: 'apps', environment: 'happy-dom', include: ['apps/*/src/**/*.test.ts'] } },
+            { resolve: { alias }, test: { name: 'apps', environment: 'happy-dom', include: ['apps/*/src/**/*.test.ts', 'apps/shared/**/*.test.ts'] } },
         ],
         coverage: {
             provider: 'v8',
@@ -31,6 +33,7 @@ export default defineConfig({
                 'packages/node/src/**/*.ts',
                 'packages/bridge/src/**/*.ts',
                 'packages/bridge-client/src/**/*.ts',
+                'packages/react/src/**/*.{ts,tsx}',
                 'apps/nodejs-backend/src/**/*.ts',
             ],
             exclude: [
@@ -62,6 +65,7 @@ export default defineConfig({
                 'packages/node/src/utils/**': { lines: 90, branches: 85, functions: 90, statements: 90 },
                 'packages/node/src/engines/NodeNativeEngine.ts': { lines: 95, branches: 85, functions: 90, statements: 95 },
                 'packages/bridge/src/**': { lines: 90, branches: 80, functions: 85, statements: 90 },
+                'packages/react/src/**': { lines: 90, branches: 75, functions: 85, statements: 90 },
                 'apps/nodejs-backend/src/**': { lines: 90, branches: 80, functions: 90, statements: 90 },
             },
         },

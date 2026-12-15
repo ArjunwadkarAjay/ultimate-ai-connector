@@ -10,6 +10,7 @@ ultimate-ai-connector lives in **one repository**: [ArjunwadkarAjay/ultimate-ai-
 | `packages/bridge` | `@ultimate-ai-connector/bridge` | Lets a web app use the AI agent on the user's computer |
 | `packages/bridge-client` | `@ultimate-ai-connector/bridge-client` | SDK: find, pair with and prompt the bridge from any app |
 | `packages/sdk` | `@ultimate-ai-connector/sdk` | The entry package: one import that picks the browser or Node engine |
+| `packages/react` | `@ultimate-ai-connector/react` | React hooks and components: source picker, key form, accounts, agent pairing, download consent, chat |
 | `apps/` | (not published) | Example apps (playground, image upscaler, voice to text) and the Express backend example |
 | `docs/` | (not published) | This documentation site |
 | `tests/` | (not published) | Device-matrix fixtures, browser e2e, container tests, real-model tests, benchmarks |
@@ -17,8 +18,8 @@ ultimate-ai-connector lives in **one repository**: [ArjunwadkarAjay/ultimate-ai-
 ## Installing
 
 ```bash
-npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/browser   # web apps
-npm install @ultimate-ai-connector/sdk @ultimate-ai-connector/node      # servers (also Bun, Deno)
+npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta   # web apps
+npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/node@beta      # servers (also Bun, Deno)
 ```
 
 Each app installs only its own platform's package.

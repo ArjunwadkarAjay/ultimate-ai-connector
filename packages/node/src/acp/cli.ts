@@ -16,7 +16,7 @@ import { Readable, Writable } from 'stream';
 import type { ApiProvider } from '@ultimate-ai-connector/core';
 import { getAccountProvider, KNOWN_ACCOUNTS, loadAcpSdk, SignInRequiredError } from '@ultimate-ai-connector/core';
 import { NodeEngine, NodeEngineOptions } from '../NodeEngine.js';
-import { createConnectorAgent, type AgentAccount } from './ConnectorAcpAgent.js';
+import { connectorConfigOptions, createConnectorAgent, type AgentAccount, type AgentEngine } from './ConnectorAcpAgent.js';
 import { parseTierModels } from '../utils/tierModels.js';
 
 export interface CliOptions {
@@ -96,30 +96,88 @@ export function parseCli(argv: string[], env: Record<string, string | undefined>
     };
 }
 
-/** Run `ultimate-ai-connector-acp`: parse flags, start the engine, serve ACP on stdio until the client disconnects. */
-export async function runAgentCli(argv: string[] = process.argv.slice(2)): Promise<void> {
-    const log = (message: string) => process.stderr.write(`[ultimate-ai-connector-acp] ${message}\n`);
-    let options: CliOptions;
-    try {
-        options = parseCli(argv);
-    } catch (error) {
-        log((error as Error).message);
-        process.exit(2);
-    }
-    const progress: { listener?: (info: { progress: number; text: string }) => void } = {};
-    const engine = new NodeEngine({ ...options.engine, onProgress: info => progress.listener?.(info) });
-    if (options.accountAction) {
-        await runAccountAction(engine, options.accountAction, options.engine.account!.provider);
-        return;
-    }
-    const account = options.engine.forceEngine === 'account' ? await accountHooks(engine, options.engine.account!.provider, log) : undefined;
-    const agent = await createConnectorAgent(engine, { title: options.title, systemPrompt: options.systemPrompt, progress, log, account });
+type ConnectorAgent = Awaited<ReturnType<typeof createConnectorAgent>>;
+
+/** What runAgentCli talks to; the defaults are the real process (tests pass their own). */
+export interface CliRuntime {
+    createEngine?: (options: NodeEngineOptions) => NodeEngine;
+    /** Serve the agent until the client disconnects. Default: ACP over stdin/stdout. */
+    serve?: (agent: ConnectorAgent) => Promise<void>;
+    log?: (message: string) => void;
+    env?: Record<string, string | undefined>;
+    exit?: (code: number) => never;
+}
+
+async function serveOnStdio(agent: ConnectorAgent): Promise<void> {
     const acp = await loadAcpSdk();
     const stream = acp.ndJsonStream(Writable.toWeb(process.stdout) as WritableStream<Uint8Array>, Readable.toWeb(process.stdin) as unknown as ReadableStream<Uint8Array>);
-    const connection = agent.connect(stream);
+    await agent.connect(stream).closed;
+}
+
+/** Run `ultimate-ai-connector-acp`: parse flags, start the engine, serve ACP on stdio until the client disconnects. */
+export async function runAgentCli(argv: string[] = process.argv.slice(2), runtime: CliRuntime = {}): Promise<void> {
+    const log = runtime.log ?? ((message: string) => process.stderr.write(`[ultimate-ai-connector-acp] ${message}\n`));
+    const createEngine = runtime.createEngine ?? ((engineOptions: NodeEngineOptions) => new NodeEngine(engineOptions));
+    let options: CliOptions;
+    try {
+        options = parseCli(argv, runtime.env);
+    } catch (error) {
+        log((error as Error).message);
+        return (runtime.exit ?? process.exit)(2);
+    }
+    const progress: { listener?: (info: { progress: number; text: string }) => void } = {};
+    let activeEngine = createEngine({ ...options.engine, onProgress: info => progress.listener?.(info) });
+    if (options.accountAction) {
+        await runAccountAction(activeEngine, options.accountAction, options.engine.account!.provider);
+        return;
+    }
+    const account = options.engine.forceEngine === 'account' ? await accountHooks(activeEngine, options.engine.account!.provider, log) : undefined;
+    const localSettings = !options.engine.forceEngine || options.engine.forceEngine === 'node-native';
+    const configOptions = connectorConfigOptions({ model: options.engine.model, responseLength: 'balanced', creativity: 'balanced', tasks: Object.fromEntries(Object.entries(options.engine.tasks ?? {}).map(([task, choice]) => [task, String(choice.model ?? 'auto')])) }, { model: localSettings, tasks: localSettings });
+    // A turn keeps the engine it started on; a replaced engine is disposed once its running turns end.
+    const inFlight = new Map<NodeEngine, number>();
+    const retired = new Set<NodeEngine>();
+    const disposeWhenIdle = async (engine: NodeEngine) => {
+        if (inFlight.get(engine)) retired.add(engine);
+        else await engine.dispose().catch(error => log(`dispose failed: ${(error as Error)?.message ?? error}`));
+    };
+    const release = async (engine: NodeEngine) => {
+        const left = (inFlight.get(engine) ?? 1) - 1;
+        if (left > 0) return void inFlight.set(engine, left);
+        inFlight.delete(engine);
+        if (retired.delete(engine)) await disposeWhenIdle(engine);
+    };
+    const agentEngine: AgentEngine = {
+        async *generateStream(text, config) {
+            const engine = activeEngine;
+            inFlight.set(engine, (inFlight.get(engine) ?? 0) + 1);
+            try {
+                yield* engine.generateStream(text, config);
+            } finally {
+                await release(engine);
+            }
+        },
+        transcribe: audio => activeEngine.transcribe(audio),
+        caption: image => activeEngine.caption(image),
+    };
+    let chosenModel = options.engine.model;
+    const chosenTasks = { ...(options.engine.tasks ?? {}) };
+    const onConfigOption = async (id: string, value: string | boolean) => {
+        if (!localSettings || typeof value !== 'string') return;
+        if (id === 'model') chosenModel = value === 'auto' ? undefined : value;
+        else if (id.startsWith('task:')) {
+            const task = id.slice('task:'.length) as keyof NonNullable<NodeEngineOptions['tasks']>;
+            if (value === 'auto') delete chosenTasks[task];
+            else chosenTasks[task] = { ...chosenTasks[task], model: value };
+        } else return;
+        const previous = activeEngine;
+        activeEngine = createEngine({ ...options.engine, model: chosenModel, family: chosenModel ? undefined : options.engine.family, tierModels: chosenModel ? undefined : options.engine.tierModels, tasks: chosenTasks, onProgress: info => progress.listener?.(info) });
+        await disposeWhenIdle(previous);
+    };
+    const agent = await createConnectorAgent(agentEngine, { title: options.title, systemPrompt: options.systemPrompt, progress, log, account, configOptions, onConfigOption });
     log(`ready (${options.engine.forceEngine ? options.title : 'on-device'})`);
-    await connection.closed;
-    await engine.dispose();
+    await (runtime.serve ?? serveOnStdio)(agent);
+    await activeEngine.dispose();
 }
 
 

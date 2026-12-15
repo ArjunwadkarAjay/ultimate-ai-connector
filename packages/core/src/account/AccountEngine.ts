@@ -2,7 +2,8 @@ import { AbstractInferenceEngine, type GenerateOptions, type GenerateResponse, t
 import { ApiRequestError } from '../engines/HttpApiEngine.js';
 import { AccountSetupError, SignInRequiredError } from './errors.js';
 import { requireAccountProvider } from './registry.js';
-import { accountKeys, MemoryAccountStore } from './store.js';
+import { MemoryAccountStore } from './store.js';
+import { AccountManager, hasSession, type SavedAccount } from './AccountManager.js';
 import type { AccountConfig, AccountCredential, AccountInfo, AccountProvider, AccountStore, SignInHost } from './types.js';
 
 /** A provider that signs in somewhere else (browsers: on the user's computer, through the bridge). */
@@ -37,6 +38,8 @@ export class AccountEngine extends AbstractInferenceEngine {
     private provider: AccountProvider | null = null;
     private storeInstance: AccountStore | null = null;
     private credential: AccountCredential | null = null;
+    /** Id of the saved account in use. */
+    private accountId: string | undefined;
     private delegate: AbstractInferenceEngine | null = null;
     private remote: RemoteAccountSession | null = null;
     private refreshing: Promise<AccountCredential> | null = null;
@@ -50,9 +53,18 @@ export class AccountEngine extends AbstractInferenceEngine {
             this.config = options.account;
             this.provider = requireAccountProvider(options.account.provider);
             this.storeInstance = null;
+            this.managerInstance = null;
         }
         if (!this.config || !this.provider) throw new Error("forceEngine 'account' needs `account`, e.g. { provider: 'openrouter' }");
         return { config: this.config, provider: this.provider };
+    }
+
+    private managerInstance: AccountManager | null = null;
+
+    /** The saved accounts on this device (several per provider). */
+    get accounts(): AccountManager {
+        if (!this.managerInstance) this.managerInstance = new AccountManager(this.store);
+        return this.managerInstance;
     }
 
     private get store(): AccountStore {
@@ -91,9 +103,10 @@ export class AccountEngine extends AbstractInferenceEngine {
             this.initialized = true;
             return;
         }
-        const saved = await this.store.get<AccountCredential>(accountKeys.credential(provider.name));
-        if (!saved || !hasSession(saved)) throw new SignInRequiredError(provider.displayName);
-        await this.activate(saved);
+        const saved = await this.accounts.credential(provider.name, config.accountId);
+        if (!saved) throw new SignInRequiredError(provider.displayName);
+        this.accountId = saved.id;
+        await this.activate(saved.credential);
     }
 
     /**
@@ -110,11 +123,57 @@ export class AccountEngine extends AbstractInferenceEngine {
             this.initialized = true;
             return status.account;
         }
-        const previous = await this.store.get<AccountCredential>(accountKeys.credential(provider.name));
+        // Re-signing an account passes its old credential (reauthorization hints); a new account gets only the app registration.
+        const replaceId = config.addAccount ? undefined : config.accountId ?? this.accountId ?? await this.accounts.activeId(provider.name);
+        const current = replaceId ? await this.accounts.credential(provider.name, replaceId) : undefined;
+        const previous = current?.credential ?? await this.accounts.registration(provider.name);
         const credential = await provider.signIn({ host: this.platform.host, config, deviceStore: this.store, previous });
-        await this.store.set(accountKeys.credential(provider.name), credential);
+        this.accountId = await this.accounts.save(credential, replaceId);
         await this.activate(credential);
         return credential.account;
+    }
+
+    /** Saved accounts for this provider (the one in use first). */
+    async listAccounts(): Promise<SavedAccount[]> {
+        const { provider } = this.configure();
+        if (this.remote) {
+            const status = this.remote.status();
+            return status.signedIn ? [{ id: 'remote', provider: provider.name, account: status.account, savedAt: 0, active: true, signedIn: true }] : [];
+        }
+        return this.accounts.list(provider.name);
+    }
+
+    /** Id of the saved account in use. */
+    getAccountId(): string | undefined {
+        return this.remote ? (this.remote.status().signedIn ? 'remote' : undefined) : this.accountId;
+    }
+
+    /** Use another saved account (no window opens). Throws SignInRequiredError when that account must sign in again. */
+    async switchAccount(id: string): Promise<AccountInfo | undefined> {
+        const { provider } = this.configure();
+        if (this.remote) throw new AccountSetupError(provider.name, `${provider.displayName} keeps one account, on the user's computer.`);
+        const saved = await this.accounts.credential(provider.name, id);
+        if (!saved) {
+            if ((await this.accounts.list(provider.name)).some(a => a.id === id)) throw new SignInRequiredError(provider.displayName);
+            throw new Error(`No saved ${provider.displayName} account "${id}".`);
+        }
+        await this.accounts.setActive(provider.name, id);
+        this.accountId = id;
+        await this.activate(saved.credential);
+        return saved.credential.account;
+    }
+
+    /** Sign out of one saved account and forget it on this device. Signing out of the one in use stops requests until the next sign-in. */
+    async removeAccount(id: string): Promise<void> {
+        const { provider } = this.configure();
+        if (this.remote || id === this.accountId) {
+            await this.signOut();
+            if (!this.remote) await this.accounts.remove(provider.name, id);
+            return;
+        }
+        const saved = await this.accounts.credential(provider.name, id);
+        if (saved) await provider.signOut?.(saved.credential, this.platform.host).catch(() => undefined);
+        await this.accounts.remove(provider.name, id);
     }
 
     /** End the sign-in on this device (and with the provider, when it supports that). */
@@ -123,11 +182,12 @@ export class AccountEngine extends AbstractInferenceEngine {
         if (this.remote) {
             await this.remote.signOut();
         } else {
-            const saved = this.credential ?? await this.store.get<AccountCredential>(accountKeys.credential(provider.name));
+            const id = this.accountId ?? await this.accounts.activeId(provider.name);
+            const saved = this.credential ?? (id ? (await this.accounts.credential(provider.name, id))?.credential : undefined);
             if (saved) await provider.signOut?.(saved, this.platform.host).catch(() => undefined);
-            // Keep the app registration (not the tokens) so the next sign-in reuses it.
-            if (saved?.clientId) await this.store.set(accountKeys.credential(provider.name), registrationOnly(saved));
-            else await this.store.remove(accountKeys.credential(provider.name));
+            // The account stays listed (signed out) and the app registration is kept, so the next sign-in reuses it.
+            if (saved?.clientId) await this.accounts.saveRegistration(saved);
+            if (id) await this.accounts.markSignedOut(provider.name, id);
         }
         this.credential = null;
         await this.disposeDelegate();
@@ -169,12 +229,13 @@ export class AccountEngine extends AbstractInferenceEngine {
         if (!this.refreshing) {
             this.refreshing = provider.refresh(credential, config)
                 .then(async renewed => {
-                    await this.store.set(accountKeys.credential(provider.name), renewed);
+                    if (this.accountId) await this.accounts.update(this.accountId, renewed);
                     return renewed;
                 })
                 .catch(async error => {
                     if (error instanceof SignInRequiredError) {
-                        await this.store.set(accountKeys.credential(provider.name), registrationOnly(credential));
+                        if (credential.clientId) await this.accounts.saveRegistration(credential);
+                        if (this.accountId) await this.accounts.markSignedOut(provider.name, this.accountId);
                         this.credential = null;
                         this.initialized = false;
                     }
@@ -249,15 +310,6 @@ export class AccountEngine extends AbstractInferenceEngine {
     async clearCache(): Promise<void> {
         return;
     }
-}
-
-function hasSession(credential: AccountCredential): boolean {
-    return credential.kind === 'sdk-session' || Boolean(credential.secret);
-}
-
-/** What survives sign-out: the issued app registration and who it belongs to, no tokens. */
-function registrationOnly(credential: AccountCredential): AccountCredential {
-    return { provider: credential.provider, kind: credential.kind, clientId: credential.clientId, account: credential.account, savedAt: credential.savedAt };
 }
 
 async function* streamOf(engine: AbstractInferenceEngine, text: string, options: GenerateOptions): AsyncGenerator<string, void, unknown> {

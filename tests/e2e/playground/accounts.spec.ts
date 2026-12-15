@@ -15,8 +15,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 
 async function chooseAccount(page: Page, provider: string) {
     await page.goto('/');
-    await page.getByTestId('engine-select').click();
-    await page.getByRole('option', { name: 'Sign in with your account' }).click();
+    await page.getByTestId('connection-account').click();
     await page.getByTestId('account-provider').selectOption(provider);
 }
 
@@ -52,7 +51,7 @@ test.describe('sign in with your account', () => {
         const popup = page.waitForEvent('popup');
         await page.getByRole('button', { name: 'Continue with OpenRouter' }).click();
         await (await popup).waitForEvent('close');
-        await expect(page.getByText(/Engine initialized\. Using account:openrouter/)).toBeVisible();
+        await expect(page.getByText(/Connected: account:openrouter/).first()).toBeVisible();
         expect(exchanged).toMatchObject({ code: 'e2e-code', code_challenge_method: 'S256' });
         expect(exchanged.code_verifier.length).toBeGreaterThan(42);
 
@@ -66,7 +65,7 @@ test.describe('sign in with your account', () => {
         let popups = 0;
         page.on('popup', () => popups++);
         await page.getByRole('button', { name: 'Continue with OpenRouter' }).click();
-        await expect(page.getByText(/Engine initialized\. Using account:openrouter/)).toBeVisible();
+        await expect(page.getByText(/Connected: account:openrouter/).first()).toBeVisible();
         expect(popups).toBe(0);
 
         await page.getByTestId('account-sign-out').click();
@@ -95,7 +94,7 @@ test.describe('sign in with your account', () => {
         }));
         await chooseAccount(page, 'puter');
         await page.getByRole('button', { name: 'Continue with Puter' }).click();
-        await expect(page.getByText(/Engine initialized\. Using account:puter/)).toBeVisible();
+        await expect(page.getByText(/Connected: account:puter/).first()).toBeVisible();
         await chat(page, 'hi');
         await expect(page.getByText('Hello from Puter')).toBeVisible();
         const call = await page.evaluate(() => (window as any).__puterCall);
@@ -126,7 +125,7 @@ test.describe('sign in with your account', () => {
             await page.getByTestId('account-pairing').fill('E2E2-TEST');
             await page.getByTestId('account-bridge-url').fill('ws://127.0.0.1:7462');
             await page.getByRole('button', { name: 'Continue with ChatGPT' }).click();
-            await expect(page.getByText(/Engine initialized\. Using account:chatgpt/)).toBeVisible({ timeout: 20_000 });
+            await expect(page.getByText(/Connected: account:chatgpt/).first()).toBeVisible({ timeout: 20_000 });
             await expect(page.getByTestId('account-sign-out')).toHaveText('Sign out (plan-user@example.com)');
             await chat(page, 'hello plan');
             await expect(page.getByText(/plan says: .*hello plan/).first()).toBeVisible();

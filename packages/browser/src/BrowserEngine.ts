@@ -4,7 +4,16 @@ import { WebGPUEngine } from './engines/WebGPUEngine.js';
 import { WASMEngine } from './engines/WASMEngine.js';
 import { NativeEngine } from './engines/NativeEngine.js';
 import { AcpBridgeEngine } from './engines/AcpBridgeEngine.js';
-import { AccountBrowserEngine, handleSignInCallback } from './engines/AccountBrowserEngine.js';
+import { AccountBrowserEngine, handleSignInCallback, LocalStorageAccountStore } from './engines/AccountBrowserEngine.js';
+
+/** "Always allow model downloads on this site", kept in localStorage when there is one. */
+function defaultConsentStore() {
+    try {
+        return globalThis.localStorage ? new LocalStorageAccountStore(globalThis.localStorage, 'uac:consent:') : undefined;
+    } catch {
+        return undefined; // localStorage blocked (sandboxed iframe, privacy settings)
+    }
+}
 
 export type BrowserEngineOptions = Omit<SmartEngineOptions, 'capabilitiesDetector' | 'engineFactory' | 'platform'> & {
     capabilitiesDetector?: SmartEngineOptions['capabilitiesDetector'];
@@ -44,6 +53,7 @@ export class BrowserEngine extends SmartModeEngine {
             capabilitiesDetector: options.capabilitiesDetector ?? new BrowserCapabilitiesDetector(),
             engineFactory: createBrowserEngine,
             transformers: options.transformers ?? loadBrowserTransformers,
+            consentStore: options.consentStore ?? defaultConsentStore(),
         });
         // A sign-in popup that came back to this page hands its answer to the page that opened it.
         if (options.forceEngine === 'account' || options.account) handleSignInCallback();

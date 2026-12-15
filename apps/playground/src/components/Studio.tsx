@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
+import { ModelStorage, UltimateAIConnector } from '@ultimate-ai-connector/sdk';
 import type { ModelTask, TaskResolvedConfig, TaskSupport } from '@ultimate-ai-connector/sdk';
 import { AudioLines, Eye, FileVideo, Image as ImageIcon, Loader2, Mic, Search, Sparkles, Square, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -32,6 +32,7 @@ function useTaskEngine<T extends ModelTask>(task: T) {
     const [loading, setLoading] = useState(false);
     const [progress, setProgress] = useState<string>('');
     const [config, setConfig] = useState<TaskResolvedConfig | null>(null);
+    const [storageMessage, setStorageMessage] = useState('');
     const [error, setError] = useState<string>('');
 
     const run = async <R,>(work: (engine: UltimateAIConnector) => Promise<R>): Promise<R | undefined> => {
@@ -45,7 +46,25 @@ function useTaskEngine<T extends ModelTask>(task: T) {
                 const engine = new UltimateAIConnector({ logger: false, storage: storageOptions(), tasks: { [task]: { model: wanted } } });
                 current = { engine, model: wanted };
                 engineRef.current = current;
-                setConfig(await engine.prepare(task, { onProgress: p => setProgress(`${Math.round(p.progress * 100)}% ${p.text}`) }));
+                const plan = await engine.prepare(task, { dryRun: true });
+                setConfig(plan);
+                setProgress(`${plan.model.name} · ~${plan.downloadMB} MB. Downloading and saving for reuse…`);
+                const loaded = await engine.prepare(task, {
+                    onProgress: p => setProgress(`${Math.round(p.progress * 100)}% ${p.text} · writing to model cache`),
+                });
+                setConfig(loaded);
+                if (loaded.platform === 'browser' && loaded.storage) {
+                    try {
+                        const stored = await new ModelStorage().list();
+                        const modelFile = stored.find(model => model.id === loaded.model.id || model.repo === loaded.model.repo);
+                        const destination = loaded.storage.sharing === 'site-only' ? 'this site’s' : 'configured shared';
+                        setStorageMessage(modelFile
+                            ? `Verified: ${Math.round(modelFile.sizeBytes / 1_000_000)} MB saved for reuse in ${destination} browser storage${loaded.storage.persisted === false ? ' · may be evicted when storage is low' : ''}.`
+                            : 'Model loaded, but its saved files could not be confirmed in this site’s list. Shared browser storage may not be enumerable. Check System → Model storage.');
+                    } catch {
+                        setStorageMessage('Model loaded; browser storage could not be inspected. Check System → Model storage.');
+                    }
+                }
             }
             return await work(current.engine);
         } catch (e: any) {
@@ -57,7 +76,7 @@ function useTaskEngine<T extends ModelTask>(task: T) {
     };
 
     useEffect(() => () => void engineRef.current?.engine.dispose(), []);
-    return { run, loading, progress, config, error, customModel, setCustomModel };
+    return { run, loading, progress, config, storageMessage, error, customModel, setCustomModel };
 }
 
 function Panel({ task, icon, children, state }: { task: ModelTask; icon: React.ReactNode; children: React.ReactNode; state: ReturnType<typeof useTaskEngine> }) {
@@ -77,10 +96,16 @@ function Panel({ task, icon, children, state }: { task: ModelTask; icon: React.R
             {children}
             {state.error && <p data-testid={`error-${task}`} className="text-xs text-red-500 break-words">{state.error}</p>}
             {state.config && (
-                <p data-testid={`config-${task}`} className="text-[11px] text-muted-foreground">
-                    {state.config.model.name} · {state.config.device}{state.config.dtype && typeof state.config.dtype === 'string' ? ` · ${state.config.dtype}` : ''} · ~{state.config.downloadMB}MB · licence {state.config.model.license}
-                    {state.config.warnings.length > 0 && <span className="block text-amber-600">{state.config.warnings.join(' ')}</span>}
-                </p>
+                <div data-testid={`config-${task}`} className="text-[11px] text-muted-foreground">
+                    <p>
+                        {state.config.model.name} · {state.config.device}{state.config.dtype && typeof state.config.dtype === 'string' ? ` · ${state.config.dtype}` : ''} · ~{state.config.downloadMB}MB · licence {state.config.model.license}
+                        {state.config.warnings.length > 0 && <span className="block text-amber-600">{state.config.warnings.join(' ')}</span>}
+                    </p>
+                    {state.config.storage?.cacheDir
+                        ? <p>Cached for reuse in {state.config.storage.cacheDir}.</p>
+                        : state.config.storage && <p>Browser cache policy: {state.config.storage.sharing === 'site-only' ? 'this site only' : 'configured shared storage'}{state.config.storage.persisted === true ? ' · persistence granted' : state.config.storage.persisted === false ? ' · browser may evict it when storage is low' : ''}.</p>}
+                    {state.storageMessage && <p>{state.storageMessage}</p>}
+                </div>
             )}
         </section>
     );
@@ -145,12 +170,21 @@ function EmbeddingsPanel() {
     const [query, setQuery] = useState('How do I reset my password?');
     const [docs, setDocs] = useState('Passwords must be at least 12 characters long.\nClick "Forgot password" on the sign-in page to get a reset link.\nOur office is closed on public holidays.');
     const [results, setResults] = useState<Array<{ document: string; score: number }>>([]);
+    const [embeddingInfo, setEmbeddingInfo] = useState('');
     const search = () => state.run(async engine => setResults(await engine.rank(query, docs.split('\n').map(d => d.trim()).filter(Boolean))));
+    const embed = () => state.run(async engine => {
+        const vectors = await engine.embed(query, { kind: 'query' });
+        setEmbeddingInfo(`${vectors[0]?.length ?? 0} values · [${vectors[0]?.slice(0, 6).map(value => value.toFixed(3)).join(', ') ?? ''}, …]`);
+    });
     return (
         <Panel task="embeddings" icon={<Search size={16} />} state={state}>
             <Input value={query} onChange={e => setQuery(e.target.value)} className="h-8 text-sm" />
             <Textarea value={docs} onChange={e => setDocs(e.target.value)} className="text-sm min-h-[70px]" placeholder="One document per line" />
-            <Button size="sm" onClick={search} disabled={state.loading}><Search size={14} /> Rank documents</Button>
+            <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={search} disabled={state.loading}><Search size={14} /> Rank documents</Button>
+                <Button size="sm" variant="outline" onClick={embed} disabled={state.loading}>Create embedding</Button>
+            </div>
+            {embeddingInfo && <p data-testid="embedding-output" className="text-xs text-muted-foreground break-all">Embedding: {embeddingInfo}</p>}
             {results.length > 0 && (
                 <ol data-testid="embeddings-output" className="text-sm space-y-1">
                     {results.map(r => <li key={r.document}><span className="font-mono text-xs mr-2">{r.score.toFixed(3)}</span>{r.document}</li>)}
@@ -244,7 +278,7 @@ export function Studio() {
         <div className="space-y-6 pb-10">
             <div>
                 <h2 className="text-xl font-bold">Studio: speech, vision, search and image generation</h2>
-                <p className="text-sm text-muted-foreground">Every model runs on this device. Models download on first use and are cached by the browser.</p>
+                <p className="text-sm text-muted-foreground">Models download when first used. The playground caches them in this site’s browser storage and shows the selected model, download progress, and storage status for each task.</p>
             </div>
 
             <section className="rounded-xl border border-border/60 p-4">

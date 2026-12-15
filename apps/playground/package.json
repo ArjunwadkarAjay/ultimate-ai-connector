@@ -28,7 +28,8 @@
         "tailwind-merge": "^3.5.0",
         "tailwindcss-animate": "^1.0.7",
         "@ultimate-ai-connector/core": "workspace:*",
-        "@ultimate-ai-connector/browser": "workspace:*"
+        "@ultimate-ai-connector/browser": "workspace:*",
+        "@ultimate-ai-connector/react": "workspace:*"
     },
     "devDependencies": {
         "@eslint/js": "^9.39.1",

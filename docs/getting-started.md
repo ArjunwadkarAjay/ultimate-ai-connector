@@ -1,103 +1,113 @@
-# Getting Started
+# Getting started
 
-ultimate-ai-connector is a universal inference bridge for Small Language Models (SLMs). It automatically handles device profiling, model selection, and engine orchestration so you can run SLMs anywhere — Browser, Node.js, or via cloud APIs.
+Choose where inference should run, then create the matching platform engine. The API is shared across browser and Node; supported connections and task availability vary by platform.
 
-## Installation
+## Install
+
+Install the entry package and one platform package:
 
 ```bash
-# Using npm
-npm install @ultimate-ai-connector/sdk
-
-# Or install specific packages
-npm install @ultimate-ai-connector/core          # Platform-agnostic (types, SmartRouter, HttpApiEngine)
-npm install @ultimate-ai-connector/browser       # Browser engines (WebGPU, WASM)
-npm install @ultimate-ai-connector/node          # Node.js engines (llama.cpp, RWKV)
+npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta  # browser: WebGPU and WASM
+npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/node@beta     # Node: llama.cpp and ONNX Runtime
 ```
 
-## Basic Usage (Browser)
+These install commands apply after the beta packages are published. They are not on npm yet; to run this checkout, follow the [workspace setup](https://github.com/ArjunwadkarAjay/ultimate-ai-connector#working-on-it). For a provider API without local inference runtimes, use `@ultimate-ai-connector/core` directly.
 
-The SDK uses a "Smart Mode" by default which profiles your device and selects the best model. All configuration is done via objects — no environment variables required.
+## Pick a connection
 
-```typescript
-import { BrowserEngine } from '@ultimate-ai-connector/browser';
+### On-device model
 
-// 1. Create the engine (one engine for text, speech, vision and images)
-const ai = new BrowserEngine({
-    family: 'llama',                // Optional: the Llama lineup, one model per tier
-    prioritizeSpeed: false,         // Optional: true always uses the tier-0 model
-    onProgress: info => console.log(`Loading ${info.task ?? 'text model'}: ${Math.round(info.progress * 100)}%`),
-});
+This is the default for `BrowserEngine` and `NodeEngine`. The router chooses a model that fits the device. It downloads on first use and is cached according to the platform's storage policy.
 
-// 2. Use it: the first call downloads and loads a model that fits this device
-const response = await ai.generate('What is a neural network?');
-console.log(response.content);
+```ts
+import { BrowserEngine } from '@ultimate-ai-connector/sdk';
 
-// 3. Other tasks work on the same object, each with its own model
-const { text } = await ai.transcribe(audioBlob);
-const objects = await ai.detect(photo);
-
-// 4. View exactly what the router chose
-const config = ai.getResolvedConfig();
-console.log(`Routed to: ${config.model.name} via ${config.engine}`);
-console.log(`Estimated Speed: ${config.performance.estimatedTokensPerSec} tok/s`);
+const ai = new BrowserEngine();
+await ai.initialize({ dryRun: true }); // inspect without downloading
+console.log(ai.getResolvedConfig()?.model);
+await ai.initialize({ onProgress: info => console.log(info.text) });
+const { content } = await ai.generate('Explain this error in one paragraph.');
 ```
 
-## Basic Usage (Node.js)
+The same API in Node:
 
-On the server, ultimate-ai-connector profiles total RAM to select the optimal tier while avoiding OOM crashes.
+```ts
+import { NodeEngine } from '@ultimate-ai-connector/node';
 
-```typescript
+const ai = new NodeEngine({ family: 'llama' });
+await ai.initialize();
+const { content } = await ai.generate('Summarise this ticket.');
+```
+
+### Provider API key
+
+Pass the provider and model name through `apiConfig`. Compatible endpoints can also set `baseUrl`; see [BYOK configuration](./configuration.md#bring-your-own-key-byok) for supported providers and browser CORS guidance.
+
+```ts
 import { NodeEngine } from '@ultimate-ai-connector/node';
 
 const ai = new NodeEngine({
-    prioritizeSpeed: true, // always the tier-0 model, for the highest throughput
+  forceEngine: 'http-api',
+  apiConfig: {
+    provider: 'openai',
+    apiKey: process.env.OPENAI_API_KEY,
+    modelName: 'gpt-4.1-mini',
+  },
 });
-
-await ai.initialize(); // optional: load at startup instead of on the first request
-
-const result = await ai.generate('Write a haiku about servers.');
-console.log(result.content);
-const ranked = await ai.rank('refund policy', documents); // embeddings, on the CPU
+const { content } = await ai.generate('Summarise this ticket.');
 ```
 
-## Plan before downloading
+### Sign in to an AI account
 
-```typescript
-await ai.initialize({ dryRun: true });                              // text: tier, model, engine
-const speech = await ai.prepare('speech-to-text', { dryRun: true }); // a task: model, device, download size
+Account support depends on the provider and platform. For example, OpenRouter works in browser and Node, while browser ChatGPT sign-in uses the local bridge. See [account support and setup](./accounts.md).
+
+```ts
+import { NodeEngine } from '@ultimate-ai-connector/node';
+
+const ai = new NodeEngine({ forceEngine: 'account', account: { provider: 'openrouter' } });
+await ai.signIn(); // opens the system browser; stored for this user
+const { content } = await ai.generate('Hello');
 ```
 
-## Standalone Core Usage
+### Use an assistant already on the computer
 
-If you only need types, the model registry, smart routing logic, or the HTTP API engine — use `@ultimate-ai-connector/core` directly. It has zero platform-specific dependencies.
+Node launches an ACP agent directly. Browser apps connect through the local bridge. See [local agents](./agents.md).
 
-```typescript
-import { HttpApiEngine, DEFAULT_MODEL_CATALOG } from '@ultimate-ai-connector/core';
+```ts
+import { NodeEngine } from '@ultimate-ai-connector/node';
 
-// Use cloud APIs with the same unified interface
-const api = new HttpApiEngine();
-await api.initialize({
-    apiConfig: {
-        provider: 'openai',
-        apiKey: 'sk-...',
-        modelName: 'gpt-4o-mini'
-    }
-});
-
-const res = await api.generate('Hello!', { maxTokens: 100 });
-console.log(res.content);
-
-// Inspect the curated model catalog
-DEFAULT_MODEL_CATALOG.models.forEach(model => {
-    console.log(`${model.name} (${model.parametersBillion}B, ${model.license})`);
-});
+const ai = new NodeEngine({ forceEngine: 'acp', agent: { name: 'opencode' } });
+const { content } = await ai.generate('Explain this error.');
 ```
 
-See the [Core Standalone Guide](./core-standalone.md) for more details.
+## Choose models and tasks
 
-## Next Steps
+For on-device text generation, use `family`, `tierModels`, or `model`. For non-text tasks, set per-task choices with `tasks`. Each task loads its own model only when used.
 
-- Learn about [Configuration](./configuration.md) and per-tier overrides.
-- Explore the [Tier System](./tiers.md) and how devices are profiled.
-- See the [API Reference](./api-reference.md) for full method details.
-- Use the [Core Standalone](./core-standalone.md) module for any app type.
+```ts
+const ai = new NodeEngine({
+  family: 'llama',
+  tasks: {
+    'speech-to-text': { family: 'moonshine' },
+    embeddings: { family: 'e5' },
+  },
+});
+
+const support = await ai.getTaskSupport(); // platform-specific task availability
+const plan = await ai.prepare('speech-to-text', { dryRun: true }); // no download
+console.log(plan.model.name, plan.downloadMB);
+```
+
+See [tasks](./tasks.md) for the browser/Node support matrix and [configuration](./configuration.md) for all model and routing options.
+
+## Storage and privacy
+
+Browser models are stored site-only by default. Persistence requests and possible eviction are reported in the resolved config; the playground's System page shows storage usage and lets you manage cached models. Node text models are cached under `~/.cache/ultimate-ai-connector/models` by default; task models use `~/.cache/ultimate-ai-connector/tasks`. See [model storage](./storage.md).
+
+## Next steps
+
+- [Configuration](./configuration.md)
+- [Accounts](./accounts.md)
+- [Local agents](./agents.md)
+- [API reference](./api-reference.md)
+- [Example apps](./examples.md)

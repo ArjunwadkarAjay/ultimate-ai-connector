@@ -20,6 +20,11 @@ export class MemoryAccountStore implements AccountStore {
 
 /** Storage keys, one place for every provider. */
 export const accountKeys = {
-    credential: (provider: string) => `credential:${provider}`,
+    /** One account's credential; without `id`, the single sign-in saved by versions before multi-account. */
+    credential: (provider: string, id?: string) => (id ? `credential:${provider}:${id}` : `credential:${provider}`),
+    /** The saved accounts of a provider and which one is active. */
+    index: (provider: string) => `accounts:${provider}`,
+    /** The app registration (OAuth client) issued for this device, kept across sign-outs. */
+    registration: (provider: string) => `registration:${provider}`,
     device: (provider: string, name: string) => `device:${provider}:${name}`,
 };

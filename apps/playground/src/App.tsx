@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { UltimateAIConnector, InitializeProgress, SignInRequiredError } from '@ultimate-ai-connector/sdk';
+import { UltimateAIConnector, InitializeProgress, SignInRequiredError, ModelStorage } from '@ultimate-ai-connector/sdk';
 import {
-  TerminalSquare, MessageSquare, Cpu, Settings, Power, Menu, X, Layers, Zap, Activity, Sparkles, Gauge
+  TerminalSquare, MessageSquare, Cpu, Settings, Power, Menu, X, Activity, Sparkles, Gauge, LayoutGrid, KeyRound, UserRound, Laptop
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -11,6 +11,9 @@ import { SystemDetails } from './components/SystemDetails';
 import { Studio } from './components/Studio';
 import { Benchmark } from './components/Benchmark';
 import { StoragePanel } from './components/StoragePanel';
+import { ComponentsDemo } from './components/ComponentsDemo';
+import { AIProvider } from '@ultimate-ai-connector/react';
+import '@ultimate-ai-connector/react/styles.css';
 import { BackendSettings, BackendChoice, signInLabel } from './components/BackendSettings';
 import { storageOptions } from './lib/storageSetting';
 
@@ -26,12 +29,24 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
+type ConnectionType = 'device' | 'http-api' | 'account' | 'acp';
+
+/** The four ways chat can reach a model, all shown at once; only the chosen one's settings appear below. */
+const CONNECTIONS: Array<{ value: ConnectionType; label: string; hint: string; Icon: typeof Cpu }> = [
+  { value: 'device', label: 'This device', hint: 'Private, offline after download', Icon: Cpu },
+  { value: 'http-api', label: 'API key', hint: 'Your provider key (BYOK)', Icon: KeyRound },
+  { value: 'account', label: 'AI account', hint: 'OpenRouter, Puter, ChatGPT', Icon: UserRound },
+  { value: 'acp', label: 'Local agent', hint: 'Agent on your computer', Icon: Laptop },
+];
+
 function App() {
-  const [activeTab, setActiveTab] = useState<'test' | 'chat' | 'studio' | 'bench' | 'system'>('chat');
+  const [activeTab, setActiveTab] = useState<'test' | 'chat' | 'studio' | 'bench' | 'system' | 'components'>('chat');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Bridge State
   const [engine, setEngine] = useState<any>(null);
+  /** The engine being connected: rendered in <AIProvider> right away so its download question can show. */
+  const [connecting, setConnecting] = useState<UltimateAIConnector | null>(null);
   const [bridgeStatus, setBridgeStatus] = useState<string>('Not Init');
   const [bridgeStatusType, setBridgeStatusType] = useState<'info' | 'success' | 'error' | 'warning'>('info');
   const [engineType, setEngineType] = useState<string>('-');
@@ -44,8 +59,10 @@ function App() {
 
   // Global Settings State
   const [selectedEngine, setSelectedEngine] = useState<string>('auto');
+  const [connectionType, setConnectionType] = useState<ConnectionType>('device');
   const [selectedFamily, setSelectedFamily] = useState<string>('auto');
   const [backend, setBackend] = useState<BackendChoice>({});
+  const isDeviceConnection = connectionType === 'device';
 
   const [prioritizeSpeed, setPrioritizeSpeed] = useState(false);
   /** Any model: catalog id, Hugging Face repo (owner/repo[@rev][:file.gguf]), URL, or WebLLM "-MLC" id. */
@@ -112,20 +129,34 @@ function App() {
 
   const handleInitBridge = async () => {
     setIsInitializing(true);
-    setInitProgress({ progress: 0, text: 'Connecting to device...' });
+    setInitProgress({ progress: 0, text: isDeviceConnection ? 'Checking this device and choosing a model…' : 'Connecting to your AI provider…' });
     updateStatus('Initializing System...', 'info');
     try {
+      const modelStorageOptions = storageOptions();
       const initEngine = new UltimateAIConnector({
         family: selectedFamily === 'auto' ? undefined : selectedFamily,
         prioritizeSpeed: prioritizeSpeed,
         model: customModel.trim() || undefined,
-        storage: storageOptions(),
+        storage: modelStorageOptions,
         apiConfig: backend.apiConfig,
         agent: backend.agent,
         account: backend.account,
+        // A chat app always asks before downloading a model; models already on this device load without asking.
+        downloadPolicy: 'ask',
       });
+      setConnecting(initEngine);
 
       const forceEngine = selectedEngine === 'auto' ? undefined : selectedEngine as any;
+      if (isDeviceConnection) {
+        await initEngine.initialize({ forceEngine, dryRun: true });
+        const plan = initEngine.getResolvedConfig();
+        const downloadGB = plan?.routing.candidates.find(candidate => candidate.id === plan.model.id && candidate.engine === plan.engine)?.downloadGB;
+        const downloadSize = downloadGB && downloadGB > 0
+          ? ` · about ${downloadGB >= 1 ? `${downloadGB.toFixed(1)} GB` : `${Math.round(downloadGB * 1024)} MB`} to download`
+          : '';
+        const cacheDestination = modelStorageOptions.sharing === 'site-only' ? 'this site' : 'the configured shared browser storage';
+        setInitProgress({ progress: 0, text: `Preparing ${plan?.model.name ?? 'on-device model'}${downloadSize}. It will be cached in ${cacheDestination} when storage allows.` });
+      }
       if (forceEngine === 'account') {
         // Restore a saved sign-in; otherwise sign in now, while this click still allows a popup.
         try {
@@ -141,7 +172,8 @@ function App() {
         await initEngine.initialize({
           forceEngine,
           onProgress: (info: InitializeProgress) => {
-            setInitProgress({ progress: info.progress, text: info.text });
+            const savingHint = isDeviceConnection && info.progress < 1 ? ' · writing to model cache' : '';
+            setInitProgress({ progress: info.progress, text: `${info.text}${savingHint}` });
           }
         });
       }
@@ -155,13 +187,41 @@ function App() {
       setBridgeStatus('Ready');
       updateStatus(`Connected: ${config?.model?.name || 'Auto'}`, 'success');
 
-      setChatMessages(prev => [...prev, { role: 'system', content: `✅ Engine initialized. Using ${config?.model?.name} (${config?.tierName})` }]);
+      const storage = config?.storage;
+      let storageNote = config?.engine === 'http-api' || config?.engine === 'account' || config?.engine === 'acp'
+        ? 'This connection uses a remote provider or assistant; no local text model was downloaded.'
+        : config?.engine === 'native'
+          ? 'The browser provides this model; the connector did not download model weights.'
+        : storage?.cached === false
+          ? 'The model could not be cached, so it may need to download again next time.'
+          : storage?.crossOriginStorage === 'unsupported-engine'
+            ? 'The model is kept in this site’s browser storage; the browser may evict it if storage is low.'
+            : `Model storage: ${storage?.sharing === 'site-only' ? 'this site only' : 'shared storage'}${storage?.persisted === true ? ', persistent where supported' : storage?.persisted === false ? ', may be evicted when storage is low' : ''}.`;
+      if (isDeviceConnection && config?.engine !== 'native') {
+        try {
+          const stored = await new ModelStorage().list();
+          const modelFile = stored.find(model => model.id === config?.model.id || model.repo === config?.model.id);
+          storageNote = modelFile
+            ? `Verified in browser storage: ${Math.round(modelFile.sizeBytes / 1_000_000)} MB saved for reuse ${storage?.sharing === 'site-only' ? 'on this site' : 'through shared browser storage'}${storage?.persisted === false ? '; the browser may evict it under storage pressure' : ''}.`
+            : 'The model loaded, but its saved files could not be confirmed in this site’s list. Shared browser storage may not be enumerable. Open System → Model storage to inspect the cache.';
+        } catch {
+          storageNote = 'The model loaded. Browser storage could not be inspected; open System → Model storage to check the cache.';
+        }
+      }
+      setChatMessages(prev => [...prev, { role: 'system', content: `✅ Connected: ${config?.model?.name} (${config?.tierName}). ${storageNote}` }]);
       addLog(`Bridge initialized successfully on ${config?.engine}. Tier: ${config?.tierName}`);
 
     } catch (error: any) {
-      updateStatus(`Failed`, 'error');
-      addLog(`Initialization error: ${error.message}`, 'error');
+      if (error?.code === 'download-declined') {
+        updateStatus('Download declined', 'warning');
+        setInitProgress(null);
+        addLog('Download declined: nothing was downloaded. Pick a smaller model, an API key or an account instead.', 'warn');
+      } else {
+        updateStatus(`Failed`, 'error');
+        addLog(`Initialization error: ${error.message}`, 'error');
+      }
     }
+    setConnecting(null);
     setIsInitializing(false);
   };
 
@@ -277,7 +337,8 @@ function App() {
     warning: 'bg-yellow-500'
   };
 
-  return (
+  const consentEngine = connecting ?? engine;
+  const page = (
     <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground font-sans">
 
       {/* Mobile Overlay */}
@@ -317,16 +378,124 @@ function App() {
 
           <div className="mb-6">
             <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2 font-semibold">
-              <Cpu size={14} /> Connection
+              <Cpu size={14} /> Text connection
             </h3>
 
             <div className="space-y-3">
+              <div className="space-y-2">
+                <label id="connection-label" className="text-[11px] font-medium text-muted-foreground uppercase">How should chat use AI?</label>
+                <div role="radiogroup" aria-labelledby="connection-label" data-testid="engine-select" className="grid grid-cols-2 gap-2">
+                  {CONNECTIONS.map(({ value, label, hint, Icon }) => {
+                    const selected = connectionType === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        data-testid={`connection-${value}`}
+                        disabled={Boolean(engine) && !selected}
+                        onClick={() => {
+                          if (engine || selected) return;
+                          setConnectionType(value);
+                          setSelectedEngine(value === 'device' ? 'auto' : value);
+                        }}
+                        className={`text-left rounded-lg border p-2.5 transition-colors disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'border-primary bg-primary/10 shadow-sm' : 'border-border/60 bg-background/50 hover:border-primary/50'}`}
+                      >
+                        <span className={`flex items-center gap-1.5 text-xs font-semibold ${selected ? 'text-primary' : 'text-foreground'}`}><Icon size={14} /> {label}</span>
+                        <span className="block text-[10px] text-muted-foreground mt-0.5 leading-snug">{hint}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] text-muted-foreground">Powers Assistant and Testing. Studio task demos load separate on-device models.</p>
+                {engine && <p className="text-[10px] text-muted-foreground">Disconnect before changing the connection.</p>}
+              </div>
+              <div className="rounded-lg border border-border/50 bg-background/30 p-3">
+                {isDeviceConnection ? (
+                <div className="space-y-4" data-testid="device-settings">
+                  <p className="text-[11px] text-muted-foreground">Runs privately on this device. The model is picked for this device and downloaded once (you are asked first).</p>
+              <div className="space-y-2">
+                <label className="text-[11px] font-medium text-muted-foreground uppercase flex items-center gap-1.5">
+                  Preferred Family
+                </label>
+                <Select value={selectedFamily} onValueChange={setSelectedFamily} disabled={Boolean(engine)}>
+                  <SelectTrigger className="w-full bg-background/50 border-border/50 text-xs h-8">
+                    <SelectValue placeholder="Select Model Family" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Auto (Hardware Optimized)</SelectItem>
+                    <SelectItem value="llama">Llama (Meta)</SelectItem>
+                    <SelectItem value="qwen">Qwen (Alibaba)</SelectItem>
+                    <SelectItem value="phi">Phi (Microsoft)</SelectItem>
+                    <SelectItem value="smollm">SmolLM (HuggingFace)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+
+
+              <div className="space-y-2">
+                <label htmlFor="customModel" className="text-[11px] font-medium text-muted-foreground uppercase flex items-center gap-1.5">
+                  Custom Model (optional)
+                </label>
+                <Input
+                  id="customModel"
+                  data-testid="custom-model"
+                  value={customModel}
+                  disabled={Boolean(engine)}
+                  onChange={e => setCustomModel(e.target.value)}
+                  placeholder="owner/repo, hf:owner/repo:file.gguf, URL, or …-MLC"
+                  className="bg-background/50 border-border/50 text-xs h-8"
+                />
+                <p className="text-[10px] text-muted-foreground leading-snug">
+                  Any Hugging Face GGUF repo (best file for this device is picked), a .gguf URL, a catalog id, or a WebLLM id.
+                </p>
+              </div>
+
+              <div className="flex items-center space-x-2 pt-1">
+                <Checkbox
+                  id="speedPriority"
+                  checked={prioritizeSpeed}
+                  disabled={Boolean(engine)}
+                  onCheckedChange={(c: boolean | string) => setPrioritizeSpeed(c === true)}
+                />
+                <label htmlFor="speedPriority" className="text-xs font-semibold leading-none cursor-pointer text-muted-foreground">
+                  Prioritize Speed (smallest model)
+                </label>
+              </div>
+                  <details className="group">
+                    <summary className="text-[11px] font-medium text-muted-foreground uppercase cursor-pointer select-none">Advanced: runtime</summary>
+                    <div className="pt-3 space-y-2">
+                  <div className="space-y-2">
+                  <label className="text-[11px] font-medium text-muted-foreground uppercase">Runtime</label>
+                  <Select value={selectedEngine} onValueChange={setSelectedEngine} disabled={Boolean(engine)}>
+                    <SelectTrigger data-testid="runtime-select" className="w-full bg-background/50 border-border/50 text-xs h-8">
+                      <SelectValue placeholder="Automatic" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">Automatic · recommended</SelectItem>
+                      <SelectItem value="webgpu">WebGPU</SelectItem>
+                      <SelectItem value="wasm">WASM · CPU</SelectItem>
+                      <SelectItem value="native">Built-in browser AI</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                      <p className="text-[10px] text-muted-foreground">Choose a runtime only to troubleshoot or compare device backends.</p>
+                    </div>
+                  </details>
+                </div>
+                ) : (
+                  <BackendSettings engine={selectedEngine} onChange={setBackend} disabled={Boolean(engine)} />
+                )}
+              </div>
+
               <div className="pt-2">
                 {!engine ? (
                   <div className="space-y-3">
                     <Button className="w-full shadow-md transition-all hover:translate-y-[-1px]" onClick={handleInitBridge} disabled={isInitializing}>
                       <Power size={16} className="mr-2" />
-                      {isInitializing ? 'Connecting...' : selectedEngine === 'account' ? signInLabel(backend.account?.provider) : 'Connect Engine'}
+                      {isInitializing ? 'Connecting...' : selectedEngine === 'account' ? signInLabel(backend.account?.provider) : 'Connect'}
                     </Button>
 
                     {isInitializing && initProgress && (
@@ -365,89 +534,6 @@ function App() {
                 <span>{bridgeStatus}</span>
                 {engineType !== '-' && <span className="ml-auto bg-secondary px-1.5 py-0.5 rounded text-[10px] uppercase font-bold text-primary/80">{engineType}</span>}
               </div>
-            </div>
-          </div>
-
-          <div className="mb-6">
-            <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2 font-semibold">
-              <Layers size={14} /> Model Selector
-            </h3>
-
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-[11px] font-medium text-muted-foreground uppercase flex items-center gap-1.5">
-                  Preferred Family
-                </label>
-                <Select value={selectedFamily} onValueChange={setSelectedFamily}>
-                  <SelectTrigger className="w-full bg-background/50 border-border/50 text-xs h-8">
-                    <SelectValue placeholder="Select Model Family" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="auto">Auto (Hardware Optimized)</SelectItem>
-                    <SelectItem value="llama">Llama (Meta)</SelectItem>
-                    <SelectItem value="qwen">Qwen (Alibaba)</SelectItem>
-                    <SelectItem value="phi">Phi (Microsoft)</SelectItem>
-                    <SelectItem value="smollm">SmolLM (HuggingFace)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-
-
-              <div className="space-y-2">
-                <label htmlFor="customModel" className="text-[11px] font-medium text-muted-foreground uppercase flex items-center gap-1.5">
-                  Custom Model (optional)
-                </label>
-                <Input
-                  id="customModel"
-                  data-testid="custom-model"
-                  value={customModel}
-                  onChange={e => setCustomModel(e.target.value)}
-                  placeholder="owner/repo, hf:owner/repo:file.gguf, URL, or …-MLC"
-                  className="bg-background/50 border-border/50 text-xs h-8"
-                />
-                <p className="text-[10px] text-muted-foreground leading-snug">
-                  Any Hugging Face GGUF repo (best file for this device is picked), a .gguf URL, a catalog id, or a WebLLM id.
-                </p>
-              </div>
-
-              <div className="flex items-center space-x-2 pt-1">
-                <Checkbox
-                  id="speedPriority"
-                  checked={prioritizeSpeed}
-                  onCheckedChange={(c: boolean | string) => setPrioritizeSpeed(c === true)}
-                />
-                <label htmlFor="speedPriority" className="text-xs font-semibold leading-none cursor-pointer text-muted-foreground">
-                  Prioritize Speed (smallest model)
-                </label>
-              </div>
-            </div>
-          </div>
-
-          <div className="mb-6">
-            <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2 font-semibold">
-              <Zap size={14} /> Advanced
-            </h3>
-
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-[11px] font-medium text-muted-foreground uppercase">Force Engine Backend</label>
-                <Select value={selectedEngine} onValueChange={setSelectedEngine}>
-                  <SelectTrigger data-testid="engine-select" className="w-full bg-background/50 border-border/50 text-xs h-8">
-                    <SelectValue placeholder="Select Engine" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="auto">Auto (Smart Route)</SelectItem>
-                    <SelectItem value="webgpu">WebGPU (Metal/Vulkan/DirectX)</SelectItem>
-                    <SelectItem value="wasm">WASM (Universal CPU)</SelectItem>
-                    <SelectItem value="native">Built-in browser AI (Chrome/Edge)</SelectItem>
-                    <SelectItem value="http-api">Your API key (BYOK)</SelectItem>
-                    <SelectItem value="acp">Your local agent (bridge)</SelectItem>
-                    <SelectItem value="account">Sign in with your account</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <BackendSettings engine={selectedEngine} onChange={setBackend} />
             </div>
           </div>
 
@@ -709,6 +795,16 @@ function App() {
                 <span className="relative z-10 flex items-center gap-2"><Gauge size={16} /> Bench</span>
               </button>
               <button
+                data-testid="tab-components"
+                className={`relative flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'components' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                onClick={() => setActiveTab('components')}
+              >
+                {activeTab === 'components' && (
+                  <motion.div layoutId="active-tab" className="absolute inset-0 bg-background shadow-sm rounded-md" transition={{ type: "spring", bounce: 0.2, duration: 0.6 }} />
+                )}
+                <span className="relative z-10 flex items-center gap-2"><LayoutGrid size={16} /> Components</span>
+              </button>
+              <button
                 data-testid="tab-system"
                 className={`relative flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'system' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                 onClick={() => setActiveTab('system')}
@@ -816,6 +912,17 @@ function App() {
               >
                 <Benchmark />
               </motion.div>
+            ) : activeTab === 'components' ? (
+              <motion.div
+                key="components"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+                className="w-full max-w-6xl h-full flex flex-col p-6 overflow-y-auto"
+              >
+                <ComponentsDemo />
+              </motion.div>
             ) : activeTab === 'studio' ? (
               <motion.div
                 key="studio"
@@ -848,6 +955,14 @@ function App() {
       </main>
 
     </div>
+  );
+  // <AIProvider> with no children renders just the download question for the engine being connected
+  // (or in use), next to the page so the page itself never remounts.
+  return (
+    <>
+      {page}
+      {consentEngine ? <AIProvider engine={consentEngine} /> : null}
+    </>
   );
 }
 

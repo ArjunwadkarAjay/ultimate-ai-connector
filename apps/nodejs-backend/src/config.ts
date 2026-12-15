@@ -10,6 +10,14 @@ function int(name: string, fallback: number): number {
 import { parseTierModels } from '@ultimate-ai-connector/node';
 export { parseTierModels };
 
+/**
+ * DOWNLOAD_POLICY: 'auto' (default) downloads the model on start; 'never' only uses models already on
+ * disk (offline or locked-down servers). A server has nobody to ask, so 'ask' is not offered here.
+ */
+export function parseDownloadPolicy(value: string | undefined): 'auto' | 'never' {
+    return value?.trim().toLowerCase() === 'never' ? 'never' : 'auto';
+}
+
 const origins = (process.env.ALLOWED_ORIGINS || '*').split(',').map(s => s.trim()).filter(Boolean);
 
 export const config = {
@@ -42,6 +50,7 @@ export const config = {
     } as ApiConfig : undefined,
     /** Model per tier, e.g. TIER_MODELS="0=smollm2-360m-instruct,4=bartowski/Qwen2.5-7B-Instruct-GGUF". */
     tierModels: parseTierModels(process.env.TIER_MODELS),
+    downloadPolicy: parseDownloadPolicy(process.env.DOWNLOAD_POLICY),
 };
 
 export type BackendConfig = typeof config;

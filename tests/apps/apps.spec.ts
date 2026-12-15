@@ -65,6 +65,37 @@ test.describe('landing page', () => {
     });
 });
 
+test.describe('preferences (language, colour theme, appearance)', () => {
+    for (const app of ['image-upscaler', 'voice-to-text']) {
+        test(`${app}: switches language, theme and mode, and remembers them`, async ({ page }) => {
+            await blockModelHosts(page);
+            await openApp(page, `./${app}/`);
+            const html = page.locator('html');
+            await expect(html).toHaveAttribute('lang', 'en');
+            const heading = await page.locator('h1').textContent();
+
+            await page.locator('#pref-lang').selectOption('es');
+            await expect(html).toHaveAttribute('lang', 'es');
+            await expect(page.locator('h1')).not.toHaveText(heading!);
+            await expect(page.getByTestId('plan')).toContainText(/Este dispositivo/, { timeout: 30_000 });
+
+            await page.locator('[data-theme-pick="green"]').click();
+            await expect(html).toHaveAttribute('data-theme', 'green');
+            await page.locator('[data-mode-pick="dark"]').click();
+            await expect(html).toHaveAttribute('data-mode', 'dark');
+            const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+            expect(bg).toBe('rgb(14, 16, 21)');
+            await page.locator('[data-mode-pick="light"]').click();
+            expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(246, 247, 249)');
+
+            await page.reload();
+            await expect(html).toHaveAttribute('lang', 'es');
+            await expect(html).toHaveAttribute('data-theme', 'green');
+            await expect(html).toHaveAttribute('data-mode', 'light');
+        });
+    }
+});
+
 test.describe('image upscaler', () => {
     test('shows the model this device would use, without downloading it', async ({ page }) => {
         await blockModelHosts(page);
@@ -103,6 +134,33 @@ test.describe('image upscaler', () => {
     });
 });
 
+test.describe('every model loads and works (downloads each model)', () => {
+    const upscalers: Array<[string, string]> = [['swin2sr-lightweight-x2', '128×96'], ['swin2sr-classical-x2', '128×96'], ['swin2sr-realworld-x4', '256×192']];
+    for (const [model, size] of upscalers) {
+        test(`image upscaler: ${model}`, async ({ page }) => {
+            test.skip(!INFERENCE, 'set ULTIMATE_AI_CONNECTOR_E2E_INFERENCE=1');
+            test.setTimeout(900_000);
+            await openApp(page, './image-upscaler/');
+            await page.getByTestId('model').selectOption(model);
+            await page.getByTestId('file').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: await png(page, 64, 48) });
+            await page.getByTestId('run').click();
+            await expect(page.getByTestId('download')).toBeVisible({ timeout: 840_000 });
+            await expect(page.getByTestId('sizes')).toContainText(size);
+        });
+    }
+    for (const model of ['whisper-tiny', 'whisper-base', 'whisper-small', 'moonshine-base']) {
+        test(`voice to text: ${model}`, async ({ page }) => {
+            test.skip(!INFERENCE, 'set ULTIMATE_AI_CONNECTOR_E2E_INFERENCE=1');
+            test.setTimeout(900_000);
+            await openApp(page, './voice-to-text/');
+            await page.getByTestId('model').selectOption(model);
+            await page.getByTestId('file').setInputFiles({ name: 'tone.wav', mimeType: 'audio/wav', buffer: wav(3) });
+            await expect(page.getByTestId('srt')).toBeVisible({ timeout: 840_000 });
+            await expect(page.getByTestId('status')).toContainText('real time');
+        });
+    }
+});
+
 test.describe('voice to text', () => {
     test('shows the speech model this device would use', async ({ page }) => {
         await blockModelHosts(page);
@@ -119,6 +177,27 @@ test.describe('voice to text', () => {
         await page.getByTestId('file').setInputFiles({ name: 'tone.wav', mimeType: 'audio/wav', buffer: wav() });
         await expect(page.getByTestId('status')).toHaveClass(/error/, { timeout: 60_000 });
         await expect(page.getByTestId('srt')).toBeHidden();
+    });
+
+    test('asks before downloading when the switch is on, and nothing downloads when declined', async ({ page }) => {
+        const modelRequests: string[] = [];
+        await page.context().route(/huggingface\.co|hf\.co|cdn-lfs|xethub/, route => {
+            modelRequests.push(route.request().url());
+            return route.abort();
+        });
+        await openApp(page, './voice-to-text/');
+        await expect(page.getByTestId('ask-downloads')).not.toBeChecked();
+        await page.getByTestId('ask-downloads').check();
+        await page.getByTestId('file').setInputFiles({ name: 'tone.wav', mimeType: 'audio/wav', buffer: wav() });
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toContainText('Download an AI model?', { timeout: 30_000 });
+        await expect(dialog).toContainText(/Whisper|Moonshine/i);
+        await dialog.getByRole('button', { name: 'Not now' }).click();
+        await expect(page.getByTestId('status')).toHaveText('Download cancelled. Nothing was downloaded.');
+        expect(modelRequests).toEqual([]);
+        // The choice is remembered.
+        await page.reload();
+        await expect(page.getByTestId('ask-downloads')).toBeChecked();
     });
 
     test('rejects recordings that are too short', async ({ page }) => {

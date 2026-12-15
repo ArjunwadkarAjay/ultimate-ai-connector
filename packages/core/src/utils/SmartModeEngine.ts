@@ -22,10 +22,24 @@ import { ModelTask, TaskCatalog, validateTaskCatalog } from '../catalog/TaskCata
 import { TaskRouter, TaskSupport } from './TaskRouter.js';
 import type { UnsupportedTask } from '../catalog/TaskCatalog.js';
 import { createTaskEngine, TaskEngineMap } from '../tasks/index.js';
+import { webgpuFallbackWarning, withoutWebGPU } from './webgpuFallback.js';
 import type { TaskEngineOptions, TaskInitializeOptions, TaskResolvedConfig } from '../tasks/TaskEngine.js';
 import type { ImageGeneratorOptions } from '../tasks/engines/ImageGenerator.js';
 import type { TransformersLoader, TransformersModule } from '../tasks/runtime.js';
-import type { AccountInfo } from '../account/types.js';
+import type { AccountInfo, AccountStore } from '../account/types.js';
+import { AccountManager, type SavedAccount } from '../account/AccountManager.js';
+import { KNOWN_ACCOUNTS } from '../account/registry.js';
+import { MemoryAccountStore } from '../account/store.js';
+import { SignInRequiredError } from '../account/errors.js';
+import { findInstalledAgents, KNOWN_AGENTS } from '../acp/registry.js';
+import { findLocalBridge } from '@ultimate-ai-connector/bridge-client';
+import { repoOf } from '../storage/ModelStorage.js';
+import { isCachedInBrowser } from '../connector/cache.js';
+import { describeSource, sourceFromOptions, sourceToOptions } from '../connector/sources.js';
+import {
+    DownloadDeclinedError, DownloadNotAllowedError, KEY_PROVIDERS,
+    type AISource, type AIState, type DownloadPolicy, type DownloadRequest, type SourceAvailability, type TaskState,
+} from '../connector/types.js';
 
 export interface SmartModeLogger {
     info(...args: unknown[]): void;
@@ -96,9 +110,27 @@ export interface SmartEngineOptions extends InitializeOptions {
     profileOverrides?: Partial<DeviceProfile>;
     /** Extra router preferences: maxTier, minTokensPerSecond, maxDownloadGB, respectDataSaver, respectBattery. */
     routing?: Pick<RouterOptions, 'maxTier' | 'minTokensPerSecond' | 'maxDownloadGB' | 'respectDataSaver' | 'respectBattery'>;
+    /**
+     * When a model would be downloaded: 'auto' (default) downloads without asking; 'ask' asks first
+     * (`onDownloadRequest`, or the 'needs-consent' state a UI answers with `approveDownload()`);
+     * 'never' only uses models already on the device. Models already downloaded never ask.
+     */
+    downloadPolicy?: DownloadPolicy;
+    /** Answer a download request yourself (policy 'ask'): resolve true to download. */
+    onDownloadRequest?: (request: DownloadRequest) => boolean | Promise<boolean>;
+    /** Is this model already on the device? Platform default: the browser's model stores / Node's model folder. */
+    isModelCached?: (request: DownloadRequest) => Promise<boolean>;
+    /** Where "always allow downloads on this site" is kept. Browser default: localStorage. */
+    consentStore?: AccountStore;
     capabilitiesDetector: AbstractCapabilitiesDetector;
     engineFactory: (type: Engine) => AbstractInferenceEngine;
 }
+
+type StateListener = (state: AIState) => void;
+
+const CONSENT_KEY = 'download-consent';
+/** How long 'ask' waits for a UI to subscribe before it fails for want of anyone to ask. */
+const CONSENT_SUBSCRIBE_GRACE_MS = 500;
 
 /** Engines that run a model without the catalog (provider-hosted or built into the browser). */
 const MODELLESS_ENGINES: Engine[] = ['native', 'http-api', 'acp', 'account'];
@@ -110,6 +142,11 @@ type AccountCapable = AbstractInferenceEngine & {
     isSignedIn(): boolean;
     getAccount(): AccountInfo | undefined;
     listModels(): Promise<Array<{ id: string; name: string }>>;
+    listAccounts?(): Promise<SavedAccount[]>;
+    switchAccount?(id: string): Promise<AccountInfo | undefined>;
+    removeAccount?(id: string): Promise<void>;
+    getAccountId?(): string | undefined;
+    readonly accounts?: AccountManager;
 };
 
 function isAccountCapable(engine: AbstractInferenceEngine | null): engine is AccountCapable {
@@ -151,22 +188,33 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         if (this.initialized) return;
         // Concurrent initialize() calls share one load instead of downloading twice.
         if (!this.initializing) {
-            this.initializing = this.initializeWithFallback(options).finally(() => {
-                this.initializing = null;
-            });
+            const dryRun = Boolean(options?.dryRun);
+            if (!dryRun) this.setState({ status: 'loading', progress: undefined, download: undefined, error: undefined, source: this.getSource() });
+            this.initializing = this.initializeWithFallback(options)
+                .then(() => {
+                    if (!dryRun) this.setState({ status: 'ready', progress: undefined, download: undefined, error: undefined, config: this.resolvedConfig, ...this.accountState() });
+                }, error => {
+                    if (!dryRun) this.setState(stateForError(error));
+                    throw error;
+                })
+                .finally(() => {
+                    this.initializing = null;
+                });
         }
         return this.initializing;
     }
 
     /** Try the requested backend, then each `fallback` in order (e.g. local agent → your API key → on-device). */
     private async initializeWithFallback(options: InitializeOptions = {}): Promise<void> {
-        const chain = (options as SmartEngineOptions).fallback ?? this.options.fallback ?? [];
+        const chain = (options as SmartEngineOptions).fallback ?? this.sourceOptions?.fallback ?? this.options.fallback ?? [];
         try {
             await this.doInitialize(options);
             return;
         } catch (error) {
             if (chain.length === 0) throw error;
-            const failures = [`${options.forceEngine ?? this.options.forceEngine ?? 'device'}: ${(error as Error)?.message ?? error}`];
+            // The user said no to a download: do not quietly download or send prompts elsewhere instead.
+            if (error instanceof DownloadDeclinedError) throw error;
+            const failures = [`${options.forceEngine ?? this.merged().forceEngine ?? 'device'}: ${(error as Error)?.message ?? error}`];
             for (const next of chain) {
                 try {
                     await this.doInitialize({ ...options, forceEngine: next === 'device' ? undefined : next });
@@ -182,7 +230,8 @@ export class SmartModeEngine extends AbstractInferenceEngine {
     }
 
     private async doInitialize(options: InitializeOptions = {}): Promise<void> {
-        let opts: SmartEngineOptions = { ...this.options, ...options };
+        let opts: SmartEngineOptions = { ...this.merged(), ...options };
+        if (!opts.dryRun) opts = { ...opts, onProgress: this.progressReporter(opts.onProgress) };
         const platform: RuntimePlatform = this.options.platform ?? 'browser';
         const warnings: string[] = [];
         let catalog = await this.resolveCatalog(warnings);
@@ -236,10 +285,13 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         if (tierPicked && plan.urlSource !== 'webllm-catalog') plan = { ...plan, urlSource: 'tier-override' };
         this.logger.info(`[ultimate-ai-connector] ${TIER_NAMES[plan.config.tier]} → ${plan.config.model.name} on ${plan.config.engine}`);
 
+        const download = downloadRequestFor(plan);
         if (opts.dryRun) {
             this.resolvedConfig = this.buildResolvedConfig(plan, profile, catalog, warnings, false);
+            this.plannedDownload = { ...download, cached: await this.isCached(download, catalog) };
             return;
         }
+        await this.confirmDownload(download, opts, catalog);
 
         const persisted = await this.ensurePersistence(opts, platform, warnings);
         try {
@@ -248,10 +300,10 @@ export class SmartModeEngine extends AbstractInferenceEngine {
             const canFallBack = plan.config.engine === 'webgpu' && opts.forceEngine !== 'webgpu';
             await this.disposeActive();
             if (!canFallBack) throw error;
-            const reason = error instanceof Error ? error.message : String(error);
-            this.logger.warn(`[ultimate-ai-connector] WebGPU load failed (${reason}); falling back to WASM.`);
-            warnings.push(`WebGPU load failed (${reason}); fell back to WASM.`);
-            plan = await this.plan({ ...profile, capabilities: { ...profile.capabilities, hasWebGPU: false } },
+            const warning = webgpuFallbackWarning(plan.config.model.name, error);
+            this.logger.warn(`[ultimate-ai-connector] ${warning}`);
+            warnings.push(warning);
+            plan = await this.plan(withoutWebGPU(profile),
                 platform, catalog, opts, 'wasm', warnings, hfReference);
             await this.load(plan, opts, profile);
         }
@@ -326,7 +378,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
             const resolution = await resolver.resolveRepository(hfReference.repo, {
                 revision: hfReference.revision,
                 file: hfReference.file,
-                profile: platform === 'node' ? profile : { ...profile, capabilities: { ...profile.capabilities, hasWebGPU: false } },
+                profile: platform === 'node' ? profile : withoutWebGPU(profile),
                 platform,
                 contextWindow: config.maxContextWindow,
                 hubBaseUrl: opts.hubBaseUrl,
@@ -375,13 +427,13 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         if (opts.modelSource === 'hugging-face-search') {
             try {
                 const resolution = await this.modelResolver.resolveGguf(config.modelSearch, {
-                    profile: { ...profile, capabilities: { ...profile.capabilities, hasWebGPU: false } },
+                    profile: withoutWebGPU(profile),
                     contextWindow: config.maxContextWindow,
                 });
                 const performanceEstimate = platform === 'node'
                     ? PerformanceEstimator.assessNode(resolution.model, profile, config.maxContextWindow)
                     : PerformanceEstimator.assess(resolution.model,
-                        { ...profile, capabilities: { ...profile.capabilities, hasWebGPU: false } }, config.maxContextWindow);
+                        withoutWebGPU(profile), config.maxContextWindow);
                 return {
                     config: {
                         ...config,
@@ -556,6 +608,255 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         };
     }
 
+    // ── Sources, state and download consent ─────────────────────────────────────────────────
+
+    /** The source chosen with use(); layered over the constructor options. */
+    private sourceOptions: (InitializeOptions & { family?: string; fallback?: Array<Engine | 'device'> }) | null = null;
+    private chosenSource: AISource | null = null;
+    private readonly listeners = new Set<StateListener>();
+    private state: AIState | null = null;
+    private plannedDownload: DownloadRequest | undefined;
+    private consent: { request: DownloadRequest; resolve: (allowed: boolean) => void } | null = null;
+    private downloadsAllowed = false;
+
+    /** Constructor options with the source chosen by use() on top. */
+    private merged(): SmartEngineOptions {
+        return this.sourceOptions ? { ...this.options, ...this.sourceOptions } : this.options;
+    }
+
+    /** The text source in use (or that the next request will load). */
+    getSource(): AISource {
+        return this.chosenSource ?? sourceFromOptions(this.options, this.options.forceEngine);
+    }
+
+    /**
+     * Switch where text generation runs, at any time: on the device, the browser's built-in AI, the
+     * user's key, their account or their local agent. The current text backend is released (task
+     * models stay loaded) and the new one is loaded now, unless `{ load: false }`.
+     * Resolves with the new state: 'needs-sign-in' (call `signIn()` from a click) and a declined
+     * download ('idle', with `error`) are states, not errors; other failures reject.
+     */
+    async use(source: AISource, options: { load?: boolean; fallback?: Array<Engine | 'device'> } = {}): Promise<AIState> {
+        // A load waiting for download consent ends as declined; any other load finishes first.
+        this.cancelConsent();
+        await this.initializing?.catch(() => undefined);
+        this.sourceOptions = { ...sourceToOptions(source, this.options), ...(options.fallback ? { fallback: options.fallback } : {}) };
+        this.chosenSource = source;
+        if (source.kind !== 'account' && this.pendingAccount) {
+            await this.pendingAccount.dispose().catch(() => undefined);
+            this.pendingAccount = null;
+        }
+        await this.disposeActive();
+        this.initialized = false;
+        this.resolvedConfig = null;
+        this.setState({ status: 'idle', source, config: null, progress: undefined, download: undefined, error: undefined, account: undefined, accountId: undefined });
+        if (options.load === false) return this.getState();
+        try {
+            await this.initialize();
+        } catch (error) {
+            if (!(error instanceof SignInRequiredError) && !(error instanceof DownloadDeclinedError)) throw error;
+        }
+        return this.getState();
+    }
+
+    /** A snapshot of everything a UI shows: status, source, progress, pending download, config, account. */
+    getState(): AIState {
+        this.state ??= {
+            status: this.initialized ? 'ready' : 'idle',
+            source: this.getSource(),
+            config: this.resolvedConfig,
+            generating: false,
+            tasks: {},
+        };
+        return this.state;
+    }
+
+    /** Call `listener` with every new state. Returns the function that unsubscribes. */
+    subscribe(listener: StateListener): () => void {
+        this.listeners.add(listener);
+        return () => {
+            this.listeners.delete(listener);
+        };
+    }
+
+    private setState(patch: Partial<AIState>): void {
+        this.state = { ...this.getState(), ...patch };
+        for (const listener of [...this.listeners]) {
+            try {
+                listener(this.state);
+            } catch (error) {
+                this.logger.warn('[ultimate-ai-connector] State listener failed', error);
+            }
+        }
+    }
+
+    private setTaskState(task: ModelTask, state: TaskState): void {
+        this.setState({ tasks: { ...this.getState().tasks, [task]: state } });
+    }
+
+    private progressReporter(user?: InitializeOptions['onProgress']): InitializeOptions['onProgress'] {
+        return info => {
+            if (!this.initialized) this.setState({ status: 'loading', progress: info });
+            user?.(info);
+        };
+    }
+
+    private startGenerating(): void {
+        if (this.activeGenerations++ === 0) this.setState({ generating: true });
+    }
+
+    private stopGenerating(): void {
+        if (--this.activeGenerations === 0) this.setState({ generating: false });
+    }
+
+    private policyOverride: DownloadPolicy | undefined;
+
+    private policy(): DownloadPolicy {
+        return this.policyOverride ?? this.merged().downloadPolicy ?? 'auto';
+    }
+
+    /** The download policy in effect ('auto' unless set in the options or with setDownloadPolicy). */
+    getDownloadPolicy(): DownloadPolicy {
+        return this.policy();
+    }
+
+    /** Change the download policy for the next model load, e.g. 'ask' while a chat screen is open. `undefined` restores the option. */
+    setDownloadPolicy(policy: DownloadPolicy | undefined): void {
+        this.policyOverride = policy;
+    }
+
+    private async isCached(request: DownloadRequest, catalog?: ModelCatalog): Promise<boolean> {
+        const probe = this.options.isModelCached
+            ?? ((this.options.platform ?? 'browser') === 'browser' ? (r: DownloadRequest) => isCachedInBrowser(r, { catalog }) : undefined);
+        if (!probe) return false;
+        try {
+            return await probe(request);
+        } catch {
+            return false;
+        }
+    }
+
+    /** Apply the download policy before a model is downloaded. Throws when the download may not happen. */
+    private async confirmDownload(download: DownloadRequest, opts: SmartEngineOptions, catalog?: ModelCatalog, task?: ModelTask): Promise<void> {
+        const policy = this.policyOverride ?? opts.downloadPolicy ?? 'auto';
+        // Nothing to download: a file on this computer.
+        if (policy === 'auto' || (download.url !== undefined && !/^https?:/i.test(download.url))) return;
+        const request = { ...download, cached: await this.isCached(download, catalog) };
+        if (request.cached) return;
+        if (policy === 'never') throw new DownloadNotAllowedError(request);
+        if (this.downloadsAllowed || await this.options.consentStore?.get<string>(CONSENT_KEY).catch(() => undefined) === 'always') return;
+        let allowed: boolean;
+        if (opts.onDownloadRequest) {
+            allowed = await opts.onDownloadRequest(request);
+        } else {
+            // A UI that creates the engine and renders its consent prompt subscribes a moment later.
+            for (let waited = 0; this.listeners.size === 0 && waited < CONSENT_SUBSCRIBE_GRACE_MS; waited += 25) {
+                await new Promise(resolve => setTimeout(resolve, 25));
+            }
+            if (this.listeners.size === 0) {
+                throw new Error(`downloadPolicy 'ask' needs onDownloadRequest, or a UI subscribed to the engine state, to ask before downloading ${request.modelName}.`);
+            }
+            this.cancelConsent();
+            allowed = await new Promise<boolean>(resolve => {
+                this.consent = { request, resolve };
+                if (task) this.setTaskState(task, { status: 'needs-consent' });
+                this.setState({ status: task ? this.getState().status : 'needs-consent', download: request, progress: undefined });
+            });
+        }
+        if (!allowed) {
+            const error = new DownloadDeclinedError(request);
+            if (!task) this.setState({ status: 'idle', download: undefined, error });
+            throw error;
+        }
+        this.setState({ download: undefined, ...(task ? {} : { status: 'loading' as const }) });
+    }
+
+    /** The download waiting for the user's answer, if any. */
+    getPendingDownload(): DownloadRequest | undefined {
+        return this.consent?.request;
+    }
+
+    /** Allow the pending download. `remember`: never ask again on this site (or for this engine without a consent store). */
+    async approveDownload(options: { remember?: boolean } = {}): Promise<void> {
+        if (options.remember) {
+            this.downloadsAllowed = true;
+            await this.options.consentStore?.set(CONSENT_KEY, 'always').catch(() => undefined);
+        }
+        const pending = this.consent;
+        this.consent = null;
+        pending?.resolve(true);
+    }
+
+    /** Decline the pending download: the load stops with DownloadDeclinedError and nothing is downloaded. */
+    declineDownload(): void {
+        const pending = this.consent;
+        this.consent = null;
+        pending?.resolve(false);
+    }
+
+    /** Ask again before downloads (undoes `approveDownload({ remember: true })`). */
+    async forgetDownloadConsent(): Promise<void> {
+        this.downloadsAllowed = false;
+        await this.options.consentStore?.remove(CONSENT_KEY).catch(() => undefined);
+    }
+
+    private cancelConsent(): void {
+        this.declineDownload();
+    }
+
+    /**
+     * What this user can use, for a source picker. Nothing is downloaded: the device model is only
+     * planned, the bridge or installed agents are looked up, and saved accounts are listed.
+     */
+    async detectSources(): Promise<SourceAvailability> {
+        const platform = this.options.platform ?? 'browser';
+        const [device, browser, agent, accounts] = await Promise.all([
+            this.detectDevice(),
+            detectBuiltInAI(platform),
+            this.detectAgent(platform),
+            this.accountManager().list().catch(() => []),
+        ]);
+        const accountProviders = KNOWN_ACCOUNTS
+            .filter(p => !(platform === 'node' && p.runsIn === 'browser'))
+            .map(p => ({ name: p.name, displayName: p.displayName, runsIn: p.runsIn }));
+        return { device, browser, agent, accounts, accountProviders, keyProviders: [...KEY_PROVIDERS] };
+    }
+
+    private async detectDevice(): Promise<SourceAvailability['device']> {
+        const saved = { resolvedConfig: this.resolvedConfig, planned: this.plannedDownload };
+        try {
+            const device = sourceToOptions({ kind: 'device' }, this.options);
+            await this.doInitialize({ ...this.options, ...device, dryRun: true } as InitializeOptions);
+            const config = this.resolvedConfig!;
+            return { available: config.performance.compatibilityPassed, download: this.plannedDownload, tierName: config.tierName, engine: config.engine, ...(config.performance.compatibilityPassed ? {} : { reason: config.warnings[0] ?? 'No model fits this device.' }) };
+        } catch (error) {
+            return { available: false, reason: (error as Error)?.message ?? String(error) };
+        } finally {
+            this.resolvedConfig = saved.resolvedConfig;
+            this.plannedDownload = saved.planned;
+        }
+    }
+
+    private async detectAgent(platform: RuntimePlatform): Promise<SourceAvailability['agent']> {
+        const agent = this.merged().agent;
+        if (platform === 'browser') {
+            const status = await findLocalBridge({ bridgeUrl: agent?.bridgeUrl, pairingCode: agent?.pairingCode });
+            return { available: status.available, paired: status.paired, agents: status.agents, ...(status.reason ? { reason: status.reason } : {}) };
+        }
+        try {
+            const found = await findInstalledAgents();
+            const agents = found.map(a => ({ name: a.name, displayName: a.displayName }));
+            return { available: agents.length > 0, paired: true, agents, ...(agents.length ? {} : { reason: `None of ${KNOWN_AGENTS.map(a => a.displayName).join(', ')} is installed.` }) };
+        } catch (error) {
+            return { available: false, paired: false, agents: [], reason: (error as Error)?.message ?? String(error) };
+        }
+    }
+
+    /** A short label for the source in use, e.g. "On this device" or "openai key". */
+    describeSource(): string {
+        return describeSource(this.getSource());
+    }
+
     // ── Sign in with your account (forceEngine 'account') ─────────────────────────────────────
 
     private pendingAccount: AccountCapable | null = null;
@@ -565,7 +866,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
      * generation. Call it from a click or tap: it opens the provider's sign-in window.
      */
     async signIn(options: InitializeOptions = {}): Promise<AccountInfo | undefined> {
-        const opts = { ...this.options, ...options } as SmartEngineOptions;
+        const opts = { ...this.merged(), ...options } as SmartEngineOptions;
         if (!opts.account) throw new Error("signIn() needs account, e.g. { provider: 'openrouter' }");
         const engine = isAccountCapable(this.activeEngine) && this.resolvedConfig?.engine === 'account'
             ? this.activeEngine
@@ -578,7 +879,72 @@ export class SmartModeEngine extends AbstractInferenceEngine {
             this.pendingAccount = engine;
             await this.initialize({ ...options, forceEngine: 'account' });
         }
+        this.setState(this.accountState());
         return account;
+    }
+
+    /** Sign in with another account of the same provider and use it, keeping the current one saved. Call from a click. */
+    async addAccount(options: InitializeOptions = {}): Promise<AccountInfo | undefined> {
+        const account = { ...this.merged().account, ...options.account } as SmartEngineOptions['account'];
+        if (!account?.provider) throw new Error("addAccount() needs account, e.g. { provider: 'openrouter' }");
+        return this.signIn({ ...options, account: { ...account, addAccount: true } });
+    }
+
+    /** The accounts saved on this device: for one provider, or every provider when left out. */
+    async listAccounts(provider?: string): Promise<SavedAccount[]> {
+        const engine = this.accountEngine();
+        if (engine === this.activeEngine && engine.listAccounts && (!provider || provider === this.merged().account?.provider)) return engine.listAccounts();
+        return this.accountManager().list(provider);
+    }
+
+    /** Use another saved account (no window opens). Switches the text source to that account's provider when needed. */
+    async switchAccount(id: string, provider = this.merged().account?.provider): Promise<AccountInfo | undefined> {
+        if (!provider) throw new Error('switchAccount() needs the provider of the account.');
+        const engine = this.accountEngine();
+        if (engine === this.activeEngine && this.merged().account?.provider === provider && engine.switchAccount) {
+            const account = await engine.switchAccount(id);
+            this.setState(this.accountState());
+            return account;
+        }
+        await this.accountManager().setActive(provider, id);
+        await this.use({ kind: 'account', provider, accountId: id });
+        return this.getAccount();
+    }
+
+    /** Sign out of a saved account and forget it on this device. */
+    async removeAccount(id: string, provider = this.merged().account?.provider): Promise<void> {
+        if (!provider) throw new Error('removeAccount() needs the provider of the account.');
+        const engine = this.accountEngine();
+        if (engine === this.activeEngine && this.merged().account?.provider === provider && engine.removeAccount) {
+            const inUse = engine.getAccountId?.() === id;
+            await engine.removeAccount(id);
+            if (inUse) {
+                await this.disposeActive();
+                this.initialized = false;
+                this.setState({ status: 'needs-sign-in', ...this.accountState(), config: null });
+                this.resolvedConfig = null;
+            }
+            return;
+        }
+        await this.accountManager().remove(provider, id);
+    }
+
+    /** The saved accounts store (several accounts per provider). */
+    accountManager(): AccountManager {
+        const engine = this.accountEngine();
+        return engine.accounts ?? new AccountManager(new MemoryAccountStore());
+    }
+
+    private accountEngine(): AccountCapable {
+        if (isAccountCapable(this.activeEngine)) return this.activeEngine;
+        this.pendingAccount ??= this.options.engineFactory('account') as AccountCapable;
+        return this.pendingAccount;
+    }
+
+    private accountState(): Pick<AIState, 'account' | 'accountId'> {
+        const engine = isAccountCapable(this.activeEngine) ? this.activeEngine : this.pendingAccount;
+        if (!engine || !engine.isSignedIn()) return { account: undefined, accountId: undefined };
+        return { account: engine.getAccount(), accountId: engine.getAccountId?.() };
     }
 
     /** Sign out of the account in use (forceEngine 'account'). */
@@ -590,6 +956,8 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         if (engine === this.activeEngine) {
             await this.disposeActive();
             this.initialized = false;
+            this.resolvedConfig = null;
+            this.setState({ status: 'needs-sign-in', config: null, account: undefined, accountId: undefined });
         }
     }
 
@@ -619,11 +987,11 @@ export class SmartModeEngine extends AbstractInferenceEngine {
 
     async generate(text: string, options: GenerateOptions = {}): Promise<GenerateResponse> {
         const engine = await this.requireEngine();
-        this.activeGenerations++;
+        this.startGenerating();
         try {
             return await engine.generate(text, options);
         } finally {
-            this.activeGenerations--;
+            this.stopGenerating();
         }
     }
 
@@ -634,11 +1002,11 @@ export class SmartModeEngine extends AbstractInferenceEngine {
             yield response.content;
             return;
         }
-        this.activeGenerations++;
+        this.startGenerating();
         try {
             yield* engine.generateStream(text, options);
         } finally {
-            this.activeGenerations--;
+            this.stopGenerating();
         }
     }
 
@@ -659,8 +1027,11 @@ export class SmartModeEngine extends AbstractInferenceEngine {
     }
 
     async dispose(): Promise<void> {
+        this.cancelConsent();
         await this.disposeActive();
         this.initialized = false;
+        this.resolvedConfig = null;
+        this.setState({ status: 'idle', progress: undefined, download: undefined, error: undefined, config: null, tasks: {}, generating: false });
         const tasks = [...this.taskEngines.values()];
         this.taskEngines.clear();
         this.taskOptions.clear();
@@ -727,7 +1098,29 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         const taskOptions = this.taskOptions.get(task)!;
         if (!taskOptions.catalog) taskOptions.catalog = await this.taskCatalog();
         const onProgress = options.onProgress ?? this.options.onProgress;
-        await engine.initialize({ ...options, onProgress: onProgress && (info => onProgress({ ...info, task })) });
+        if (options.dryRun || engine.isInitialized()) {
+            await engine.initialize({ ...options, onProgress: onProgress && (info => onProgress({ ...info, task })) });
+            return engine.getResolvedConfig()!;
+        }
+        this.setTaskState(task, { status: 'loading' });
+        try {
+            if (this.policy() !== 'auto') {
+                await engine.initialize({ dryRun: true });
+                const planned = engine.getResolvedConfig();
+                if (planned && planned.device !== 'cloud' && !planned.model.localPath) {
+                    await this.confirmDownload(taskDownloadRequest(planned), this.merged(), undefined, task);
+                    this.setTaskState(task, { status: 'loading' });
+                }
+            }
+            await engine.initialize({ ...options, onProgress: info => {
+                this.setTaskState(task, { status: 'loading', progress: { ...info, task } });
+                onProgress?.({ ...info, task });
+            } });
+            this.setTaskState(task, { status: 'ready' });
+        } catch (error) {
+            this.setTaskState(task, { status: error instanceof DownloadDeclinedError ? 'idle' : 'error', error: error as Error });
+            throw error;
+        }
         return engine.getResolvedConfig()!;
     }
 
@@ -921,4 +1314,57 @@ function applyOverrides(profile: DeviceProfile, overrides?: Partial<DeviceProfil
 
 function formatModelSize(sizeGB: number): string {
     return sizeGB >= 1 ? `~${sizeGB.toFixed(1)}GB` : `~${Math.round(sizeGB * 1000)}MB`;
+}
+
+
+/** The download a text-model plan needs. */
+function downloadRequestFor(plan: LoadPlan): DownloadRequest {
+    const { config } = plan;
+    const bytes = plan.modelSizeBytes ?? (config.model.modelSizeGB ?? 0) * 1024 ** 3;
+    const url = plan.modelUrl;
+    return {
+        task: 'text-generation',
+        modelId: plan.urlSource === 'catalog' || plan.urlSource === 'tier-override' ? config.catalogModel?.id ?? config.model.id : url ?? plan.webllmModelId ?? config.model.id,
+        modelName: config.model.name,
+        downloadMB: Math.round(bytes / 1024 ** 2),
+        license: plan.urlSource === 'catalog' ? config.catalogModel?.license : undefined,
+        engine: config.engine,
+        ...(url ? { url } : {}),
+        ...(url && repoOf(url) ? { repo: repoOf(url) } : {}),
+        cached: false,
+    };
+}
+
+function taskDownloadRequest(config: TaskResolvedConfig): DownloadRequest {
+    return {
+        task: config.task,
+        modelId: config.model.id,
+        modelName: config.model.name,
+        downloadMB: Math.round(config.downloadMB),
+        license: config.model.license,
+        engine: String(config.device),
+        repo: config.model.repo,
+        cached: false,
+    };
+}
+
+function stateForError(error: unknown): Partial<AIState> {
+    if (error instanceof SignInRequiredError) return { status: 'needs-sign-in', progress: undefined, download: undefined, error: undefined };
+    if (error instanceof DownloadDeclinedError) return { status: 'idle', progress: undefined, download: undefined, error };
+    return { status: 'error', progress: undefined, download: undefined, error: error instanceof Error ? error : new Error(String(error)) };
+}
+
+/** The browser's built-in model (Chrome / Edge Prompt API), without creating a session. */
+async function detectBuiltInAI(platform: RuntimePlatform): Promise<SourceAvailability['browser']> {
+    if (platform !== 'browser') return { available: false, reason: 'Only in browsers.' };
+    const g = globalThis as any;
+    const api = g.LanguageModel ?? g.ai?.languageModel;
+    if (!api) return { available: false, reason: 'This browser has no built-in AI (Chrome or Edge with the on-device model).' };
+    try {
+        const availability = await (api.availability?.() ?? api.capabilities?.().then((c: { available?: string }) => c.available));
+        if (availability === 'unavailable' || availability === 'no') return { available: false, reason: 'The built-in AI is not available on this device.' };
+        return { available: true };
+    } catch {
+        return { available: true };
+    }
 }

@@ -111,3 +111,61 @@ describe('ImageUpscaler', () => {
         expect((await engine.upscale(testImage(8, 8))).width).toBe(16);
     });
 });
+
+describe('WebGPU failures fall back to the CPU (Safari reports WebGPU but cannot run the model)', () => {
+    const gpu = () => detector({ ...gpuProfile, gpuMemoryBandwidthGBs: 500 }) as any;
+
+    it('reloads on WASM when loading on WebGPU throws', async () => {
+        const fake = setup();
+        const real = fake.module.pipeline.getMockImplementation()!;
+        fake.module.pipeline.mockImplementationOnce(async () => { throw new Error('WebGPU adapter lost'); });
+        fake.module.pipeline.mockImplementation(real);
+        const engine = createTaskEngine('image-upscale', { transformers: fake.module, capabilitiesDetector: gpu() });
+        await engine.initialize();
+        expect((engine as any).selection.device).toBe('wasm');
+        expect((engine as any).selection.warnings.join(' ')).toMatch(/WebGPU failed.*CPU \(WASM\)/);
+        expect(fake.module.pipeline).toHaveBeenCalledTimes(2);
+        const out = await engine.upscale(testImage(8, 8), { maxInputPixels: 1000 });
+        expect(out.width).toBe(16);
+    });
+
+    it('reloads on WASM when running a tile on WebGPU throws, then continues', async () => {
+        const fake = setup();
+        const nearestResponse = fake.responses['image-to-image'];
+        let first = true;
+        fake.responses['image-to-image'] = (input: any, kwargs: any) => {
+            if (first) { first = false; throw new Error('Failed to run JSEP kernel'); }
+            return nearestResponse(input, kwargs);
+        };
+        const engine = createTaskEngine('image-upscale', { transformers: fake.module, capabilitiesDetector: gpu() });
+        await engine.initialize();
+        expect((engine as any).selection.device).toBe('webgpu');
+        const out = await engine.upscale(testImage(8, 8), { maxInputPixels: 1000 });
+        expect(out.width).toBe(16);
+        expect((engine as any).selection.device).toBe('wasm');
+    });
+
+    it('re-plans for the CPU like a device without WebGPU: a lighter model, unless the caller chose one', async () => {
+        const auto = setup();
+        auto.module.pipeline.mockImplementationOnce(async () => { throw new Error('WebGPU adapter lost'); });
+        const engine = createTaskEngine('image-upscale', { transformers: auto.module, capabilitiesDetector: gpu() });
+        await engine.initialize({ dryRun: true });
+        expect(engine.getResolvedConfig()!.model.id).toBe('swin2sr-realworld-x4');
+        await engine.initialize();
+        expect(engine.getResolvedConfig()).toMatchObject({ model: { id: 'swin2sr-lightweight-x2' }, device: 'wasm' });
+        expect(engine.getResolvedConfig()!.warnings.join(' ')).toMatch(/switched to Swin2SR Lightweight/);
+
+        const chosen = setup();
+        chosen.module.pipeline.mockImplementationOnce(async () => { throw new Error('WebGPU adapter lost'); });
+        const explicit = createTaskEngine('image-upscale', { transformers: chosen.module, capabilitiesDetector: gpu(), model: 'swin2sr-realworld-x4' });
+        await explicit.initialize();
+        expect(explicit.getResolvedConfig()).toMatchObject({ model: { id: 'swin2sr-realworld-x4' }, device: 'wasm' });
+    });
+
+    it('does not hide the error when the caller forced WebGPU', async () => {
+        const fake = setup();
+        fake.module.pipeline.mockImplementationOnce(async () => { throw new Error('WebGPU adapter lost'); });
+        const engine = createTaskEngine('image-upscale', { transformers: fake.module, capabilitiesDetector: gpu(), device: 'webgpu' });
+        await expect(engine.initialize()).rejects.toThrow('WebGPU adapter lost');
+    });
+});

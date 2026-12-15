@@ -25,12 +25,17 @@ Requirements for this domain: [EARS](../ears/acp-agent-server.md).
 
 1. The editor starts `ultimate-ai-connector-acp` (optionally `--family`, `--model` or `--byok`).
 2. The editor sends `initialize` and `session/new`.
-3. The editor sends a prompt with text, and possibly images, audio or files.
-4. The agent captions images and transcribes audio on the device, adds files as context, and asks the text model.
-5. While the model downloads, progress is shown as the agent's thoughts.
-6. The agent streams the answer.
+3. The agent returns ACP session configuration selectors for the text model, response length, creativity, and (for on-device mode) the speech and image task models. Compatible clients show these in their session settings.
+4. The client can change a selector with `session/set_config_option`; the agent applies the setting to subsequent prompts.
+5. The editor sends a prompt with text, and possibly images, audio or files.
+6. The agent captions images and transcribes audio on the device, adds files as context, and asks the text model.
+7. While the model downloads, progress is shown as the agent's thoughts.
+8. The agent streams the answer.
 
 **Extensions**
 
 - **1a.** `--byok` with a provider and model: the user's key answers instead of a local model.
-- **4a.** The user cancels: the turn stops.
+- **3a.** In BYOK/account mode, the agent does not offer local model or task model selectors.
+- **6a.** The user cancels: the turn stops.
+
+The response length selector changes the token budget. Creativity changes sampling temperature where the selected engine supports it. ACP's `thought_level` category is not advertised because this engine does not currently expose a true reasoning-effort parameter.

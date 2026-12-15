@@ -43,15 +43,15 @@ export class VideoToText extends TaskEngine<'video-to-text'> {
 
         const described: VideoDescription['frames'] = [];
         for (const frame of frames) {
-            const text = this.runner
-                ? await this.runner.ask([frame.image], prompt, 64)
-                : String((await this.captioner(frame.image, { max_new_tokens: 40 }))?.[0]?.generated_text ?? '').trim();
+            const text = await this.withWasmFallback(async () => this.runner
+                ? this.runner.ask([frame.image], prompt, 64)
+                : String((await this.captioner(frame.image, { max_new_tokens: 40 }))?.[0]?.generated_text ?? '').trim());
             described.push({ timestamp: Math.round(frame.timestamp * 10) / 10, text });
         }
 
         let text = described.map(f => `[${f.timestamp}s] ${f.text}`).join('\n');
         if (this.runner && (options.summary ?? true) && frames.length > 1) {
-            text = await this.runner.ask(frames.map(f => f.image), 'These are frames from one video, in order. Describe what happens in the video.', 160);
+            text = await this.withWasmFallback(() => this.runner!.ask(frames.map(f => f.image), 'These are frames from one video, in order. Describe what happens in the video.', 160));
         }
         return { frames: described, text };
     }

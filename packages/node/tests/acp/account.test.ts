@@ -151,7 +151,8 @@ describe('AccountNodeEngine', () => {
             const info = await engine.signIn({ account: { provider: 'openrouter' } });
             expect(info).toEqual({ id: 'u1' });
             const saved = JSON.parse(await readFile(file, 'utf8'));
-            expect(saved['credential:openrouter']).toMatchObject({ secret: 'sk-or-user' });
+            expect(saved['credential:openrouter:account-1']).toMatchObject({ secret: 'sk-or-user' });
+            expect(saved['accounts:openrouter']).toMatchObject({ active: 'account-1', accounts: [{ id: 'account-1', account: { id: 'u1' } }] });
             await engine.dispose();
 
             // Default store: the accounts file from the environment.

@@ -1,12 +1,16 @@
 /// <reference lib="webworker" />
 // Runs the model off the main thread so the page stays responsive while upscaling.
 import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
+import { workerConsent } from '../../shared/consent';
 
 type Request =
     | { type: 'plan'; model?: string }
-    | { type: 'upscale'; model?: string; image: { data: Uint8ClampedArray; width: number; height: number } };
+    | { type: 'consent-answer'; id: number; allowed: boolean }
+    | { type: 'upscale'; model?: string; image: { data: Uint8ClampedArray; width: number; height: number }; askDownloads?: boolean };
 
 const post = (message: unknown, transfer: Transferable[] = []) => (self as DedicatedWorkerGlobalScope).postMessage(message, transfer);
+// Downloads are automatic unless the user turned on \"Ask before downloading models\"; then the page asks.
+const consent = workerConsent(message => post(message));
 
 // One engine runs every task. The app keeps one per model choice ("Auto" lets the engine pick for this device).
 let ai: UltimateAIConnector | null = null;
@@ -17,6 +21,7 @@ async function engineFor(model: string | undefined): Promise<UltimateAIConnector
         await ai?.dispose();
         ai = new UltimateAIConnector({
             logger: false,
+            onDownloadRequest: consent.onDownloadRequest,
             tasks: { 'image-upscale': { model } },
             onProgress: info => post({ type: 'progress', stage: 'download', progress: info.progress, text: info.text }),
         });
@@ -27,6 +32,10 @@ async function engineFor(model: string | undefined): Promise<UltimateAIConnector
 
 self.onmessage = async (event: MessageEvent<Request>) => {
     const request = event.data;
+    if (request.type === 'consent-answer') {
+        consent.answer(request);
+        return;
+    }
     try {
         const engine = await engineFor(request.model || undefined);
         if (request.type === 'plan') {
@@ -34,6 +43,7 @@ self.onmessage = async (event: MessageEvent<Request>) => {
             post({ type: 'plan', config: await engine.prepare('image-upscale', { dryRun: true }) });
             return;
         }
+        engine.setDownloadPolicy(request.askDownloads ? 'ask' : 'auto');
         const started = performance.now();
         const result = await engine.upscale(request.image, {
             maxInputPixels: Number.POSITIVE_INFINITY, // the page already sized the input for this device
@@ -44,6 +54,6 @@ self.onmessage = async (event: MessageEvent<Request>) => {
             [result.data.buffer],
         );
     } catch (error) {
-        post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+        post({ type: 'error', declined: (error as { code?: string })?.code === 'download-declined', message: error instanceof Error ? error.message : String(error) });
     }
 };
