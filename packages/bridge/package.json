@@ -1,6 +1,6 @@
 {
     "name": "@ultimate-ai-connector/bridge",
-    "version": "0.1.0-beta.2",
+    "version": "0.1.0-beta.3",
     "description": "Let a web app use the AI agent on your computer (OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI, Pi, or ultimate-ai-connector) through the Agent Client Protocol. Run: npx @ultimate-ai-connector/bridge --allow-origin https://app.example.com",
     "author": "Ajay Arjunwadkar",
     "license": "Apache-2.0",

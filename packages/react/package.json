@@ -1,6 +1,6 @@
 {
     "name": "@ultimate-ai-connector/react",
-    "version": "0.1.0-beta.2",
+    "version": "0.1.0-beta.3",
     "description": "React hooks and ready-made components for ultimate-ai-connector: pick the AI source (on-device model, built-in browser AI, the user's key, their account or local agent), ask before model downloads, switch between several accounts, and chat.",
     "author": "Ajay Arjunwadkar",
     "license": "Apache-2.0",
