@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { handleSignInCallback, LocalStorageAccountStore, PopupSignInHost } from '../src/engines/AccountBrowserEngine';
+import { handleSignInCallback, hasSavedSignIn, LocalStorageAccountStore, PopupSignInHost, reserveSignInWindow } from '../src/engines/AccountBrowserEngine';
+import { BrowserEngine } from '../src/BrowserEngine';
 import { createBrowserEngine } from '../src/BrowserEngine';
 
 beforeEach(() => localStorage.clear());
@@ -91,6 +92,49 @@ describe('sign-in popup', () => {
     it('ignores pages that are not a pending sign-in callback', () => {
         expect(handleSignInCallback({ search: '?code=1&state=unknown', pathname: '/', hash: '' } as Location)).toBe(false);
         expect(handleSignInCallback({ search: '', pathname: '/', hash: '' } as Location)).toBe(false);
+    });
+});
+
+describe('sign-in window reserved in the click (Safari)', () => {
+    it('the sign-in reuses the window opened in the click', async () => {
+        const popup = { closed: false, close: vi.fn(), document: { title: '', body: { innerHTML: '' } }, location: { href: '', search: '' } };
+        const open = vi.fn(() => popup);
+        vi.stubGlobal('open', open);
+        const release = reserveSignInWindow();
+        expect(open).toHaveBeenCalledTimes(1);
+        const answer = new PopupSignInHost().authorize(async () => 'https://provider.test/auth?state=r1');
+        await vi.waitFor(() => expect(popup.location.href).toContain('provider.test'));
+        expect(open).toHaveBeenCalledTimes(1); // no second window.open, which Safari would block
+        release(); // used by the sign-in: not closed by the release
+        expect(popup.close).not.toHaveBeenCalled();
+        popup.location.search = '?code=c&state=r1';
+        expect((await answer).get('code')).toBe('c');
+    });
+
+    it('closes the reserved window when no sign-in uses it', () => {
+        const popup = { closed: false, close: vi.fn(), document: { title: '', body: { innerHTML: '' } } };
+        vi.stubGlobal('open', () => popup);
+        reserveSignInWindow()();
+        expect(popup.close).toHaveBeenCalled();
+    });
+
+    it('BrowserEngine.prepareSignIn opens a window only for providers that sign in through one', () => {
+        const popup = { closed: false, close: vi.fn(), document: { title: '', body: { innerHTML: '' } } };
+        const open = vi.fn(() => popup);
+        vi.stubGlobal('open', open);
+        const engine = new BrowserEngine({ logger: false });
+        engine.prepareSignIn('puter')();
+        expect(open).not.toHaveBeenCalled();
+        engine.prepareSignIn('openrouter')();
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(popup.close).toHaveBeenCalled();
+    });
+
+    it('hasSavedSignIn reads the saved accounts synchronously', () => {
+        expect(hasSavedSignIn('openrouter')).toBe(false);
+        localStorage.setItem('uac:account:accounts:openrouter', '{}');
+        expect(hasSavedSignIn('openrouter')).toBe(true);
+        localStorage.removeItem('uac:account:accounts:openrouter');
     });
 });
 

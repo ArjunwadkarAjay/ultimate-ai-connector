@@ -822,18 +822,32 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         return { device, browser, agent, accounts, accountProviders, keyProviders: [...KEY_PROVIDERS] };
     }
 
-    private async detectDevice(): Promise<SourceAvailability['device']> {
+    /** One device check at a time: overlapping checks (two components, React StrictMode) share it. */
+    private deviceDetection?: Promise<SourceAvailability['device']>;
+
+    private detectDevice(): Promise<SourceAvailability['device']> {
+        this.deviceDetection ??= this.runDeviceDetection().finally(() => { this.deviceDetection = undefined; });
+        return this.deviceDetection;
+    }
+
+    private async runDeviceDetection(): Promise<SourceAvailability['device']> {
+        // The dry run writes resolvedConfig / plannedDownload; read its result at once and put back what was
+        // there, unless a real load replaced it meanwhile (then that load's result stays).
         const saved = { resolvedConfig: this.resolvedConfig, planned: this.plannedDownload };
+        let dry: { config: ResolvedConfig | null; planned: SmartModeEngine['plannedDownload'] } = { config: null, planned: undefined };
         try {
             const device = sourceToOptions({ kind: 'device' }, this.options);
             await this.doInitialize({ ...this.options, ...device, dryRun: true } as InitializeOptions);
-            const config = this.resolvedConfig!;
-            return { available: config.performance.compatibilityPassed, download: this.plannedDownload, tierName: config.tierName, engine: config.engine, ...(config.performance.compatibilityPassed ? {} : { reason: config.warnings[0] ?? 'No model fits this device.' }) };
+            dry = { config: this.resolvedConfig, planned: this.plannedDownload };
+            const config = dry.config;
+            if (!config) return { available: false, reason: 'Could not check this device.' };
+            return { available: config.performance.compatibilityPassed, download: dry.planned, tierName: config.tierName, engine: config.engine, ...(config.performance.compatibilityPassed ? {} : { reason: config.warnings[0] ?? 'No model fits this device.' }) };
         } catch (error) {
+            dry = { config: this.resolvedConfig, planned: this.plannedDownload };
             return { available: false, reason: (error as Error)?.message ?? String(error) };
         } finally {
-            this.resolvedConfig = saved.resolvedConfig;
-            this.plannedDownload = saved.planned;
+            if (this.resolvedConfig === dry.config) this.resolvedConfig = saved.resolvedConfig;
+            if (this.plannedDownload === dry.planned) this.plannedDownload = saved.planned;
         }
     }
 
@@ -867,6 +881,26 @@ export class SmartModeEngine extends AbstractInferenceEngine {
      */
     async signIn(options: InitializeOptions = {}): Promise<AccountInfo | undefined> {
         const opts = { ...this.merged(), ...options } as SmartEngineOptions;
+        // Before the first await, so the sign-in window opens inside the click (Safari blocks it later).
+        const release = this.prepareSignIn(opts.account?.provider);
+        try {
+            return await this.runSignIn(opts, options);
+        } finally {
+            release();
+        }
+    }
+
+    /**
+     * Get ready for a sign-in from a click, synchronously, before any await: in browsers this opens the
+     * sign-in window now (Safari and Firefox block popups opened after the click). `signIn()` and
+     * `addAccount()` call it for you; call it yourself when you await something else first, and call the
+     * returned function if you end up not signing in. Does nothing where no window is needed.
+     */
+    prepareSignIn(_provider?: string): () => void {
+        return () => undefined;
+    }
+
+    private async runSignIn(opts: SmartEngineOptions, options: InitializeOptions): Promise<AccountInfo | undefined> {
         if (!opts.account) throw new Error("signIn() needs account, e.g. { provider: 'openrouter' }");
         const engine = isAccountCapable(this.activeEngine) && this.resolvedConfig?.engine === 'account'
             ? this.activeEngine
