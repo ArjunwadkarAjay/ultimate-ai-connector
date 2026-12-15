@@ -106,6 +106,54 @@ export function handleSignInCallback(location: Location = globalThis.location): 
     return true;
 }
 
+const WINDOW_NAME = 'ultimate-ai-connector-signin';
+const WINDOW_FEATURES = 'popup,width=520,height=720';
+let reserved: Window | null = null;
+
+/**
+ * Open the sign-in window now, while the click is still being handled. Safari (and Firefox) allow a
+ * popup only when it is opened directly in the click; the sign-in itself first reads saved accounts and
+ * prepares PKCE, so its own `window.open` would come too late and be blocked. The sign-in then loads
+ * the provider's page into this window. Returns a function that closes the window if the sign-in did not
+ * use it (also done after 60 s).
+ */
+export function reserveSignInWindow(): () => void {
+    if (typeof document === 'undefined' || typeof globalThis.open !== 'function') return () => undefined;
+    if (!reserved || reserved.closed) {
+        const win = globalThis.open('about:blank', WINDOW_NAME, WINDOW_FEATURES);
+        if (!win) return () => undefined;
+        try {
+            win.document.title = 'Sign in';
+            win.document.body.innerHTML = '<p style="font:15px system-ui,sans-serif;color:#555;text-align:center;margin-top:40vh">Opening sign-in…</p>';
+        } catch {
+            // Not scriptable: it still works as the sign-in window.
+        }
+        reserved = win;
+    }
+    const mine = reserved;
+    const release = () => {
+        clearTimeout(timer);
+        if (reserved !== mine) return; // the sign-in took it
+        reserved = null;
+        try {
+            if (!mine.closed) mine.close();
+        } catch {
+            // already gone
+        }
+    };
+    const timer = setTimeout(release, 60_000);
+    return release;
+}
+
+/** Whether this browser has a saved sign-in for `provider` (synchronous, for deciding in a click). */
+export function hasSavedSignIn(provider: string, storage: Storage | undefined = globalThis.localStorage): boolean {
+    try {
+        return Boolean(storage?.getItem(`${STORE_PREFIX}accounts:${provider}`) || storage?.getItem(`${STORE_PREFIX}credential:${provider}`));
+    } catch {
+        return false;
+    }
+}
+
 /** Browser sign-in: a popup to the provider that comes back to this site. */
 export class PopupSignInHost implements SignInHost {
     readonly platform = 'browser' as const;
@@ -113,7 +161,9 @@ export class PopupSignInHost implements SignInHost {
 
     async authorize(buildUrl: (redirectUri: string) => string | Promise<string>, options: SignInOptions = {}): Promise<URLSearchParams> {
         // Open the window first, while the click still counts as a user action (popup blockers).
-        const popup = globalThis.open('', 'ultimate-ai-connector-signin', 'popup,width=520,height=720');
+        // A window reserved in the click (reserveSignInWindow) is used as it is; otherwise open one now.
+        const popup = reserved && !reserved.closed ? reserved : globalThis.open('', WINDOW_NAME, WINDOW_FEATURES);
+        reserved = null;
         if (!popup) throw new AccountSetupError('sign-in', 'The browser blocked the sign-in window: call signIn() from a click or tap, or allow pop-ups for this site.');
         const redirectUri = options.callbackUrl ?? `${location.origin}${location.pathname}`;
         let url: string;

@@ -13,6 +13,8 @@ export default defineConfig({
     use: {
         baseURL: 'http://localhost:5180/ultimate-ai-connector/examples/',
         trace: 'off',
+        // The privacy notice is answered (preferences allowed); apps.spec.ts tests the notice itself on a first visit.
+        storageState: { cookies: [], origins: [{ origin: 'http://localhost:5180', localStorage: [{ name: 'uac:privacy', value: '{"preferences":true,"history":false,"decidedAt":1}' }] }] },
         ...devices['Desktop Chrome'],
         permissions: ['microphone', 'clipboard-read', 'clipboard-write'],
         launchOptions: {

@@ -41,6 +41,7 @@ let planConfig: any = null;
 let lastResult: { width: number; height: number; scale: number; ms: number } | null = null;
 
 function renderPlan() {
+    plan.classList.toggle('loading', !planConfig);
     if (!planConfig) return void (plan.textContent = t('checking'));
     const c = planConfig;
     plan.textContent = t('plan', { model: c.model.name, device: t(c.device === 'webgpu' ? 'gpu' : 'cpu'), mb: c.downloadMB, license: c.model.license });
@@ -51,9 +52,10 @@ function renderSizes() {
 }
 onLanguage(() => { renderPlan(); renderSizes(); });
 
-function setStatus(text: string, kind: '' | 'error' | 'ok' = '') {
+/** 'busy' shows a spinner before the text while work is running. */
+function setStatus(text: string, kind: '' | 'error' | 'ok' | 'busy' = '') {
     status.textContent = text;
-    status.className = kind || 'muted';
+    status.className = kind === 'busy' ? 'muted loading' : kind || 'muted';
 }
 
 worker.onmessage = async (event: MessageEvent) => {
@@ -68,7 +70,7 @@ worker.onmessage = async (event: MessageEvent) => {
     } else if (message.type === 'progress') {
         progress.hidden = false;
         progress.value = message.progress;
-        setStatus(message.text);
+        setStatus(message.text, 'busy');
     } else if (message.type === 'done') {
         const { data, width, height, scale: usedScale } = message.result;
         const canvas = new OffscreenCanvas(width, height);
@@ -124,7 +126,7 @@ function upscale() {
     const context = canvas.getContext('2d')!;
     context.drawImage(source, 0, 0, fitted.width, fitted.height);
     const pixels = context.getImageData(0, 0, fitted.width, fitted.height);
-    if (fitted.scaled) setStatus(t('large', { size: formatSize(fitted.width, fitted.height) }));
+    setStatus(fitted.scaled ? t('large', { size: formatSize(fitted.width, fitted.height) }) : t('working'), 'busy');
     worker.postMessage({ type: 'upscale', model: modelSelect.value || undefined, image: { data: pixels.data, width: pixels.width, height: pixels.height }, askDownloads: askDownloads() }, [pixels.data.buffer]);
 }
 

@@ -65,6 +65,46 @@ test.describe('landing page', () => {
     });
 });
 
+test.describe('privacy notice and the default look', () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+    for (const app of ['image-upscaler', 'voice-to-text']) {
+        test(`${app}: teal by default; keeps preferences only after consent`, async ({ page }) => {
+            await blockModelHosts(page);
+            await openApp(page, `./${app}/`);
+            const html = page.locator('html');
+            await expect(html).toHaveAttribute('data-theme', 'teal');
+            const notice = page.getByTestId('privacy-notice');
+            await expect(notice).toBeVisible();
+
+            // "Only necessary": choices work for this visit but are not saved.
+            await notice.getByRole('button', { name: 'Only necessary' }).click();
+            await expect(notice).toHaveCount(0);
+            await page.locator('[data-theme-pick="rose"]').click();
+            await page.reload();
+            await expect(html).toHaveAttribute('data-theme', 'teal');
+            await expect(page.getByTestId('privacy-notice')).toHaveCount(0);
+
+            // Allow preferences from the shield button: the current look is kept from now on.
+            await page.locator('[data-theme-pick="rose"]').click();
+            await page.locator('#pref-privacy').click();
+            await page.getByTestId('privacy-notice').getByRole('switch').check();
+            await page.getByTestId('privacy-notice').getByRole('button', { name: 'Save choices' }).click();
+            await page.reload();
+            await expect(html).toHaveAttribute('data-theme', 'rose');
+        });
+    }
+
+    test('tooltips explain the options in the chosen language', async ({ page }) => {
+        await blockModelHosts(page);
+        await openApp(page, './voice-to-text/');
+        await page.getByTestId('privacy-notice').getByRole('button', { name: 'Accept all' }).click();
+        const tip = page.locator('[data-i18n-tip="askDownloadsTip"]');
+        await expect(tip).toHaveAttribute('aria-label', /asked first/);
+        await page.locator('#pref-lang').selectOption('fr');
+        await expect(tip).toHaveAttribute('aria-label', /demande avant/);
+    });
+});
+
 test.describe('preferences (language, colour theme, appearance)', () => {
     for (const app of ['image-upscaler', 'voice-to-text']) {
         test(`${app}: switches language, theme and mode, and remembers them`, async ({ page }) => {

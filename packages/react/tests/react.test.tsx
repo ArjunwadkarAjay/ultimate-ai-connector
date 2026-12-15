@@ -9,7 +9,16 @@ import {
     ChatWindow,
     DownloadConsent,
     ModelStatus,
+    SignInPanel,
+    AIChat,
+    AISettingsPanel,
+    Loader,
+    PrivacyNotice,
+    allowsStorage,
+    getPrivacyChoice,
+    useAISettings,
     SourcePicker,
+    labelsFor,
     formatSize,
     useAccounts,
     useAI,
@@ -341,6 +350,146 @@ describe('SourcePicker', () => {
         await waitFor(() => expect((use as HTMLButtonElement).disabled).toBe(false));
         fireEvent.click(use);
         expect((await screen.findByRole('alert')).textContent).toBe('no session');
+    });
+});
+
+describe('SignInPanel', () => {
+    it('continues with an account provider, then offers the saved account first', async () => {
+        registerAccountProvider(testAccountProvider(['ada@x', 'bob@x']));
+        const { engine } = makeEngine();
+        const onConnected = vi.fn();
+        const { unmount } = render(<AIProvider engine={engine}><SignInPanel accountProviders={['acme']} onConnected={onConnected} /></AIProvider>);
+        expect(screen.getByRole('heading', { name: 'Choose how to use AI' })).toBeTruthy();
+        fireEvent.click(await screen.findByRole('button', { name: /Continue with/ }));
+        await waitFor(() => expect(onConnected).toHaveBeenCalledWith('account'));
+        expect(engine.getState()).toMatchObject({ status: 'ready', accountId: 'account-1' });
+        unmount();
+
+        // Next visit: the saved account is listed, and the provider button adds another one.
+        render(<AIProvider engine={engine}><SignInPanel accountProviders={['acme']} onConnected={onConnected} /></AIProvider>);
+        expect(await screen.findByRole('button', { name: /Continue as ada@x/ })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: /Add another .* account/ }));
+        await waitFor(() => expect(engine.getState().accountId).toBe('account-2'));
+        fireEvent.click(await screen.findByRole('button', { name: /Continue as ada@x/ }));
+        await waitFor(() => expect(engine.getState().accountId).toBe('account-1'));
+    });
+
+    it('uses this device, opens the key form and goes back, and offers only the kinds asked for', async () => {
+        const { engine } = makeEngine();
+        const onConnected = vi.fn();
+        render(<AIProvider engine={engine}><SignInPanel kinds={['device', 'key']} onConnected={onConnected} footer={null} /></AIProvider>);
+        expect(screen.queryByText(/Continue with/)).toBeNull();
+        expect(screen.queryByRole('separator')).toBeNull();
+        expect(await screen.findByText(/MB download|GB download/)).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: /Use an API key/ }));
+        expect(screen.getByLabelText('API key', { selector: 'input' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+        fireEvent.click(screen.getByRole('button', { name: /Use this device/ }));
+        await waitFor(() => expect(onConnected).toHaveBeenCalledWith('device'));
+        expect(engine.getResolvedConfig()?.engine).toBe('wasm');
+    });
+
+    it('shows why a way failed', async () => {
+        vi.stubGlobal('LanguageModel', { availability: async () => 'available' });
+        FakeEngine.fail.native = 'no session';
+        const { engine } = makeEngine();
+        render(<AIProvider engine={engine}><SignInPanel kinds={['browser']} /></AIProvider>);
+        const use = await screen.findByRole('button', { name: /Use this browser/ });
+        await waitFor(() => expect((use as HTMLButtonElement).disabled).toBe(false));
+        fireEvent.click(use);
+        expect((await screen.findByRole('alert')).textContent).toBe('no session');
+    });
+
+    it('speaks the language passed to AIProvider', async () => {
+        const { engine } = makeEngine();
+        render(<AIProvider engine={engine} locale="fr"><SignInPanel kinds={['device']} /></AIProvider>);
+        expect(screen.getByRole('heading', { name: 'Choisissez comment utiliser l’IA' })).toBeTruthy();
+        expect(labelsFor('de-AT').useKey).toBe('API-Schlüssel nutzen');
+        expect(labelsFor('xx').useKey).toBe('Use an API key');
+    });
+});
+
+describe('settings', () => {
+    it('useAISettings is shared by every user of the engine and feeds useChat', async () => {
+        const { engine } = makeEngine({ forceEngine: 'http-api', apiConfig: { provider: 'openai', apiKey: 'k' } });
+        const spy = vi.spyOn(engine, 'generateStream');
+        const { result } = renderHook(() => ({ a: useAISettings(), b: useAISettings(), chat: useChat() }), { wrapper: wrapper(engine) });
+        act(() => result.current.a.set({ temperature: 1.3, maxTokens: 0, stop: ['END'], systemPrompt: 'Be brief.' }));
+        expect(result.current.b.settings.temperature).toBe(1.3);
+        expect(result.current.a.generateOptions).toMatchObject({ temperature: 1.3, maxTokens: undefined, stop: ['END'] });
+        await act(() => result.current.chat.send('hi'));
+        expect(spy.mock.calls[0][1]).toMatchObject({ temperature: 1.3, stop: ['END'], systemPrompt: 'Be brief.' });
+        act(() => result.current.a.reset());
+        expect(result.current.b.settings.temperature).toBe(0.7);
+    });
+
+    it('saves settings only when the user allowed preferences', () => {
+        const { engine } = makeEngine();
+        const { result } = renderHook(() => useAISettings(), { wrapper: wrapper(engine) });
+        act(() => result.current.set({ temperature: 0.2 }));
+        expect(localStorage.getItem('uac:ai-settings')).toBeNull();
+        localStorage.setItem('uac:privacy', JSON.stringify({ preferences: true, history: false }));
+        act(() => result.current.set({ temperature: 0.3 }));
+        expect(JSON.parse(localStorage.getItem('uac:ai-settings')!).temperature).toBe(0.3);
+    });
+
+    it('AISettingsPanel changes settings and sets the download policy', () => {
+        const { engine } = makeEngine();
+        render(<AIProvider engine={engine}><AISettingsPanel /></AIProvider>);
+        fireEvent.change(screen.getByDisplayValue('Ask first'), { target: { value: 'never' } });
+        expect(engine.getDownloadPolicy()).toBe('never');
+        fireEvent.change(screen.getByPlaceholderText('Answer briefly and kindly.'), { target: { value: 'Short.' } });
+        expect((screen.getByPlaceholderText('Answer briefly and kindly.') as HTMLTextAreaElement).value).toBe('Short.');
+        fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
+        expect((screen.getByPlaceholderText('Answer briefly and kindly.') as HTMLTextAreaElement).value).toBe('');
+    });
+});
+
+describe('AIChat', () => {
+    it('shows the sign-in page, then the chat, settings, and a way back to change the source', async () => {
+        const { engine } = makeEngine();
+        render(<AIProvider engine={engine}><AIChat signIn={{ kinds: ['device'] }} /></AIProvider>);
+        fireEvent.click(await screen.findByRole('button', { name: /Use this device/ }));
+        const input = await screen.findByPlaceholderText('Message…');
+        fireEvent.change(input, { target: { value: 'hello' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        await screen.findByText('Hello hello');
+        fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+        expect(screen.getByTestId('uac-settings')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+        expect(screen.getByTestId('uac-signin')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+        expect(screen.getByPlaceholderText('Message…')).toBeTruthy();
+    });
+});
+
+describe('Loader and PrivacyNotice', () => {
+    it('Loader shows a label and a progress bar', () => {
+        render(<Loader label="Downloading" progress={0.42} />);
+        expect(screen.getByRole('status').textContent).toContain('Downloading');
+        expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('42');
+    });
+
+    it('PrivacyNotice saves nothing optional before a choice, and remembers the choice', () => {
+        const onChange = vi.fn();
+        const { unmount } = render(<PrivacyNotice onChange={onChange} />);
+        expect(allowsStorage('preferences')).toBe(false);
+        expect(allowsStorage('necessary')).toBe(true);
+        fireEvent.click(screen.getByRole('button', { name: 'Choose' }));
+        fireEvent.click(screen.getByRole('switch', { name: 'Saved chats' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save choices' }));
+        expect(getPrivacyChoice()).toMatchObject({ preferences: true, history: false });
+        expect(onChange).toHaveBeenCalled();
+        expect(screen.queryByTestId('privacy-notice')).toBeNull();
+        unmount();
+        render(<PrivacyNotice />);
+        expect(screen.queryByTestId('privacy-notice')).toBeNull(); // already chosen
+    });
+
+    it('"Only necessary" turns every optional kind off', () => {
+        render(<PrivacyNotice history={false} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Only necessary' }));
+        expect(getPrivacyChoice()).toMatchObject({ preferences: false, history: false });
     });
 });
 

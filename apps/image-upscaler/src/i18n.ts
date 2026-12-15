@@ -2,7 +2,7 @@ import type { Dictionaries } from '../../shared/prefs';
 
 export const dict: Dictionaries = {
     en: {
-        title: 'Photo upscaler', lead: 'Make photos sharper and 2× or 4× larger with an AI super-resolution model that runs right here in your browser.',
+        title: 'Photo upscaler', lead: 'Make photos sharper and 2× or 4× larger, right in your browser.',
         pillGpu: 'WebGPU or CPU', pillPrivate: 'Private by design', step1: 'Choose a photo', drop: '<strong>Drop a photo here</strong>, paste one, or click to choose a file',
         step2: 'Upscale', model: 'Model', auto: 'Auto (best for this device)', fast2: 'Fast ×2 (6 MB)', sharp2: 'Sharp ×2 (18 MB)', photos4: 'Photos ×4 (20 MB)',
         run: '✨ Upscale', download: '⬇ Download PNG', checking: 'Checking your device…', step3: 'Compare', original: 'Original', upscaled: 'Upscaled', slider: 'Compare original and upscaled',
@@ -12,7 +12,7 @@ export const dict: Dictionaries = {
         footer: 'Built with <a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> · Swin2SR models (Apache-2.0) via transformers.js · Models download once and are cached on this site only.',
     },
     es: {
-        title: 'Ampliador de fotos', lead: 'Haz tus fotos más nítidas y 2× o 4× más grandes con un modelo de superresolución que se ejecuta aquí, en tu navegador.',
+        title: 'Ampliador de fotos', lead: 'Haz tus fotos más nítidas y 2× o 4× más grandes, en tu navegador.',
         pillGpu: 'WebGPU o CPU', pillPrivate: 'Privado por diseño', step1: 'Elige una foto', drop: '<strong>Suelta una foto aquí</strong>, pégala o haz clic para elegir un archivo',
         step2: 'Ampliar', model: 'Modelo', auto: 'Auto (el mejor para este dispositivo)', fast2: 'Rápido ×2 (6 MB)', sharp2: 'Nítido ×2 (18 MB)', photos4: 'Fotos ×4 (20 MB)',
         run: '✨ Ampliar', download: '⬇ Descargar PNG', checking: 'Comprobando tu dispositivo…', step3: 'Comparar', original: 'Original', upscaled: 'Ampliada', slider: 'Comparar original y ampliada',
@@ -22,7 +22,7 @@ export const dict: Dictionaries = {
         footer: 'Hecho con <a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> · Modelos Swin2SR (Apache-2.0) vía transformers.js · Los modelos se descargan una vez y se guardan solo en este sitio.',
     },
     fr: {
-        title: 'Agrandisseur de photos', lead: 'Rendez vos photos plus nettes et 2× ou 4× plus grandes avec un modèle de super-résolution qui s’exécute dans votre navigateur.',
+        title: 'Agrandisseur de photos', lead: 'Des photos plus nettes et 2× ou 4× plus grandes, dans votre navigateur.',
         pillGpu: 'WebGPU ou CPU', pillPrivate: 'Confidentiel par conception', step1: 'Choisir une photo', drop: '<strong>Déposez une photo ici</strong>, collez-la ou cliquez pour choisir un fichier',
         step2: 'Agrandir', model: 'Modèle', auto: 'Auto (le meilleur pour cet appareil)', fast2: 'Rapide ×2 (6 Mo)', sharp2: 'Net ×2 (18 Mo)', photos4: 'Photos ×4 (20 Mo)',
         run: '✨ Agrandir', download: '⬇ Télécharger le PNG', checking: 'Analyse de votre appareil…', step3: 'Comparer', original: 'Original', upscaled: 'Agrandie', slider: 'Comparer l’original et l’agrandie',
@@ -32,7 +32,7 @@ export const dict: Dictionaries = {
         footer: 'Créé avec <a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> · Modèles Swin2SR (Apache-2.0) via transformers.js · Les modèles se téléchargent une fois et restent sur ce site uniquement.',
     },
     de: {
-        title: 'Foto-Vergrößerer', lead: 'Fotos schärfer und 2× oder 4× größer machen – mit einem KI-Superauflösungsmodell, das direkt in deinem Browser läuft.',
+        title: 'Foto-Vergrößerer', lead: 'Fotos schärfer und 2× oder 4× größer, direkt im Browser.',
         pillGpu: 'WebGPU oder CPU', pillPrivate: 'Privat by Design', step1: 'Foto auswählen', drop: '<strong>Foto hier ablegen</strong>, einfügen oder klicken, um eine Datei zu wählen',
         step2: 'Vergrößern', model: 'Modell', auto: 'Auto (das Beste für dieses Gerät)', fast2: 'Schnell ×2 (6 MB)', sharp2: 'Scharf ×2 (18 MB)', photos4: 'Fotos ×4 (20 MB)',
         run: '✨ Vergrößern', download: '⬇ PNG herunterladen', checking: 'Gerät wird geprüft…', step3: 'Vergleichen', original: 'Original', upscaled: 'Vergrößert', slider: 'Original und Vergrößerung vergleichen',
@@ -42,7 +42,7 @@ export const dict: Dictionaries = {
         footer: 'Erstellt mit <a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> · Swin2SR-Modelle (Apache-2.0) über transformers.js · Modelle werden einmal geladen und nur auf dieser Seite gespeichert.',
     },
     hi: {
-        title: 'फ़ोटो अपस्केलर', lead: 'AI सुपर-रेज़ोल्यूशन मॉडल से, जो सीधे आपके ब्राउज़र में चलता है, फ़ोटो को ज़्यादा साफ़ और 2× या 4× बड़ा बनाएँ।',
+        title: 'फ़ोटो अपस्केलर', lead: 'फ़ोटो को ज़्यादा साफ़ और 2× या 4× बड़ा करें, सीधे आपके ब्राउज़र में।',
         pillGpu: 'WebGPU या CPU', pillPrivate: 'डिज़ाइन से निजी', step1: 'फ़ोटो चुनें', drop: '<strong>फ़ोटो यहाँ छोड़ें</strong>, पेस्ट करें, या फ़ाइल चुनने के लिए क्लिक करें',
         step2: 'अपस्केल करें', model: 'मॉडल', auto: 'ऑटो (इस डिवाइस के लिए सर्वश्रेष्ठ)', fast2: 'तेज़ ×2 (6 MB)', sharp2: 'तीखा ×2 (18 MB)', photos4: 'फ़ोटो ×4 (20 MB)',
         run: '✨ अपस्केल करें', download: '⬇ PNG डाउनलोड करें', checking: 'आपका डिवाइस जाँचा जा रहा है…', step3: 'तुलना करें', original: 'मूल', upscaled: 'अपस्केल', slider: 'मूल और अपस्केल की तुलना करें',
@@ -52,7 +52,7 @@ export const dict: Dictionaries = {
         footer: '<a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> से बना · transformers.js के ज़रिए Swin2SR मॉडल (Apache-2.0) · मॉडल एक बार डाउनलोड होते हैं और केवल इसी साइट पर सहेजे जाते हैं।',
     },
     mr: {
-        title: 'फोटो अपस्केलर', lead: 'थेट तुमच्या ब्राउझरमध्ये चालणाऱ्या AI सुपर-रिझोल्यूशन मॉडेलने फोटो अधिक स्पष्ट आणि 2× किंवा 4× मोठे करा.',
+        title: 'फोटो अपस्केलर', lead: 'फोटो अधिक स्पष्ट आणि 2× किंवा 4× मोठे करा, थेट तुमच्या ब्राउझरमध्ये.',
         pillGpu: 'WebGPU किंवा CPU', pillPrivate: 'डिझाइनपासूनच खाजगी', step1: 'फोटो निवडा', drop: '<strong>फोटो इथे टाका</strong>, पेस्ट करा किंवा फाइल निवडण्यासाठी क्लिक करा',
         step2: 'अपस्केल करा', model: 'मॉडेल', auto: 'ऑटो (या डिव्हाइससाठी सर्वोत्तम)', fast2: 'जलद ×2 (6 MB)', sharp2: 'तीक्ष्ण ×2 (18 MB)', photos4: 'फोटो ×4 (20 MB)',
         run: '✨ अपस्केल करा', download: '⬇ PNG डाउनलोड करा', checking: 'तुमचे डिव्हाइस तपासत आहे…', step3: 'तुलना करा', original: 'मूळ', upscaled: 'अपस्केल', slider: 'मूळ आणि अपस्केलची तुलना करा',
@@ -62,7 +62,7 @@ export const dict: Dictionaries = {
         footer: '<a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> ने बनवले · transformers.js द्वारे Swin2SR मॉडेल (Apache-2.0) · मॉडेल एकदाच डाउनलोड होतात आणि फक्त याच साइटवर साठवले जातात.',
     },
     ja: {
-        title: '写真アップスケーラー', lead: 'ブラウザ上で動くAI超解像モデルで、写真をより鮮明に、2倍または4倍の大きさにします。',
+        title: '写真アップスケーラー', lead: '写真をより鮮明に、2 倍・4 倍の大きさに。ブラウザ内で完結。',
         pillGpu: 'WebGPU または CPU', pillPrivate: 'プライバシー重視の設計', step1: '写真を選ぶ', drop: '<strong>ここに写真をドロップ</strong>、貼り付け、またはクリックしてファイルを選択',
         step2: 'アップスケール', model: 'モデル', auto: '自動（このデバイスに最適）', fast2: '高速 ×2（6 MB）', sharp2: 'シャープ ×2（18 MB）', photos4: '写真 ×4（20 MB）',
         run: '✨ アップスケール', download: '⬇ PNGをダウンロード', checking: 'デバイスを確認しています…', step3: '比較', original: '元画像', upscaled: '拡大後', slider: '元画像と拡大後を比較',
@@ -72,7 +72,7 @@ export const dict: Dictionaries = {
         footer: '<a href="https://github.com/ArjunwadkarAjay/ultimate-ai-connector">ultimate-ai-connector</a> で構築 · transformers.js 経由の Swin2SR モデル（Apache-2.0） · モデルは一度だけダウンロードされ、このサイトにのみ保存されます。',
     },
     zh: {
-        title: '照片放大器', lead: '用在浏览器中运行的 AI 超分辨率模型，让照片更清晰，并放大 2 倍或 4 倍。',
+        title: '照片放大器', lead: '在浏览器中让照片更清晰，并放大 2 倍或 4 倍。',
         pillGpu: 'WebGPU 或 CPU', pillPrivate: '隐私优先', step1: '选择照片', drop: '<strong>把照片拖到这里</strong>、粘贴，或点击选择文件',
         step2: '放大', model: '模型', auto: '自动（最适合此设备）', fast2: '快速 ×2（6 MB）', sharp2: '锐利 ×2（18 MB）', photos4: '照片 ×4（20 MB）',
         run: '✨ 放大', download: '⬇ 下载 PNG', checking: '正在检查你的设备…', step3: '对比', original: '原图', upscaled: '放大后', slider: '对比原图与放大后',

@@ -408,6 +408,14 @@ describe('detectSources()', () => {
         expect(ai.getResolvedConfig()).toEqual(before);
     });
 
+    it('overlapping checks (two components, React StrictMode) both see the device, and leave no plan behind', async () => {
+        const { ai } = harness();
+        const [a, b] = await Promise.all([ai.detectSources(), ai.detectSources()]);
+        expect(a.device).toMatchObject({ available: true });
+        expect(b.device).toMatchObject({ available: true });
+        expect(ai.getResolvedConfig()).toBeNull();
+    });
+
     it('finds the bridge and the built-in AI in browsers', async () => {
         vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).endsWith('/health')
             ? new Response('ok')
