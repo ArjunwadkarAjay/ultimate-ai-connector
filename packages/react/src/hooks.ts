@@ -13,6 +13,7 @@ import {
     type TaskCalls,
     type TaskState,
 } from '@ultimate-ai-connector/core';
+import { settingsStore, toGenerateOptions } from './settings.js';
 import { useAI, type AIEngine } from './context.js';
 
 /** The engine's state (status, source, progress, pending download, account…), re-rendering on every change. */
@@ -66,7 +67,7 @@ export function useChat(options: ChatOptions = {}): Chat {
     const history = useRef(messages);
     history.current = messages;
 
-    const policy = options.downloadPolicy ?? 'ask';
+    const policy = options.downloadPolicy ?? settingsStore(engine).get().downloadPolicy;
     useEffect(() => {
         const previous = engine.getDownloadPolicy();
         engine.setDownloadPolicy(policy);
@@ -90,7 +91,9 @@ export function useChat(options: ChatOptions = {}): Chat {
         setStreaming(true);
         try {
             const { systemPrompt, generateOptions } = latest.current;
-            for await (const chunk of engine.generateStream(prompt, { ...generateOptions, systemPrompt, messages: before, signal: abort.signal })) {
+            // Settings from useAISettings / <AISettingsPanel>, unless this chat passes its own.
+            const shared = toGenerateOptions(settingsStore(engine).get());
+            for await (const chunk of engine.generateStream(prompt, { ...shared, ...generateOptions, systemPrompt: systemPrompt ?? shared.systemPrompt, messages: before, signal: abort.signal })) {
                 if (abort.signal.aborted) break;
                 reply += chunk;
                 show(reply);
@@ -199,18 +202,25 @@ export function useAccounts(provider?: string): Accounts {
         busy,
         error,
         refresh,
-        signIn: name => act(async () => {
+        // prepareSignIn opens the sign-in window inside the click, before the first await (Safari blocks it later).
+        signIn: name => withWindow(engine, name ?? provider, () => act(async () => {
             await selectAccountSource(engine, target(name));
             await engine.signIn();
-        }),
-        addAccount: name => act(async () => {
+        })),
+        addAccount: name => withWindow(engine, name ?? provider, () => act(async () => {
             await selectAccountSource(engine, target(name));
             await engine.addAccount();
-        }),
+        })),
         switchAccount: (id, name) => act(() => engine.switchAccount(id, target(name))),
         removeAccount: (id, name) => act(() => engine.removeAccount(id, target(name))),
         signOut: () => act(() => engine.signOut()),
     };
+}
+
+/** Reserve the sign-in window now (synchronously), run `work`, then close the window if it went unused. */
+function withWindow(engine: AIEngine, provider: string | undefined, work: () => Promise<void>): Promise<void> {
+    const release = engine.prepareSignIn(provider);
+    return work().finally(release);
 }
 
 /** Make `provider`'s account the text source (without loading) unless it already is. */

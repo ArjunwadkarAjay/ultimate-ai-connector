@@ -6,6 +6,27 @@
 npm install @ultimate-ai-connector/react@beta @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta
 ```
 
+## Quickest start: one component
+
+```tsx
+import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
+import { AIProvider, AIChat, PrivacyNotice } from '@ultimate-ai-connector/react';
+import '@ultimate-ai-connector/react/styles.css';
+
+const ai = new UltimateAIConnector();
+
+export function App() {
+    return (
+        <AIProvider engine={ai} locale="en">
+            <AIChat />
+            <PrivacyNotice />
+        </AIProvider>
+    );
+}
+```
+
+`<AIChat>` shows a sign-in page until a source is ready (your saved accounts, "Continue with OpenRouter / Puter / ChatGPT", then this device, the browser's AI, an API key or a local agent), a loader while a model loads (the download question comes first), then the chat with a settings panel and a button to change the source.
+
 ## Start
 
 Create **one** engine for the app (outside components, or with `useState(() => new UltimateAIConnector())`) and pass it to `<AIProvider>`:
@@ -40,6 +61,11 @@ export function App() {
 | `<ModelStatus>` | `details` |
 | `<DownloadConsent>` | `inline` |
 | `<ChatWindow>` | `systemPrompt`, `downloadPolicy` (default `'ask'`), `renderContent` (Markdown), `header`, `placeholder`, `onReply` |
+| `<AIChat>` | `signIn` (props for the sign-in page), `chat` (props for the chat), `settings` (default on), `privacyNotice`, `header` |
+| `<SignInPanel>` | `logo`, `title`, `subtitle`, `kinds`, `accountProviders`, `keyForm`, `onConnected(kind)`, `footer` |
+| `<AISettingsPanel>` | `sections` (`model`, `reply`, `advanced`), `applyButton` |
+| `<Loader>` | `label`, `progress` (0–1), `size` (`sm`, `md`, `lg`), `block` |
+| `<PrivacyNotice>` | `history` (offer the saved-chats switch), `policyUrl`, `open`, `onClose`, `onChange`, `locale` |
 
 Every component takes `className`.
 
@@ -53,7 +79,29 @@ const speech = useTask('speech-to-text');   // { state, run(audio), prepare() }
 const accounts = useAccounts('openrouter'); // { accounts, signIn, addAccount, switchAccount, removeAccount, signOut, busy, error }
 const { sources, refresh } = useSources();  // device model + download size, browser AI, bridge agents, saved accounts
 const { status } = useLocalBridge({ pairingCode });
+const { settings, set, reset, generateOptions, applyModel } = useAISettings(); // every engine option, see below
 ```
+
+### Every engine option: `useAISettings()`
+
+One settings object per engine, shared by every component on it: `useChat` and `<ChatWindow>` use these generation settings unless you pass `generateOptions` yourself, and `<AISettingsPanel>` is the ready-made form for them.
+
+| Setting | Default | Applies |
+|---|---|---|
+| `model`, `family` | `''` (picked for the device) | on `applyModel()` (loads "this device") |
+| `downloadPolicy` | `'ask'` | at once (`ai.setDownloadPolicy`) |
+| `systemPrompt` | `''` | next request |
+| `temperature`, `topP`, `topK`, `minP` | `0.7`, `0.9`, `40`, `0` | next request |
+| `maxTokens` | `1024` (`0` = no limit) | next request |
+| `presencePenalty`, `frequencyPenalty`, `repeatPenalty` | `0`, `0`, `1.1` | next request |
+| `seed`, `stop` | `null`, `[]` | next request |
+
+```tsx
+const { settings, set } = useAISettings();
+<input type="range" min={0} max={2} step={0.1} value={settings.temperature} onChange={e => set({ temperature: +e.target.value })} />
+```
+
+Settings are kept in the browser only when the user allowed "preferences" (see below).
 
 `state` (`AIState`):
 
@@ -80,9 +128,24 @@ Models already on the device never ask. "Don't ask again on this site" calls `ai
 
 ## Text and look
 
+- `locale` on `<AIProvider>` picks the built-in texts: `en`, `es`, `fr`, `de`, `hi`, `mr`, `ja` or `zh` (`labelsFor(locale)` returns them).
 - `labels` on `<AIProvider>` replaces any text, for example `consentAllow: 'Télécharger'` (see `defaultLabels` for every key).
-- `styles.css` is optional. It defines `--uac-*` variables (accent, radius, colours, dark mode) and `uac-` classes.
+- `styles.css` is optional. It defines `--uac-*` variables and `uac-` classes. Teal by default; set `<html data-theme="blue|green|amber|rose|slate">` for another accent. Light and dark follow the system; force one with `<html data-mode="light|dark">` (or `class="dark"`).
+
+## Privacy and storage
+
+`<PrivacyNotice>` asks once what the site may keep in the browser. There are no tracking cookies; the categories are the app's own local storage:
+
+| Category | What | Default |
+|---|---|---|
+| Necessary | downloaded models, sign-ins the user started, the download answer | always on |
+| Preferences | language, theme, light/dark, `useAISettings` | off until allowed |
+| Saved chats | conversations your app stores | off until allowed |
+
+Nothing optional is saved before the user chooses. Check with `allowsStorage('preferences' | 'history')`, read the choice with `getPrivacyChoice()`, and follow changes with `onPrivacyChange()`. The choice is kept under `uac:privacy`, shared by every app on the site. Render the notice at the page root: a parent with `transform` or `backdrop-filter` would pin its fixed card to that parent.
 
 ## Sign-in popups
 
-Account sign-in opens the provider's window, which browsers allow only from a click. `<AccountSwitcher>` and `useAccounts().signIn` are meant to be called from button handlers.
+Account sign-in opens the provider's window, which browsers allow only from a click. `<SignInPanel>`, `<AccountSwitcher>` and `useAccounts().signIn` are meant to be called from button handlers.
+
+Safari (and Firefox) allow the window only when it opens directly in the click, before any `await`. `ai.signIn()`, `ai.addAccount()` and the hooks open it first thing for you. If your handler awaits something before signing in, call `const release = ai.prepareSignIn('openrouter')` first (synchronously), and `release()` if you end up not signing in.
