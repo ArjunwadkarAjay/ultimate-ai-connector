@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import type { DownloadPolicy, GenerateOptions } from '@ultimate-ai-connector/core';
+import type { DownloadPolicy, GenerateOptions, ReasoningEffort } from '@ultimate-ai-connector/core';
 import { useAI, type AIEngine } from './context.js';
 import { allowsStorage } from './privacy.js';
 
@@ -26,12 +26,17 @@ export interface AISettings {
     seed: number | null;
     /** Text that ends a reply. */
     stop: string[];
+    /** How long the model thinks before answering (API keys and accounts). null = the provider's default. */
+    effort: ReasoningEffort | null;
+    /** 'fast' asks the provider for its faster (often pricier) mode, where it has one. */
+    speed: 'standard' | 'fast';
 }
 
 export const defaultSettings: AISettings = {
     model: '', family: '', downloadPolicy: 'ask', systemPrompt: '',
     temperature: 0.7, topP: 0.9, topK: 40, minP: 0, maxTokens: 1024,
     presencePenalty: 0, frequencyPenalty: 0, repeatPenalty: 1.1, seed: null, stop: [],
+    effort: null, speed: 'standard',
 };
 
 const KEY = 'uac:ai-settings';
@@ -86,6 +91,7 @@ export function toGenerateOptions(s: AISettings): Omit<GenerateOptions, 'message
         presencePenalty: s.presencePenalty, frequencyPenalty: s.frequencyPenalty, repeatPenalty: s.repeatPenalty,
         seed: s.seed ?? undefined, stop: s.stop.length ? s.stop : undefined,
         systemPrompt: s.systemPrompt || undefined,
+        effort: s.effort ?? undefined, speed: s.speed === 'fast' ? 'fast' : undefined,
     };
 }
 

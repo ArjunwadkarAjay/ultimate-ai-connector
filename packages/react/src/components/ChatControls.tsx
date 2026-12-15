@@ -1,6 +1,8 @@
 import { useId } from 'react';
 import { REASONING_EFFORTS, type ReasoningEffort } from '@ultimate-ai-connector/core';
 import { useAIState } from '../hooks.js';
+import { useOptionalLabels } from '../context.js';
+import { defaultLabels, type Labels } from '../labels.js';
 import { useAgentSettings, useModels, useUsage } from '../models.js';
 
 /** The per-request settings the controls change; pass them as `generateOptions`. */
@@ -22,18 +24,16 @@ export interface ChatControlsLabels {
     efforts: Record<ReasoningEffort, string>;
 }
 
-export const defaultChatControlsLabels: ChatControlsLabels = {
-    model: 'Model',
-    effort: 'Effort',
-    effortDefault: 'Default',
-    speed: 'Speed',
-    standard: 'Standard',
-    fast: 'Fast',
-    context: 'Context',
-    tokens: 'tokens',
-    estimated: 'estimated',
-    efforts: { none: 'None', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' },
-};
+/** The controls' texts from the component labels (so `<AIProvider locale>` translates them). */
+export function chatControlsLabels(l: Labels): ChatControlsLabels {
+    return {
+        model: l.model, effort: l.effort, effortDefault: l.effortDefault, speed: l.speed, standard: l.speedStandard, fast: l.speedFast,
+        context: l.context, tokens: l.tokens, estimated: l.estimated,
+        efforts: { none: l.effortNone, minimal: l.effortMinimal, low: l.effortLow, medium: l.effortMedium, high: l.effortHigh, xhigh: l.effortXhigh, max: l.effortMax },
+    };
+}
+
+export const defaultChatControlsLabels: ChatControlsLabels = chatControlsLabels(defaultLabels);
 
 export interface ChatControlsProps {
     value: ChatSettings;
@@ -56,7 +56,8 @@ export interface ChatControlsProps {
  * Each control appears only where the current source supports it.
  */
 export function ChatControls({ value, onChange, className, model = true, reasoning = true, agentSettings = true, usage = true, labels: custom }: ChatControlsProps) {
-    const labels = { ...defaultChatControlsLabels, ...custom, efforts: { ...defaultChatControlsLabels.efforts, ...custom?.efforts } };
+    const base = chatControlsLabels(useOptionalLabels());
+    const labels = { ...base, ...custom, efforts: { ...base.efforts, ...custom?.efforts } };
     const state = useAIState();
     const models = useModels();
     const agent = useAgentSettings();

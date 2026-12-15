@@ -3,6 +3,7 @@ import { useLabels } from '../context.js';
 import { useChat, type ChatOptions } from '../hooks.js';
 import { ModelStatus } from './ModelStatus.js';
 import { ChatControls, type ChatControlsProps, type ChatSettings } from './ChatControls.js';
+import { useAISettings } from '../settings.js';
 
 export interface ChatWindowProps extends ChatOptions {
     className?: string;
@@ -18,7 +19,7 @@ export interface ChatWindowProps extends ChatOptions {
      * object to set ChatControls' props, or false to hide them.
      */
     controls?: boolean | Partial<Omit<ChatControlsProps, 'value' | 'onChange'>>;
-    /** Starting effort and speed for the controls. */
+    /** Starting effort and speed, used when the engine has no settings yet (shared with useAISettings and <AISettingsPanel>). */
     defaultSettings?: ChatSettings;
 }
 
@@ -28,8 +29,11 @@ export interface ChatWindowProps extends ChatOptions {
  */
 export function ChatWindow({ className, placeholder, status = true, renderContent, header, controls = true, defaultSettings, ...options }: ChatWindowProps) {
     const labels = useLabels();
-    const [settings, setSettings] = useState<ChatSettings>(defaultSettings ?? {});
-    const chat = useChat({ ...options, generateOptions: { ...options.generateOptions, ...settings } });
+    // Effort and speed live in the engine's shared settings, so the controls and <AISettingsPanel> stay in step.
+    const shared = useAISettings(defaultSettings ? { effort: defaultSettings.effort ?? null, speed: defaultSettings.speed ?? 'standard' } : undefined);
+    const settings: ChatSettings = { effort: shared.settings.effort ?? undefined, speed: shared.settings.speed === 'fast' ? 'fast' : undefined };
+    const setSettings = (next: ChatSettings) => shared.set({ effort: next.effort ?? null, speed: next.speed ?? 'standard' });
+    const chat = useChat(options);
     const [input, setInput] = useState('');
     const end = useRef<HTMLDivElement>(null);
 

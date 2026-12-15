@@ -566,6 +566,29 @@ describe('ChatControls', () => {
         expect(screen.queryByRole('combobox', { name: 'Model' })).toBeNull();
     });
 
+    it('effort and speed are shared with useAISettings and <AISettingsPanel>, and follow the provider language', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [{ id: 'm1' }] }))));
+        const { engine } = makeEngine({ forceEngine: 'http-api', apiConfig: { provider: 'openai', apiKey: 'k', modelName: 'm1' } });
+        const seen: any[] = [];
+        const original = engine.generateStream.bind(engine);
+        engine.generateStream = ((text: string, options: any) => { seen.push(options); return original(text, options); }) as typeof engine.generateStream;
+        render(<AIProvider engine={engine} locale="fr"><ChatWindow status={false} /><AISettingsPanel sections={['reply']} /></AIProvider>);
+
+        // The panel sets effort; the chat's control shows it (in French) and the request carries it.
+        fireEvent.change(screen.getByDisplayValue('Par défaut'), { target: { value: 'low' } });
+        const chatEffort = await screen.findByRole('combobox', { name: 'Effort' }) as HTMLSelectElement;
+        expect(chatEffort.value).toBe('low');
+        expect(chatEffort.selectedOptions[0].textContent).toBe('Effort: Faible');
+        // The chat's "Fast" switch shows in the panel.
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Rapide' }));
+        expect((screen.getByDisplayValue('Rapide') as HTMLSelectElement).value).toBe('fast');
+
+        fireEvent.change(screen.getByPlaceholderText('Message…'), { target: { value: 'hi' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }));
+        await waitFor(() => expect(seen).toHaveLength(1));
+        expect(seen[0]).toMatchObject({ effort: 'low', speed: 'fast' });
+    });
+
     it('useUsage adds up every request', async () => {
         const { engine } = makeEngine({ forceEngine: 'wasm' });
         const { result } = renderHook(() => useUsage(), { wrapper: wrapper(engine) });

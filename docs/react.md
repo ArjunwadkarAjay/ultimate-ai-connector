@@ -100,6 +100,7 @@ One settings object per engine, shared by every component on it: `useChat` and `
 | `maxTokens` | `1024` (`0` = no limit) | next request |
 | `presencePenalty`, `frequencyPenalty`, `repeatPenalty` | `0`, `0`, `1.1` | next request |
 | `seed`, `stop` | `null`, `[]` | next request |
+| `effort`, `speed` | `null` (provider default), `'standard'` | next request, API keys and accounts ([Cloud options](./cloud-options.md)) |
 
 ```tsx
 const { settings, set } = useAISettings();
@@ -131,6 +132,8 @@ Settings are kept in the browser only when the user allowed "preferences" (see b
 - **Effort** and **Fast:** for keys and accounts. They go with each request as `effort` and `speed` ([Cloud options](./cloud-options.md)).
 - **The agent's settings:** a local agent's own modes and reasoning levels.
 - **Context:** how full the model's context is after the last reply, with the session's token totals in its tooltip ("estimated" for on-device engines, which report no counts).
+
+`<ChatWindow>` keeps effort and speed in the engine's shared settings (`useAISettings`), so its controls and `<AISettingsPanel>` always show the same values, and every chat on the engine uses them. The controls' texts follow `<AIProvider locale>`. To keep them per chat instead, drive `<ChatControls>` yourself:
 
 ```tsx
 const [settings, setSettings] = useState<ChatSettings>({ effort: 'medium' });
