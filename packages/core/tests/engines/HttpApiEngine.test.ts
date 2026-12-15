@@ -460,3 +460,46 @@ describe('model lists', () => {
         expect(engine.getApiConfig()).toEqual({ provider: 'openai', modelName: 'model-x' });
     });
 });
+
+describe('more replies and lists', () => {
+    it('streams the Responses API, reports a cut-off reply, and surfaces HTTP errors', async () => {
+        const engine = await engineFor({ provider: 'openai-responses' });
+        fetchMock.mockResolvedValueOnce(sse([
+            'data: {"type":"response.output_text.delta","delta":"Hi"}',
+            'data: {"type":"response.incomplete","response":{"model":"gpt-r","incomplete_details":{"reason":"max_output_tokens"},"usage":{"input_tokens":3,"output_tokens":9}}}',
+        ]));
+        const onFinish = vi.fn();
+        expect(await collect(engine.generateStream('x', { onFinish }))).toEqual(['Hi']);
+        expect(onFinish).toHaveBeenCalledWith({ model: 'gpt-r', stopReason: 'max_tokens', usage: { inputTokens: 3, outputTokens: 9 } });
+        fetchMock.mockResolvedValueOnce(new Response('nope', { status: 500 }));
+        await expect(collect(engine.generateStream('x'))).rejects.toThrow(/OpenAI Responses API Error \(500\)/);
+    });
+
+    it('needs initialize() before listing, and hides the key in getApiConfig()', async () => {
+        const engine = new HttpApiEngine();
+        await expect(engine.listModels()).rejects.toThrow('not initialized');
+        expect(engine.getApiConfig()).toBeNull();
+    });
+
+    it('skips entries without an id, pages through Gemini, and surfaces list errors', async () => {
+        fetchMock.mockResolvedValueOnce(json({ data: [{ display_name: 'no id' }, { id: 'claude-x' }], has_more: false }));
+        expect(await listApiModels({ provider: 'anthropic', apiKey: 'k' })).toEqual([{ id: 'claude-x', name: 'claude-x' }]);
+        fetchMock.mockResolvedValueOnce(new Response('bad', { status: 401 }));
+        await expect(listApiModels({ provider: 'anthropic', apiKey: 'k' })).rejects.toThrow(/401/);
+
+        fetchMock
+            .mockResolvedValueOnce(json({ models: [{ name: 'models/a' }], nextPageToken: 'p2' }))
+            .mockResolvedValueOnce(json({ models: [{ name: 'models/b', displayName: 'B' }] }));
+        expect(await listApiModels({ provider: 'gemini', apiKey: 'k' })).toEqual([{ id: 'a', name: 'a' }, { id: 'b', name: 'B' }]);
+        expect(fetchMock.mock.calls.at(-1)![0]).toContain('pageToken=p2');
+        fetchMock.mockResolvedValueOnce(new Response('bad', { status: 403 }));
+        await expect(listApiModels({ provider: 'gemini', apiKey: 'k' })).rejects.toThrow(/403/);
+    });
+
+    it('reports Gemini usage, stop reasons and skips thought parts', async () => {
+        const engine = await engineFor({ provider: 'gemini' });
+        fetchMock.mockResolvedValueOnce(json({ modelVersion: 'gemini-x', candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'plan', thought: true }, { text: 'Hi' }] } }], usageMetadata: { promptTokenCount: 4, candidatesTokenCount: 1, cachedContentTokenCount: 2 } }));
+        expect(await engine.generate('x', { jsonSchema: { schema: { type: 'object' } } })).toMatchObject({ content: 'Hi', stopReason: 'max_tokens', model: 'gemini-x', usage: { inputTokens: 4, outputTokens: 1, cachedInputTokens: 2 } });
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body).generationConfig).toMatchObject({ responseMimeType: 'application/json', responseJsonSchema: { type: 'object' } });
+    });
+});

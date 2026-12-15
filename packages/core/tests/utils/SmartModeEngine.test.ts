@@ -769,3 +769,58 @@ describe('usage, context and model lists', () => {
         expect(chat.getContext()).toMatchObject({ messages: 0, trimmedMessages: 0, totals: { requests: 0 } });
     });
 });
+
+describe('agent settings and context windows', () => {
+    it('reads and changes a connected agent\'s settings, and says when there are none', async () => {
+        const { engine, engines } = harness({ forceEngine: 'acp', agent: { name: 'x' } });
+        await engine.initialize();
+        expect(await engine.getAgentConfigOptions()).toEqual([]);
+        await expect(engine.setAgentConfigOption('model', 'a')).rejects.toThrow('no agent settings');
+        const options = [{ id: 'model', name: 'Model', category: 'model', type: 'select' as const, currentValue: 'a', options: [{ value: 'a', name: 'A' }, { value: 'b', name: 'B' }] }];
+        Object.assign(engines[0], {
+            getConfigOptions: vi.fn(async () => options),
+            setConfigOption: vi.fn(async () => [{ ...options[0], currentValue: 'b' }]),
+            listModels: vi.fn(async () => [{ id: 'a', name: 'A' }]),
+        });
+        expect(await engine.getAgentConfigOptions()).toEqual(options);
+        expect((await engine.setAgentConfigOption('model', 'b'))[0].currentValue).toBe('b');
+        expect(await engine.listModels()).toEqual([{ id: 'a', name: 'A' }]);
+        // An agent's window is the one it reports.
+        expect(engine.getContextWindow()).toBeUndefined();
+        engines[0].generate.mockImplementation(async (_t: string, o: GenerateOptions) => {
+            o.onFinish?.({ context: { usedTokens: 10, contextWindow: 5000 } });
+            return { content: 'x', latency: 1, engine: 'acp' as Engine };
+        });
+        await engine.generate('x');
+        expect(engine.getContextWindow()).toBe(5000);
+    });
+
+    it('keeps the stop reason and usage a response carries, and takes the WebLLM window', async () => {
+        const { engine, engines } = harness({ forceEngine: 'wasm', streaming: false });
+        await engine.initialize();
+        engines[0].generate.mockResolvedValue({ content: 'x', latency: 1, engine: 'wasm' as Engine, stopReason: 'max_tokens', usage: { inputTokens: 5, outputTokens: 7 } });
+        const onFinish = vi.fn();
+        await engine.generate('x', { onFinish });
+        expect(onFinish.mock.calls[0][0]).toMatchObject({ stopReason: 'max_tokens', usage: { inputTokens: 5, outputTokens: 7 } });
+        expect(onFinish.mock.calls[0][0].estimated).toBeUndefined();
+
+        const gpu = harness({ forceEngine: 'webgpu', webllmKvCache: { contextWindow: 8192 } }).engine;
+        await gpu.initialize();
+        expect(gpu.getContextWindow()).toBe(8192);
+    });
+
+    it('a key\'s context window comes from its model list', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: [{ id: 'claude-x', max_input_tokens: 300000 }] }), { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+        try {
+            const { engine, engines } = harness({ forceEngine: 'http-api', apiConfig: { provider: 'anthropic', apiKey: 'k', modelName: 'claude-x' } });
+            await engine.initialize();
+            Object.assign(engines[0], { listModels: vi.fn(async () => [{ id: 'claude-x', name: 'X', contextWindow: 300000 }]) });
+            expect(engine.getContextWindow()).toBeUndefined();
+            await engine.listModels();
+            expect(engine.getContextWindow()).toBe(300000);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+});

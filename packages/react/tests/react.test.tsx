@@ -27,6 +27,9 @@ import {
     useSources,
     useTask,
     useUsage,
+    useModels,
+    useAgentSettings,
+    ChatControls,
 } from '../src/index.js';
 import { accountStore, bridgeFetch, FakeEngine, makeEngine, testAccountProvider, wrapper } from './helpers.js';
 
@@ -596,5 +599,71 @@ describe('ChatControls', () => {
         expect(result.current.totals?.requests).toBe(1);
         expect(result.current.lastTurn?.estimated).toBe(true);
         expect(result.current.usedTokens).toBeGreaterThan(0);
+    });
+});
+
+describe('ChatControls with a local agent, and the context ring', () => {
+    const agentOptions = () => [
+        { id: 'model', name: 'Model', category: 'model', type: 'select' as const, currentValue: 'sonnet', options: [{ value: 'sonnet', name: 'Sonnet' }, { value: 'opus', name: 'Opus' }] },
+        { id: 'mode', name: 'Mode', category: 'mode', type: 'select' as const, currentValue: 'ask', options: [{ value: 'ask', name: 'Ask' }, { value: 'code', name: 'Code' }] },
+    ];
+
+    it('shows the agent\'s models and its own settings, and changes them', async () => {
+        const { engine } = makeEngine({ forceEngine: 'acp', agent: { name: 'codex' } });
+        await act(async () => { await engine.initialize(); });
+        let options = agentOptions();
+        engine.getAgentConfigOptions = vi.fn(async () => options);
+        engine.setAgentConfigOption = vi.fn(async (id: string, value: string | boolean) => {
+            options = options.map(o => (o.id === id ? { ...o, currentValue: String(value) } : o));
+            return options;
+        });
+        render(<AIProvider engine={engine} consent={false}><ChatWindow status={false} /></AIProvider>);
+        const model = await screen.findByRole('combobox', { name: 'Model' }) as HTMLSelectElement;
+        await waitFor(() => expect(model.value).toBe('sonnet'));
+        expect(screen.queryByRole('combobox', { name: 'Effort' })).toBeNull(); // the agent's own settings instead
+        const mode = await screen.findByRole('combobox', { name: 'Mode' }) as HTMLSelectElement;
+        await act(async () => { fireEvent.change(mode, { target: { value: 'code' } }); });
+        await act(async () => { fireEvent.change(model, { target: { value: 'opus' } }); });
+        expect(engine.setAgentConfigOption).toHaveBeenCalledWith('mode', 'code');
+        expect(engine.setAgentConfigOption).toHaveBeenCalledWith('model', 'opus');
+        await waitFor(() => expect((screen.getByRole('combobox', { name: 'Mode' }) as HTMLSelectElement).value).toBe('code'));
+    });
+
+    it('useModels reports a list that fails, an agent without a model choice, and useAgentSettings reports errors', async () => {
+        const { engine } = makeEngine({ forceEngine: 'acp', agent: { name: 'codex' } });
+        await act(async () => { await engine.initialize(); });
+        engine.getAgentConfigOptions = vi.fn(async () => { throw new Error('agent gone'); });
+        engine.setAgentConfigOption = vi.fn(async () => { throw new Error('refused'); });
+        const { result } = renderHook(() => ({ models: useModels(), agent: useAgentSettings() }), { wrapper: wrapper(engine, false) });
+        await waitFor(() => expect(result.current.models.error?.message).toBe('agent gone'));
+        expect(result.current.models.models).toEqual([]);
+        await waitFor(() => expect(result.current.agent.error?.message).toBe('agent gone'));
+        await act(async () => { await result.current.agent.set('mode', 'x'); });
+        expect(result.current.agent.error?.message).toBe('refused');
+        await expect(result.current.models.select('x')).rejects.toThrow('no model choice');
+
+        engine.getAgentConfigOptions = vi.fn(async () => [agentOptions()[1]]);
+        await act(async () => { await result.current.models.refresh(); await result.current.agent.refresh(); });
+        expect(result.current.models.models).toEqual([]);
+        expect(result.current.agent.options.map(o => o.id)).toEqual(['mode']);
+    });
+
+    it('fills the ring as the context fills, and shows big numbers short', async () => {
+        const { engine } = makeEngine({ forceEngine: 'wasm', apiConfig: undefined });
+        const view = render(<AIProvider engine={engine} consent={false}><ChatControls value={{}} onChange={() => undefined} model={false} /></AIProvider>);
+        const finish = async (usedTokens: number, contextWindow: number) => {
+            await act(async () => {
+                await engine.generate('x', { onFinish: () => undefined });
+                (engine as any).setState({ lastTurn: { usage: { inputTokens: usedTokens }, context: { usedTokens, contextWindow } } });
+            });
+        };
+        await finish(950_000, 1_000_000);
+        expect(view.container.querySelector('.uac-context--high')).toBeTruthy();
+        expect(screen.getByText('950k / 1M')).toBeTruthy();
+        await finish(7_500, 10_000);
+        expect(view.container.querySelector('.uac-context--mid')).toBeTruthy();
+        expect(screen.getByText('7.5k / 10k')).toBeTruthy();
+        await finish(12, 10_000);
+        expect(view.container.querySelector('.uac-context--low')).toBeTruthy();
     });
 });
