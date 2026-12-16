@@ -55,9 +55,12 @@ test.describe('saved chats', () => {
         await send(page, 'first question');
         await expect(page.getByText('Hello from the mock')).toBeVisible();
 
-        await expect(page.getByText(/Generated in/)).toBeVisible(); // the reply is finished, so it has been saved
+        await expect(page.getByText(/Generated in/)).toBeVisible();
+        // Saving to IndexedDB finishes just after the reply: wait until History lists it, so the reload cannot beat the save.
+        await page.getByTestId('history-toggle').click();
+        await expect(page.getByTestId('history-open')).toHaveCount(1);
 
-        // Saved after the reply finished: reload, then open it from History (no connection needed to read it).
+        // Saved: reload, then open it from History (no connection needed to read it).
         await page.reload();
         await page.getByTestId('history-toggle').click();
         await expect(page.getByTestId('history-open')).toHaveCount(1);

@@ -824,3 +824,30 @@ describe('agent settings and context windows', () => {
         }
     });
 });
+
+describe('on-device context size and KV cache', () => {
+    it('a requested context size replaces the tier\'s, up to the model\'s, with a warning above the tier', async () => {
+        const { engine, engines } = harness({ forceEngine: 'wasm' });
+        await engine.initialize({ dryRun: true });
+        const tierWindow = engine.getResolvedConfig()!.maxContextWindow;
+        const native = engine.getResolvedConfig()!.model.nativeContextWindow;
+
+        await engine.use({ kind: 'device', contextWindow: tierWindow * 2, kvCacheDtype: 'q8_0' });
+        const config = engine.getResolvedConfig()!;
+        expect(config.maxContextWindow).toBe(Math.min(tierWindow * 2, native));
+        if (tierWindow * 2 <= native) expect(config.warnings.some(w => w.includes('takes more memory'))).toBe(true);
+        expect(engines.at(-1)!.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ contextWindow: config.maxContextWindow, kvCacheDtype: 'q8_0' }));
+        expect(engine.getSource()).toMatchObject({ kind: 'device', contextWindow: tierWindow * 2, kvCacheDtype: 'q8_0' });
+
+        await engine.use({ kind: 'device', contextWindow: 512 });
+        expect(engine.getResolvedConfig()!.maxContextWindow).toBe(512);
+        expect(engine.getResolvedConfig()!.warnings.some(w => w.includes('takes more memory'))).toBe(false);
+    });
+
+    it('initialize({ contextWindow }) is reported as part of the device source', async () => {
+        const { engine } = harness({ forceEngine: 'wasm' });
+        await engine.initialize({ contextWindow: 1024, kvCacheDtype: 'q4_0' });
+        expect(engine.getResolvedConfig()!.maxContextWindow).toBe(1024);
+        expect(engine.getSource()).toMatchObject({ kind: 'device', contextWindow: 1024, kvCacheDtype: 'q4_0' });
+    });
+});

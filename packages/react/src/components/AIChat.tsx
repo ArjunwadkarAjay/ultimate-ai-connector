@@ -4,6 +4,7 @@ import { useAIState } from '../hooks.js';
 import { AISettingsPanel } from './AISettingsPanel.js';
 import { ChatWindow, type ChatWindowProps } from './ChatWindow.js';
 import { Loader } from './Loader.js';
+import { Icon } from './icons.js';
 import { PrivacyNotice, type PrivacyNoticeProps } from './PrivacyNotice.js';
 import { SignInPanel, type SignInPanelProps } from './SignInPanel.js';
 
@@ -51,11 +52,17 @@ export function AIChat({ className, signIn, chat, settings = true, privacyNotice
                     {...chat}
                     className="uac-aichat__chat"
                     header={(
-                        <span className="uac-actions">
+                        <>
                             {header}
-                            {settings ? <button type="button" className={`uac-button uac-button--quiet${showSettings ? ' uac-button--on' : ''}`} aria-expanded={showSettings} onClick={() => setShowSettings(v => !v)}>{labels.settings}</button> : null}
-                            <button type="button" className="uac-button uac-button--quiet" onClick={() => setChoosing(true)}>{labels.changeSource}</button>
-                        </span>
+                            {settings ? (
+                                <button type="button" className={`uac-iconbutton${showSettings ? ' uac-iconbutton--on' : ''}`} aria-expanded={showSettings} onClick={() => setShowSettings(v => !v)}>
+                                    <Icon name="gear" size={16} /><span>{labels.settings}</span>
+                                </button>
+                            ) : null}
+                            <button type="button" className="uac-iconbutton" onClick={() => setChoosing(true)}>
+                                <Icon name="swap" size={16} /><span>{labels.changeSource}</span>
+                            </button>
+                        </>
                     )}
                 />
                 {settings && showSettings ? <aside className="uac-aichat__settings" aria-label={labels.settings}><AISettingsPanel /></aside> : null}

@@ -1,18 +1,24 @@
-import { useId } from 'react';
-import { REASONING_EFFORTS, type ReasoningEffort } from '@ultimate-ai-connector/core';
+import { useEffect, useId, useRef, useState } from 'react';
+import { REASONING_EFFORTS, type AISource, type ReasoningEffort } from '@ultimate-ai-connector/core';
 import { useAIState } from '../hooks.js';
-import { useOptionalLabels } from '../context.js';
+import { useAI, useOptionalLabels } from '../context.js';
 import { defaultLabels, type Labels } from '../labels.js';
 import { useAgentSettings, useModels, useUsage } from '../models.js';
+import { Icon } from './icons.js';
 
 /** The per-request settings the controls change; pass them as `generateOptions`. */
 export interface ChatSettings {
     effort?: ReasoningEffort;
     speed?: 'standard' | 'fast';
+    /** Creativity (sampling temperature), 0–2. */
+    temperature?: number;
+    /** Longest reply in tokens; 0 = no limit. */
+    maxTokens?: number;
 }
 
 export interface ChatControlsLabels {
     model: string;
+    modelAuto: string;
     effort: string;
     effortDefault: string;
     speed: string;
@@ -22,14 +28,33 @@ export interface ChatControlsLabels {
     tokens: string;
     estimated: string;
     efforts: Record<ReasoningEffort, string>;
+    options: string;
+    temperature: string;
+    maxTokens: string;
+    noLimit: string;
+    lengthShort: string;
+    lengthMedium: string;
+    lengthLong: string;
+    device: string;
+    contextSize: string;
+    contextSizeHint: string;
+    kvCache: string;
+    kvCacheHint: string;
+    kvCacheFixed: string;
+    reloadHint: string;
+    auto: string;
 }
 
 /** The controls' texts from the component labels (so `<AIProvider locale>` translates them). */
 export function chatControlsLabels(l: Labels): ChatControlsLabels {
     return {
-        model: l.model, effort: l.effort, effortDefault: l.effortDefault, speed: l.speed, standard: l.speedStandard, fast: l.speedFast,
+        model: l.model, modelAuto: l.modelAuto, effort: l.effort, effortDefault: l.effortDefault, speed: l.speed, standard: l.speedStandard, fast: l.speedFast,
         context: l.context, tokens: l.tokens, estimated: l.estimated,
         efforts: { none: l.effortNone, minimal: l.effortMinimal, low: l.effortLow, medium: l.effortMedium, high: l.effortHigh, xhigh: l.effortXhigh, max: l.effortMax },
+        options: l.options, temperature: l.temperature, maxTokens: l.maxTokens, noLimit: l.noLimit,
+        lengthShort: l.lengthShort, lengthMedium: l.lengthMedium, lengthLong: l.lengthLong,
+        device: l.device, contextSize: l.contextSize, contextSizeHint: l.contextSizeHint, kvCache: l.kvCache, kvCacheHint: l.kvCacheHint,
+        kvCacheFixed: l.kvCacheFixed, reloadHint: l.reloadHint, auto: l.auto,
     };
 }
 
@@ -43,6 +68,8 @@ export interface ChatControlsProps {
     model?: boolean;
     /** Show effort and speed for keys and accounts (default true). */
     reasoning?: boolean;
+    /** Show the Options panel: creativity and reply length, and context size and KV cache on the device (default true). */
+    options?: boolean;
     /** Show the connected agent's own settings (mode, reasoning level…) (default true). */
     agentSettings?: boolean;
     /** Show how full the context is (default true). */
@@ -51,11 +78,12 @@ export interface ChatControlsProps {
 }
 
 /**
- * The controls a chat shows next to its input, as chat apps do: the model, reasoning effort and
- * speed for keys and accounts, a connected agent's own settings, and how full the context is.
- * Each control appears only where the current source supports it.
+ * The controls a chat shows next to its input, as chat apps do: the model (with "Auto" on the
+ * device), reasoning effort and speed for keys and accounts, an Options panel (creativity, reply
+ * length, and the on-device model's context size and KV cache), a connected agent's own settings,
+ * and how full the context is. Each control appears only where the current source supports it.
  */
-export function ChatControls({ value, onChange, className, model = true, reasoning = true, agentSettings = true, usage = true, labels: custom }: ChatControlsProps) {
+export function ChatControls({ value, onChange, className, model = true, reasoning = true, options = true, agentSettings = true, usage = true, labels: custom }: ChatControlsProps) {
     const base = chatControlsLabels(useOptionalLabels());
     const labels = { ...base, ...custom, efforts: { ...base.efforts, ...custom?.efforts } };
     const state = useAIState();
@@ -65,9 +93,15 @@ export function ChatControls({ value, onChange, className, model = true, reasoni
     const id = useId();
     const kind = state.source.kind;
     const cloud = kind === 'key' || kind === 'account';
+    const device = kind === 'device';
+    const busy = state.generating || state.status === 'loading';
     const agentOptions = agent.options.filter(option => option.type === 'select' && option.category !== 'model' && option.id !== 'model');
 
     const selectedModel = models.models.find(m => m.id === models.current)?.name ?? models.current;
+    // On the device, no chosen model means "Auto": show what it picked once loaded.
+    const modelText = device && !models.current
+        ? (models.loadedName ? `${labels.auto} · ${models.loadedName}` : labels.modelAuto)
+        : selectedModel || labels.model;
     const tooltip = meter.totals
         ? `${labels.context}: ${meter.usedTokens?.toLocaleString() ?? 0}${meter.contextWindow ? ` / ${meter.contextWindow.toLocaleString()}` : ''} ${labels.tokens}`
             + ` · ${meter.totals.requests} × · in ${meter.totals.inputTokens.toLocaleString()} · out ${meter.totals.outputTokens.toLocaleString()}`
@@ -78,19 +112,20 @@ export function ChatControls({ value, onChange, className, model = true, reasoni
 
     return (
         <div className={`uac-controls ${className ?? ''}`.trim()}>
-            {model && models.models.length > 0 ? (
-                <label className={`uac-chip${state.generating ? ' uac-chip--disabled' : ''}`} title={labels.model}>
+            {model && (models.models.length > 0 || device) ? (
+                <label className={`uac-chip${busy ? ' uac-chip--disabled' : ''}`} title={labels.model}>
                     <Icon name="model" />
-                    <span className="uac-chip__value" aria-hidden="true">{selectedModel || labels.model}</span>
+                    <span className="uac-chip__value" aria-hidden="true">{modelText}</span>
                     <Icon name="chevron" />
                     <select
                         aria-label={labels.model}
                         value={models.current ?? ''}
-                        disabled={state.generating}
+                        disabled={busy}
                         onChange={event => void models.select(event.target.value)}
                     >
+                        {device ? <option value="">{labels.modelAuto}</option> : null}
                         {models.current && !models.models.some(m => m.id === models.current) ? <option value={models.current}>{models.current}</option> : null}
-                        {!models.current ? <option value="">{labels.model}</option> : null}
+                        {!device && !models.current ? <option value="">{labels.model}</option> : null}
                         {models.models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
                 </label>
@@ -137,6 +172,7 @@ export function ChatControls({ value, onChange, className, model = true, reasoni
                     </label>
                 );
             }) : null}
+            {options ? <OptionsPanel value={value} onChange={onChange} labels={labels} busy={busy} /> : null}
             {usage && meter.usedTokens !== undefined ? (
                 <span className={`uac-context${level ? ` uac-context--${level}` : ''}`} title={tooltip}>
                     {meter.fraction !== undefined ? <Ring fraction={meter.fraction} /> : null}
@@ -151,6 +187,111 @@ export function ChatControls({ value, onChange, className, model = true, reasoni
                 </span>
             ) : null}
         </div>
+    );
+}
+
+const LENGTHS = [256, 1024, 4096, 0] as const;
+const CONTEXT_SIZES = [2048, 4096, 8192, 16384, 32768, 65536, 131072];
+const KV_TYPES = ['f16', 'q8_0', 'q4_0'] as const;
+
+/**
+ * The Options chip and its panel: creativity and reply length for every source; for the on-device
+ * model also its context size and KV cache, which apply when the model loads again.
+ */
+function OptionsPanel({ value, onChange, labels, busy }: { value: ChatSettings; onChange(next: ChatSettings): void; labels: ChatControlsLabels; busy: boolean }) {
+    const engine = useAI();
+    const state = useAIState();
+    const [open, setOpen] = useState(false);
+    const root = useRef<HTMLSpanElement>(null);
+    const panelId = useId();
+
+    useEffect(() => {
+        if (!open) return;
+        const onPointer = (event: PointerEvent) => {
+            if (root.current && !root.current.contains(event.target as Node)) setOpen(false);
+        };
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setOpen(false);
+        };
+        document.addEventListener('pointerdown', onPointer);
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.removeEventListener('pointerdown', onPointer);
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [open]);
+
+    const source = state.source;
+    const device = source.kind === 'device' ? source : null;
+    const engineKind = state.config?.engine;
+    const nativeWindow = state.config?.model.nativeContextWindow;
+    const sizes = CONTEXT_SIZES.filter(size => !nativeWindow || size <= nativeWindow);
+    const temperature = value.temperature ?? 0.7;
+    const length = value.maxTokens ?? 1024;
+    const lengthName = (n: number) => (n === 0 ? labels.noLimit : n <= 256 ? labels.lengthShort : n <= 1024 ? labels.lengthMedium : labels.lengthLong);
+
+    // Context size and KV cache are load settings: change the source, and the model loads with them on the next message.
+    const setDevice = (patch: Partial<Extract<AISource, { kind: 'device' }>>) => {
+        if (!device) return;
+        const next = { ...device, ...patch };
+        if ('contextWindow' in patch) next.webllmKvCache = patch.contextWindow ? { contextWindow: patch.contextWindow } : undefined;
+        void engine.use(next, { load: false });
+    };
+
+    return (
+        <span className="uac-popover-anchor" ref={root}>
+            <button
+                type="button"
+                className={`uac-chip${open ? ' uac-chip--open' : ''}`}
+                aria-expanded={open}
+                aria-controls={panelId}
+                onClick={() => setOpen(!open)}
+            >
+                <Icon name="settings" />
+                <span className="uac-chip__value">{labels.options}</span>
+            </button>
+            {open ? (
+                <div id={panelId} className="uac-popover" role="dialog" aria-label={labels.options}>
+                    <div className="uac-popover__row">
+                        <label htmlFor={`${panelId}-t`}>{labels.temperature}</label>
+                        <output>{temperature.toFixed(1)}</output>
+                    </div>
+                    <input id={`${panelId}-t`} className="uac-range" type="range" min={0} max={2} step={0.1} value={temperature}
+                        onChange={event => onChange({ ...value, temperature: Number(event.target.value) })} />
+
+                    <div className="uac-popover__label">{labels.maxTokens}</div>
+                    <div className="uac-segmented" role="radiogroup" aria-label={labels.maxTokens}>
+                        {LENGTHS.map(n => (
+                            <button key={n} type="button" role="radio" aria-checked={length === n} className={length === n ? 'is-on' : ''}
+                                onClick={() => onChange({ ...value, maxTokens: n })}>
+                                {lengthName(n)}
+                            </button>
+                        ))}
+                    </div>
+
+                    {device ? (
+                        <>
+                            <div className="uac-popover__divider">{labels.device}</div>
+                            <label className="uac-popover__field" title={labels.contextSizeHint}>
+                                <span>{labels.contextSize}</span>
+                                <select value={device.contextWindow ?? ''} disabled={busy} onChange={event => setDevice({ contextWindow: event.target.value ? Number(event.target.value) : undefined })}>
+                                    <option value="">{labels.auto}</option>
+                                    {sizes.map(size => <option key={size} value={size}>{compact(size)} {labels.tokens}</option>)}
+                                </select>
+                            </label>
+                            <label className="uac-popover__field" title={labels.kvCacheHint}>
+                                <span>{labels.kvCache}</span>
+                                <select value={device.kvCacheDtype ?? ''} disabled={busy || engineKind === 'webgpu'} onChange={event => setDevice({ kvCacheDtype: (event.target.value || undefined) as typeof KV_TYPES[number] | undefined })}>
+                                    <option value="">{labels.auto}</option>
+                                    {KV_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+                                </select>
+                            </label>
+                            <p className="uac-popover__hint">{engineKind === 'webgpu' ? `${labels.kvCache}: ${labels.kvCacheFixed} ` : ''}{labels.reloadHint}</p>
+                        </>
+                    ) : null}
+                </div>
+            ) : null}
+        </span>
     );
 }
 
@@ -169,22 +310,6 @@ function Ring({ fraction }: { fraction: number }) {
         <svg className="uac-ring" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <circle cx="8" cy="8" r={r} className="uac-ring__track" />
             <circle cx="8" cy="8" r={r} className="uac-ring__fill" strokeDasharray={`${Math.max(fraction * c, 0.5)} ${c}`} transform="rotate(-90 8 8)" />
-        </svg>
-    );
-}
-
-const PATHS: Record<string, string> = {
-    model: 'M9.94 14.06 8 20l-1.94-5.94L0 12l6.06-1.94L8 4l1.94 6.06L16 12zM19 3l.9 2.1L22 6l-2.1.9L19 9l-.9-2.1L16 6l2.1-.9z',
-    effort: 'M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Zm0 0a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Zm0-13v13',
-    fast: 'M13 2 3 14h9l-1 8 10-12h-9l1-8z',
-    settings: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
-    chevron: 'm6 9 6 6 6-6',
-};
-
-function Icon({ name }: { name: keyof typeof PATHS }) {
-    return (
-        <svg className={`uac-icon uac-icon--${name}`} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d={PATHS[name]} />
         </svg>
     );
 }

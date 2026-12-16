@@ -35,6 +35,8 @@ interface RunResult {
  * - Requests with a sessionId keep their KV cache between turns (LRU-evicted when sequences run out).
  * - Up to `DEFAULT_PARALLEL_SEQUENCES` generations run at once; extra requests wait in a queue.
  */
+const KV_TYPES = { f16: 'F16', q8_0: 'Q8_0', q4_0: 'Q4_0' } as const;
+
 export class NodeNativeEngine extends AbstractInferenceEngine {
     private llamaModule: LlamaModule | null = null;
     private llama: any = null;
@@ -69,7 +71,9 @@ export class NodeNativeEngine extends AbstractInferenceEngine {
                 sequences: DEFAULT_PARALLEL_SEQUENCES,
                 contextSize: options.contextWindow,
                 flashAttention: options.flashAttention ?? true,
-            });
+                // KV cache precision (f16 | q8_0 | q4_0): smaller saves memory on long contexts.
+                ...(options.kvCacheDtype ? { experimentalKvCacheKeyType: KV_TYPES[options.kvCacheDtype], experimentalKvCacheValueType: KV_TYPES[options.kvCacheDtype] } : {}),
+            } as Parameters<NonNullable<typeof this.model>['createContext']>[0]);
             this.maxTokensDefault = Math.min(DEFAULT_MAX_TOKENS, this.context.contextSize ?? DEFAULT_MAX_TOKENS);
             this.initialized = true;
         } catch (error: any) {

@@ -61,8 +61,8 @@ export function App() {
 | `<ModelStatus>` | `details` |
 | `<DownloadConsent>` | `inline` |
 | `<ApiKeyForm>` (models) | `suggestModels` (default on): once a key is entered, the model field suggests the provider's models |
-| `<ChatWindow>` | `systemPrompt`, `downloadPolicy` (default `'ask'`), `renderContent` (Markdown), `header`, `placeholder`, `onReply`, `controls` (the chat controls under the input; `false` hides them), `defaultSettings` (`{ effort, speed }`) |
-| `<ChatControls>` | `value` / `onChange` (`{ effort, speed }`), `model`, `reasoning`, `agentSettings`, `usage` (show or hide each part), `labels` |
+| `<ChatWindow>` | `systemPrompt`, `downloadPolicy` (default `'ask'`), `markdown` (replies as Markdown, default on), `renderContent` (your own renderer), `empty` (`{ title, body, suggestions }` for the empty chat), `header`, `placeholder`, `onReply`, `controls` (the chat controls under the input; `false` hides them), `defaultSettings` (`{ effort, speed, temperature, maxTokens }`) |
+| `<ChatControls>` | `value` / `onChange` (`{ effort, speed, temperature, maxTokens }`), `model`, `reasoning`, `options`, `agentSettings`, `usage` (show or hide each part), `labels` |
 | `<AIChat>` | `signIn` (props for the sign-in page), `chat` (props for the chat), `settings` (default on), `privacyNotice`, `header` |
 | `<SignInPanel>` | `logo`, `title`, `subtitle`, `kinds`, `accountProviders`, `keyForm`, `onConnected(kind)`, `footer` |
 | `<AISettingsPanel>` | `sections` (`model`, `reply`, `advanced`), `applyButton` |
@@ -126,14 +126,17 @@ Settings are kept in the browser only when the user allowed "preferences" (see b
 
 ## Chat controls
 
-`<ChatWindow>` shows, under its input, what chat apps show next to theirs. Each control appears only where the current source supports it:
+`<ChatWindow>` looks and works like a chat app: replies in Markdown (bold, lists, code blocks with a Copy button, links that open only http(s) and mailto, never raw HTML) next to an avatar, your messages in bubbles, a Copy button on each reply, typing dots while a reply starts, a rounded input that grows as you type with a round send button (a stop button while a reply streams), "New chat" in the header, and a welcome with suggested prompts on an empty chat.
 
-- **Model:** the key's or account's models from the provider, the agent's model setting, or the device catalog. Picking one switches the source to it.
+Under its input it shows what chat apps show next to theirs. Each control appears only where the current source supports it:
+
+- **Model:** the key's or account's models from the provider, the agent's model setting, or, on the device, **Auto (best for this device)** and the catalog. Auto shows the model it picked. Picking one switches the source to it.
 - **Effort** and **Fast:** for keys and accounts. They go with each request as `effort` and `speed` ([Cloud options](./cloud-options.md)).
 - **The agent's settings:** a local agent's own modes and reasoning levels.
+- **Options:** a small panel with **Creativity** (temperature) and **Reply length** (short, medium, long or no limit) for every source. On the device it also sets the model's **Context size** (up to what the model takes) and **KV cache** (`f16`, `q8_0` or `q4_0`; on WebGPU the model build sets it). Those two apply when the model loads again, on the next message: `ai.use({ kind: 'device', contextWindow, kvCacheDtype })` does the same from code.
 - **Context:** how full the model's context is after the last reply, with the session's token totals in its tooltip ("estimated" for on-device engines, which report no counts).
 
-`<ChatWindow>` keeps effort and speed in the engine's shared settings (`useAISettings`), so its controls and `<AISettingsPanel>` always show the same values, and every chat on the engine uses them. The controls' texts follow `<AIProvider locale>`. To keep them per chat instead, drive `<ChatControls>` yourself:
+`<ChatWindow>` keeps effort, speed, creativity and reply length in the engine's shared settings (`useAISettings`), so its controls and `<AISettingsPanel>` always show the same values, and every chat on the engine uses them. The controls' texts follow `<AIProvider locale>`. To keep them per chat instead, drive `<ChatControls>` yourself:
 
 ```tsx
 const [settings, setSettings] = useState<ChatSettings>({ effort: 'medium' });

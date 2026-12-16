@@ -6,8 +6,10 @@ import { useAIState } from './hooks.js';
 export interface Models {
     /** What the current source can use: the key's or account's models from the provider, the device catalog, or the agent's own list. */
     models: ApiModel[];
-    /** The model in use, when the source names one. */
+    /** The model in use, when the source names one (none on the device means "Auto"). */
     current?: string;
+    /** The model the engine loaded, e.g. what "Auto" chose on the device. */
+    loadedName?: string;
     loading: boolean;
     error: Error | null;
     refresh(): Promise<void>;
@@ -66,11 +68,13 @@ export function useModels(): Models {
             return;
         }
         if (source.kind === 'browser') return;
-        await engine.use({ ...source, model } as AISource, { load: false });
+        // An empty choice on the device is "Auto": the router picks the model that fits.
+        await engine.use({ ...source, model: model || undefined } as AISource, { load: false });
     }, [engine, source, agentModel]);
 
     const current = source.kind === 'agent' ? agentModel?.current : 'model' in source ? source.model : undefined;
-    return { models, current, loading, error, refresh, select };
+    const loadedName = state.config?.model.name;
+    return { models, current, loadedName, loading, error, refresh, select };
 }
 
 export interface AgentSettings {

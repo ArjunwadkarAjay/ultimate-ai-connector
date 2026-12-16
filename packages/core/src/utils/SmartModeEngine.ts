@@ -361,14 +361,14 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         warnings: string[],
         hfReference?: Extract<ModelReference, { kind: 'hf' }>,
     ): Promise<LoadPlan> {
-        const route = (forced?: Engine) => SmartRouter.selectBestConfiguration(profile, {
+        const route = async (forced?: Engine) => withRequestedContext(await SmartRouter.selectBestConfiguration(profile, {
             ...this.options.routing,
             platform,
             family: opts.family ?? opts.preferredFamily,
             prioritizeSpeed: opts.prioritizeSpeed,
             engine: forced,
             catalog,
-        });
+        }), opts.contextWindow);
 
         let config = await route(engine);
         if (!config) {
@@ -1424,10 +1424,24 @@ const RUN_METHODS: Record<RunnableTask, keyof SmartModeEngine> = {
 };
 
 /** Options only the smart wrapper understands; never forwarded to the concrete engine. */
+/**
+ * A context size the app asked for (`contextWindow`) replaces the tier's default, up to what the
+ * model takes; above the tier's default it is allowed, with a warning (it uses more memory).
+ */
+function withRequestedContext(config: SmartConfig | null, requested: number | undefined): SmartConfig | null {
+    if (!config || !requested || requested <= 0) return config;
+    const window = Math.min(Math.floor(requested), config.model.contextWindow);
+    if (window === config.maxContextWindow) return config;
+    const warnings = window > config.maxContextWindow
+        ? [...config.warnings, `Context of ${window} tokens is above the ${config.maxContextWindow} this device tier uses: it takes more memory.`]
+        : config.warnings;
+    return { ...config, maxContextWindow: window, warnings };
+}
+
 /** The fields of initialize() options that choose the text source. */
 function sourcePicks(options: InitializeOptions & { family?: string }): InitializeOptions & { family?: string } {
     const picked: InitializeOptions & { family?: string } = {};
-    for (const key of ['forceEngine', 'apiConfig', 'account', 'agent', 'model', 'family'] as const) {
+    for (const key of ['forceEngine', 'apiConfig', 'account', 'agent', 'model', 'family', 'contextWindow', 'kvCacheDtype', 'webllmKvCache'] as const) {
         if (options[key] !== undefined) (picked as Record<string, unknown>)[key] = options[key];
     }
     return picked;

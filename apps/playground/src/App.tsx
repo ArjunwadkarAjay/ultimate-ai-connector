@@ -907,8 +907,15 @@ function App() {
                   modelName={resolvedConfig?.model?.name}
                   onGenerated={refreshMetrics}
                   signIn={signInPanel}
-                  chatSettings={{ effort: apiOptions.effort, speed: apiOptions.speed }}
-                  onChatSettings={next => setApiOptions(prev => ({ ...prev, effort: next.effort, speed: next.speed }))}
+                  chatSettings={{ effort: apiOptions.effort, speed: apiOptions.speed, temperature, maxTokens: allowFullGeneration ? 0 : Number(maxTokens) }}
+                  onChatSettings={next => {
+                    setApiOptions(prev => ({ ...prev, effort: next.effort, speed: next.speed }));
+                    if (next.temperature !== undefined) setTemperature(next.temperature);
+                    if (next.maxTokens !== undefined) {
+                      setAllowFullGeneration(next.maxTokens === 0);
+                      if (next.maxTokens > 0) setMaxTokens(next.maxTokens);
+                    }
+                  }}
                   generationOptions={{
                     ...apiGenerateOptions(apiOptions),
                     maxTokens: allowFullGeneration ? undefined : Number(maxTokens),

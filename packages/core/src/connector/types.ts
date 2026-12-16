@@ -10,7 +10,15 @@ import type { UsageTotals } from './conversation.js';
  */
 export type AISource =
     /** A model on this device, picked for it (or `model` / `family`). Downloaded once, then offline. */
-    | { kind: 'device'; model?: string; family?: string }
+    | {
+        kind: 'device'; model?: string; family?: string;
+        /** Context size in tokens (wllama, llama.cpp). Above the device tier's default it uses more memory. */
+        contextWindow?: number;
+        /** KV cache precision (wllama, llama.cpp): smaller saves memory. */
+        kvCacheDtype?: 'f16' | 'q8_0' | 'q4_0';
+        /** WebLLM (WebGPU) KV cache size. */
+        webllmKvCache?: import('../engine.js').WebLLMKvCacheOptions;
+    }
     /** The AI built into the browser (Chrome / Edge on-device model). Nothing to download. */
     | { kind: 'browser' }
     /** The user's own API key ("bring your own key"). */

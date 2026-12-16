@@ -114,6 +114,21 @@ new BrowserEngine({
 
 The wllama (WASM) and llama.cpp (Node) engines take `contextWindow` and `kvCacheDtype` (`'f16'`, `'q8_0'` or `'q4_0'`) instead. See [Configuration](./configuration.md#core-configuration-options).
 
+## On-device context size and KV cache
+
+The on-device model's load settings are part of the device source, so they can change at runtime:
+
+```ts
+await ai.use({ kind: 'device', contextWindow: 16384, kvCacheDtype: 'q8_0' });
+// or with the constructor / initialize(): new BrowserEngine({ contextWindow: 16384, kvCacheDtype: 'q8_0' })
+```
+
+- `contextWindow` replaces the context size the router picks for the device tier, up to the model's own maximum. Above the tier's size it is allowed, with a warning in `getResolvedConfig().warnings`, because it takes more memory.
+- `kvCacheDtype` sets the KV cache precision for wllama (browsers without WebGPU) and llama.cpp (Node): `q8_0` and `q4_0` save memory on long contexts, `f16` is the most exact.
+- On WebGPU, `contextWindow` sets WebLLM's KV cache size too (`webllmKvCache`); its precision comes with the model build.
+
+`<ChatWindow>`'s **Options** panel offers both for the device ([React](./react.md#chat-controls)).
+
 ## React and the playground
 
 `<ChatWindow>` shows these controls under its input, as chat apps do: the model, the reasoning effort and fast mode for keys and accounts, an agent's own settings, and how full the context is. Use `<ChatControls>` on its own, or the hooks `useModels()`, `useAgentSettings()` and `useUsage()`. See [React](./react.md#chat-controls).

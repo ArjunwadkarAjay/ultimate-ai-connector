@@ -32,6 +32,7 @@ import {
     ChatControls,
 } from '../src/index.js';
 import { accountStore, bridgeFetch, FakeEngine, makeEngine, testAccountProvider, wrapper } from './helpers.js';
+import { Markdown } from '../src/markdown.js';
 
 beforeEach(() => {
     FakeEngine.fail = {};
@@ -155,7 +156,7 @@ describe('useChat and ChatWindow', () => {
         await screen.findByText('Hello again');
         expect(stream.mock.calls[0][1]).toMatchObject({ systemPrompt: 'Be brief.', messages: [{ role: 'user', content: 'hi there' }, { role: 'assistant', content: 'Hello hi there' }] });
 
-        fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+        fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
         expect(screen.queryByText('Hello again')).toBeNull();
         view.unmount();
         expect(engine.getDownloadPolicy()).toBe('auto');
@@ -665,5 +666,108 @@ describe('ChatControls with a local agent, and the context ring', () => {
         expect(screen.getByText('7.5k / 10k')).toBeTruthy();
         await finish(12, 10_000);
         expect(view.container.querySelector('.uac-context--low')).toBeTruthy();
+    });
+});
+
+describe('Markdown in replies', () => {
+    it('renders headings, lists, code, links and keeps unsafe links as text', () => {
+        const text = [
+            '# Title', '', 'Some **bold**, *italic*, `code` and [a link](https://example.com) and [bad](javascript:alert(1)).', 'Second line',
+            '', '- one', '- two', '  continued', '', '3. three', '4. four', '', '> quoted', '', '---', '',
+            '```ts', 'const x = 1;', '```', '', 'Visit https://example.org/page.', '', '```', 'unclosed while streaming',
+        ].join('\n');
+        const { container } = render(<Markdown text={text} codeLabel={() => <span>copy</span>} />);
+        expect(container.querySelector('h3')?.textContent).toBe('Title');
+        expect(container.querySelector('strong')?.textContent).toBe('bold');
+        expect(container.querySelector('em')?.textContent).toBe('italic');
+        expect(container.querySelector('p code')?.textContent).toBe('code');
+        const links = [...container.querySelectorAll('a')].map(a => a.getAttribute('href'));
+        expect(links).toEqual(['https://example.com', 'https://example.org/page']);
+        expect(container.textContent).toContain('bad');
+        expect(container.querySelector('a[href^=javascript]')).toBeNull();
+        expect(container.querySelectorAll('ul li')).toHaveLength(2);
+        expect(container.querySelector('ul li:nth-child(2)')?.textContent).toBe('twocontinued');
+        expect(container.querySelector('ol')?.getAttribute('start')).toBe('3');
+        expect(container.querySelector('blockquote')?.textContent).toBe('quoted');
+        expect(container.querySelector('hr')).toBeTruthy();
+        const blocks = container.querySelectorAll('pre code');
+        expect(blocks[0].textContent).toBe('const x = 1;');
+        expect(blocks[1].textContent).toBe('unclosed while streaming');
+        expect(container.querySelector('.uac-md__code-bar')?.textContent).toContain('ts');
+        expect(container.querySelectorAll('br')).toHaveLength(2); // the paragraph's second line and the list item's continued line
+    });
+
+    it('ChatWindow renders replies as Markdown unless told not to, and copies a reply', async () => {
+        FakeEngine.replies = ['**Paris**'];
+        const writeText = vi.fn(async () => undefined);
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+        const { engine } = makeEngine();
+        const view = render(<AIProvider engine={engine} consent={false}><ChatWindow status={false} downloadPolicy="auto" empty={{ suggestions: ['Say hi'] }} /></AIProvider>);
+        expect(screen.getByText('How can I help?')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Say hi' }));
+        expect((await screen.findByText('Paris')).tagName).toBe('STRONG');
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy' })); });
+        expect(writeText).toHaveBeenCalledWith('**Paris**');
+        expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+        view.unmount();
+
+        render(<AIProvider engine={engine} consent={false}><ChatWindow status={false} downloadPolicy="auto" markdown={false} /></AIProvider>);
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: 'again' } });
+        fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+        expect(await screen.findByText('**Paris**')).toBeTruthy();
+    });
+});
+
+describe('on-device chat options', () => {
+    it('offers Auto and the catalog, and the Options panel sets creativity, reply length, context size and KV cache', async () => {
+        const { engine } = makeEngine();
+        await act(async () => { await engine.initialize(); });
+        const use = vi.spyOn(engine, 'use');
+        render(<AIProvider engine={engine} consent={false}><ChatWindow status={false} /></AIProvider>);
+        const model = await screen.findByRole('combobox', { name: 'Model' }) as HTMLSelectElement;
+        await waitFor(() => expect(model.options[0].textContent).toBe('Best for this device'));
+        expect(model.value).toBe('');
+        expect(screen.getByText(/^Auto · /)).toBeTruthy();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Options' }));
+        const dialog = screen.getByRole('dialog', { name: 'Options' });
+        fireEvent.change(screen.getByLabelText('Creativity'), { target: { value: '1.3' } });
+        fireEvent.click(screen.getByRole('radio', { name: 'Long' }));
+        expect(screen.getByRole('radio', { name: 'Long' }).getAttribute('aria-checked')).toBe('true');
+        expect(dialog.textContent).toContain('1.3');
+
+        // Sizes go up to what the loaded model takes.
+        const sizes = [...(screen.getByRole('combobox', { name: 'Context size' }) as HTMLSelectElement).options].map(o => Number(o.value)).filter(Boolean);
+        expect(Math.max(...sizes)).toBeLessThanOrEqual(engine.getResolvedConfig()!.model.nativeContextWindow);
+        const size = sizes.at(-1)!;
+        await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Context size' }), { target: { value: String(size) } }); });
+        expect(use).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'device', contextWindow: size, webllmKvCache: { contextWindow: size } }), { load: false });
+        await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'KV cache' }), { target: { value: 'q4_0' } }); });
+        expect(use).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'device', kvCacheDtype: 'q4_0' }), { load: false });
+
+        // Settings reach the next request.
+        const stream = vi.spyOn(engine, 'generateStream');
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hi' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        await waitFor(() => expect(stream).toHaveBeenCalled());
+        expect(stream.mock.calls[0][1]).toMatchObject({ temperature: 1.3, maxTokens: 4096 });
+
+        // Picking a model, then Auto again.
+        await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Model' }), { target: { value: model.options[1].value } }); });
+        expect(engine.getSource()).toMatchObject({ kind: 'device', model: model.options[1].value });
+        await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Model' }), { target: { value: '' } }); });
+        expect((engine.getSource() as { model?: string }).model).toBeUndefined();
+    });
+
+    it('closes the Options panel on an outside click, and shows no device section for keys', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [] }))));
+        const { engine } = makeEngine({ forceEngine: 'http-api', apiConfig: { provider: 'openai', apiKey: 'k', modelName: 'm' } });
+        render(<AIProvider engine={engine} consent={false}><div><span>outside</span><ChatControls value={{}} onChange={() => undefined} /></div></AIProvider>);
+        fireEvent.click(screen.getByRole('button', { name: 'Options' }));
+        expect(screen.queryByRole('combobox', { name: 'Context size' })).toBeNull();
+        fireEvent.pointerDown(screen.getByText('outside'));
+        expect(screen.queryByRole('dialog')).toBeNull();
     });
 });

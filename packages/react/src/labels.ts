@@ -153,6 +153,22 @@ export const defaultLabels = {
     clear: 'Clear',
     you: 'You',
     assistant: 'AI',
+    newChat: 'New chat',
+    emptyTitle: 'How can I help?',
+    emptyBody: 'Ask anything. Replies stream in as they are written.',
+    composerHint: 'Enter to send · Shift+Enter for a new line',
+    // Chat options
+    options: 'Options',
+    contextSize: 'Context size',
+    contextSizeHint: 'How much of the conversation the model keeps in mind. Larger takes more memory.',
+    kvCache: 'KV cache',
+    kvCacheHint: 'Precision of the model\'s working memory. Smaller saves memory; f16 is the most exact.',
+    kvCacheFixed: 'On WebGPU the model build sets it.',
+    reloadHint: 'Context size and KV cache apply when the model loads again, on your next message.',
+    auto: 'Auto',
+    lengthShort: 'Short',
+    lengthMedium: 'Medium',
+    lengthLong: 'Long',
 };
 
 export type Labels = typeof defaultLabels;
