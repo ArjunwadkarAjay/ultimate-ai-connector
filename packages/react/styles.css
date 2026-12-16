@@ -182,6 +182,9 @@
 .uac-md > :last-child { margin-bottom: 0; }
 .uac-md p, .uac-md ul, .uac-md ol, .uac-md blockquote { margin: 0 0 0.75rem; }
 .uac-md ul, .uac-md ol { padding-left: 1.35rem; }
+.uac-md ul { list-style: disc outside; }
+.uac-md ol { list-style: decimal outside; }
+.uac-md li::marker { color: var(--uac-muted); }
 .uac-md li + li { margin-top: 0.25rem; }
 .uac-md .uac-md__heading { margin: 1rem 0 0.5rem; font-size: 1.02em; font-weight: 650; }
 .uac-md a { color: var(--uac-accent); text-underline-offset: 2px; }
