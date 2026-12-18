@@ -57,3 +57,37 @@ describe('WebGPU → CPU fallback is shared by the task engines that use the GPU
         expect(fake.module.pipeline).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('phones and a CPU retry that fails too', () => {
+    const phone = (extra = {}) => detector({ ...gpuProfile, gpuMemoryBandwidthGBs: 500, browser: { name: 'chrome', os: 'android', mobile: true, crossOriginIsolated: true, memoryReported: true }, ...extra }) as any;
+
+    it('runs GPU-preferring task models on the CPU on a phone, unless WebGPU is asked for', async () => {
+        const fake = fakeTransformers();
+        const engine: any = createTaskEngine('image-upscale', { model: 'swin2sr-realworld-x4', transformers: fake.module, capabilitiesDetector: phone() });
+        await engine.initialize({ dryRun: true });
+        expect(engine.getResolvedConfig().device).toBe('wasm');
+        expect(engine.getResolvedConfig().routing.reasons.join(' ')).toMatch(/Phone: runs on the CPU/);
+
+        const forced: any = createTaskEngine('image-upscale', { model: 'swin2sr-realworld-x4', transformers: fake.module, capabilitiesDetector: phone(), device: 'webgpu' });
+        await forced.initialize({ dryRun: true });
+        expect(forced.getResolvedConfig().device).toBe('webgpu');
+    });
+
+    it('keeps both reasons when the model fails on WebGPU and again on the CPU', async () => {
+        const fake = fakeTransformers();
+        const gpuError = 'failed to call OrtRun(). ERROR_CODE: 1, ERROR_MESSAGE: No cached or pending pipeline for deferred dispatch: Conv2dMM';
+        fake.responses['automatic-speech-recognition'] = () => { throw new Error(gpuError); };
+        const engine: any = createTaskEngine('speech-to-text', { model: 'whisper-small', transformers: fake.module, capabilitiesDetector: gpu() });
+        await engine.initialize();
+        expect(engine.getResolvedConfig().device).toBe('webgpu');
+        await expect(engine.transcribe(new Float32Array(16000))).rejects.toThrow(/^WebGPU failed \(failed to call OrtRun.*and running on the CPU \(WASM\) failed too \(failed to call OrtRun.*Reload the page/);
+    });
+
+    it('keeps both reasons when loading fails on WebGPU and again on the CPU', async () => {
+        const fake = fakeTransformers();
+        fake.module.pipeline.mockImplementationOnce(async () => { throw new Error('WebGPU adapter lost'); });
+        fake.module.pipeline.mockImplementationOnce(async () => { throw new Error('wasm out of memory'); });
+        const engine: any = createTaskEngine('image-upscale', { transformers: fake.module, capabilitiesDetector: gpu() });
+        await expect(engine.initialize()).rejects.toThrow('WebGPU failed (WebGPU adapter lost) and running on the CPU (WASM) failed too (wasm out of memory)');
+    });
+});

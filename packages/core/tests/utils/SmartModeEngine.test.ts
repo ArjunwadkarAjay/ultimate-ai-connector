@@ -10,6 +10,8 @@ import {
     GenerateResponse,
     ModelCatalog,
     ResolvedWebGPUModel,
+    GpuResetError,
+    isGpuFailure,
 } from '../../src/index.js';
 import { SmartEngineOptions, SmartModeEngine } from '../../src/utils/SmartModeEngine.js';
 
@@ -849,5 +851,72 @@ describe('on-device context size and KV cache', () => {
         await engine.initialize({ contextWindow: 1024, kvCacheDtype: 'q4_0' });
         expect(engine.getResolvedConfig()!.maxContextWindow).toBe(1024);
         expect(engine.getSource()).toMatchObject({ kind: 'device', contextWindow: 1024, kvCacheDtype: 'q4_0' });
+    });
+});
+
+describe('the GPU is lost while the text model runs', () => {
+    const lost = () => new Error("Failed to execute 'mapAsync' on 'GPUBuffer': A valid external Instance reference no longer exists.");
+
+    it('recognises GPU losses and leaves other errors alone', () => {
+        expect(isGpuFailure(lost())).toBe(true);
+        expect(isGpuFailure(new Error('GPUDevice was lost: unknown'))).toBe(true);
+        expect(isGpuFailure(new Error('failed to call OrtRun(). No cached or pending pipeline for deferred dispatch'))).toBe(true);
+        expect(isGpuFailure(new Error('Prompt tokens exceed context window size'))).toBe(false);
+        expect(isGpuFailure('network error')).toBe(false);
+    });
+
+    it('loads the model again and answers, then moves to the CPU after a second loss', async () => {
+        const { engine, engines } = harness({ profile: gpu8, streaming: false });
+        await engine.initialize();
+        expect(engine.getResolvedConfig()!.engine).toBe('webgpu');
+        engines[0].generate.mockRejectedValueOnce(lost());
+        expect((await engine.generate('hi')).content).toBe('echo:hi');
+        expect(engines).toHaveLength(2);
+        expect(engines[0].dispose).toHaveBeenCalled();
+        expect(engine.getResolvedConfig()).toMatchObject({ engine: 'webgpu' });
+        expect(engine.getResolvedConfig()!.warnings.join(' ')).toMatch(/The GPU was reset .*loaded again/);
+
+        engines[1].generate.mockRejectedValueOnce(lost());
+        expect((await engine.generate('again')).content).toBe('echo:again');
+        expect(engine.getResolvedConfig()!.engine).toBe('wasm');
+        expect(engine.getResolvedConfig()!.warnings.join(' ')).toMatch(/using the CPU \(WASM\) from now on/);
+        // It stays on the CPU, also after loading again.
+        await engine.use({ kind: 'device' });
+        expect(engine.getResolvedConfig()!.engine).toBe('wasm');
+    });
+
+    it('a stream retries when nothing was shown yet, and says to send again when the reply was cut off', async () => {
+        const { engine, engines } = harness({ profile: gpu8 });
+        await engine.initialize();
+        (engines[0] as any).generateStream = async function* () { throw lost(); };
+        const chunks: string[] = [];
+        for await (const chunk of engine.generateStream('hi')) chunks.push(chunk);
+        expect(chunks).toEqual(['a', 'hi']);
+        expect(engines).toHaveLength(2);
+
+        (engines[1] as any).generateStream = async function* () { yield 'par'; throw lost(); };
+        const partial: string[] = [];
+        await expect((async () => { for await (const chunk of engine.generateStream('x')) partial.push(chunk); })()).rejects.toBeInstanceOf(GpuResetError);
+        expect(partial).toEqual(['par']);
+        expect(engine.getResolvedConfig()!.engine).toBe('wasm');
+        expect(engine.getState().status).toBe('ready');
+    });
+
+    it('passes other errors, cancelled requests and CPU engines through untouched', async () => {
+        const { engine, engines } = harness({ profile: gpu8, streaming: false });
+        await engine.initialize();
+        engines[0].generate.mockRejectedValueOnce(new Error('Prompt tokens exceed context window size'));
+        await expect(engine.generate('x')).rejects.toThrow('context window');
+        const controller = new AbortController();
+        controller.abort();
+        engines[0].generate.mockRejectedValueOnce(lost());
+        await expect(engine.generate('x', { signal: controller.signal })).rejects.toThrow('mapAsync');
+        expect(engines).toHaveLength(1);
+
+        const cpu = harness({ forceEngine: 'wasm', streaming: false });
+        await cpu.engine.initialize();
+        cpu.engines[0].generate.mockRejectedValueOnce(lost());
+        await expect(cpu.engine.generate('x')).rejects.toThrow('mapAsync');
+        expect(cpu.engines).toHaveLength(1);
     });
 });

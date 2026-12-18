@@ -23,7 +23,7 @@ import { ModelTask, TaskCatalog, validateTaskCatalog } from '../catalog/TaskCata
 import { TaskRouter, TaskSupport } from './TaskRouter.js';
 import type { UnsupportedTask } from '../catalog/TaskCatalog.js';
 import { createTaskEngine, TaskEngineMap } from '../tasks/index.js';
-import { webgpuFallbackWarning, withoutWebGPU } from './webgpuFallback.js';
+import { errorReason, GpuResetError, isGpuFailure, webgpuFallbackWarning, withoutWebGPU } from './webgpuFallback.js';
 import type { TaskEngineOptions, TaskInitializeOptions, TaskResolvedConfig } from '../tasks/TaskEngine.js';
 import type { ImageGeneratorOptions } from '../tasks/engines/ImageGenerator.js';
 import type { TransformersLoader, TransformersModule } from '../tasks/runtime.js';
@@ -244,7 +244,10 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         const platform: RuntimePlatform = this.options.platform ?? 'browser';
         const warnings: string[] = [];
         let catalog = await this.resolveCatalog(warnings);
-        const profile = applyOverrides(await this.options.capabilitiesDetector.getProfile(), this.options.profileOverrides);
+        const detectedProfile = applyOverrides(await this.options.capabilitiesDetector.getProfile(), this.options.profileOverrides);
+        // After the GPU was lost twice, plan as for a device without WebGPU (the CPU).
+        const profile = this.gpuDisabled ? withoutWebGPU(detectedProfile) : detectedProfile;
+        if (this.gpuDisabled) warnings.push(this.gpuDisabled);
         let tierPicked = false;
         const tierModels = { ...this.options.modelUrls, ...opts.tierModels };
         if (!opts.model && Object.keys(tierModels).length > 0) {
@@ -1069,11 +1072,20 @@ export class SmartModeEngine extends AbstractInferenceEngine {
     }
 
     async generate(text: string, options: GenerateOptions = {}): Promise<GenerateResponse> {
-        const engine = await this.requireEngine();
+        let engine = await this.requireEngine();
         const track = this.trackFinish(text, options);
         this.startGenerating();
         try {
-            const response = await engine.generate(text, track.options);
+            let response: GenerateResponse;
+            try {
+                response = await engine.generate(text, track.options);
+            } catch (error) {
+                if (!this.isGpuLoss(error, options)) throw error;
+                // The GPU went away under the model: load it again (on the CPU after a second loss) and ask once more.
+                await this.recoverFromGpuLoss(error);
+                engine = await this.requireEngine();
+                response = await engine.generate(text, track.options);
+            }
             const finish = track.done(response.content, response);
             return { ...response, ...(finish.usage && !response.usage ? { usage: finish.usage } : {}) };
         } finally {
@@ -1091,13 +1103,32 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         const track = this.trackFinish(text, options);
         let reply = '';
         let completed = false;
+        let current: AbstractInferenceEngine = engine;
         this.startGenerating();
         try {
-            for await (const chunk of engine.generateStream(text, track.options)) {
-                reply += chunk;
-                yield chunk;
+            for (let attempt = 0; ; attempt++) {
+                try {
+                    if (current.generateStream) {
+                        for await (const chunk of current.generateStream(text, track.options)) {
+                            reply += chunk;
+                            yield chunk;
+                        }
+                    } else {
+                        const response = await current.generate(text, track.options);
+                        reply += response.content;
+                        yield response.content;
+                    }
+                    completed = true;
+                    break;
+                } catch (error) {
+                    if (attempt > 0 || !this.isGpuLoss(error, options)) throw error;
+                    // The GPU went away under the model: load it again (on the CPU after a second loss). Ask again only
+                    // if nothing was shown yet; a reply cut off half-way is not repeated.
+                    const cpu = await this.recoverFromGpuLoss(error);
+                    if (reply) throw new GpuResetError(errorReason(error), cpu);
+                    current = await this.requireEngine();
+                }
             }
-            completed = true;
         } finally {
             this.stopGenerating();
             // A stopped reply still used tokens: count it.
@@ -1134,6 +1165,36 @@ export class SmartModeEngine extends AbstractInferenceEngine {
     /** Tokens used by every request since the engine was created (or `resetUsage()`). Estimates where an engine reports no counts. */
     getUsage(): UsageTotals {
         return { ...this.usageTotals };
+    }
+
+    /** Times the GPU was lost under the text model, and the note kept once it is no longer used. */
+    private gpuLosses = 0;
+    private gpuDisabled: string | undefined;
+
+    /** A GPU failure under a WebGPU text model (not a cancelled request, not a cloud or CPU engine). */
+    private isGpuLoss(error: unknown, options: GenerateOptions): boolean {
+        if (options.signal?.aborted) return false;
+        return this.resolvedConfig?.engine === 'webgpu' && isGpuFailure(error);
+    }
+
+    /**
+     * Load the text model again after the GPU was lost under it. A second loss in the same session moves it
+     * to the CPU (WASM) for good, as a GPU that keeps resetting (phones) would only fail again. Returns
+     * whether the model now runs on the CPU.
+     */
+    private async recoverFromGpuLoss(error: unknown): Promise<boolean> {
+        this.gpuLosses++;
+        const reason = errorReason(error);
+        if (this.gpuLosses > 1) this.gpuDisabled = `The GPU was reset again (${reason}); using the CPU (WASM) from now on.`;
+        const note = this.gpuDisabled ?? `The GPU was reset (${reason}); the model was loaded again.`;
+        this.logger.warn(`[ultimate-ai-connector] ${note}`);
+        await this.disposeActive();
+        this.initialized = false;
+        this.resolvedConfig = null;
+        await this.initialize();
+        const config = this.resolvedConfig as ResolvedConfig | null;
+        if (config && !config.warnings.includes(note)) config.warnings.push(note);
+        return config?.engine !== 'webgpu';
     }
 
     resetUsage(): void {

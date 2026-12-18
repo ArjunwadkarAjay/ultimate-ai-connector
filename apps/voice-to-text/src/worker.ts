@@ -4,9 +4,9 @@ import { UltimateAIConnector } from '@ultimate-ai-connector/sdk';
 import { workerConsent } from '../../shared/consent';
 
 type Request =
-    | { type: 'plan'; model?: string }
+    | { type: 'plan'; model?: string; cpu?: boolean }
     | { type: 'consent-answer'; id: number; allowed: boolean }
-    | { type: 'transcribe'; model?: string; samples: Float32Array; language?: string; translate?: boolean; askDownloads?: boolean };
+    | { type: 'transcribe'; model?: string; cpu?: boolean; samples: Float32Array; language?: string; translate?: boolean; askDownloads?: boolean };
 
 const post = (message: unknown) => (self as DedicatedWorkerGlobalScope).postMessage(message);
 // Downloads are automatic unless the user turned on \"Ask before downloading models\"; then the page asks.
@@ -14,18 +14,20 @@ const consent = workerConsent(message => post(message));
 
 // One engine runs every task; this app only uses speech-to-text, so no text model is ever downloaded.
 let ai: UltimateAIConnector | null = null;
-let aiModel: string | undefined;
+let aiKey: string | undefined;
 
-async function engineFor(model: string | undefined): Promise<UltimateAIConnector> {
-    if (!ai || aiModel !== model) {
+/** `cpu` after a GPU failure: the page started this worker again and asks for the CPU (WASM). */
+async function engineFor(model: string | undefined, cpu = false): Promise<UltimateAIConnector> {
+    const key = `${model ?? 'auto'}:${cpu}`;
+    if (!ai || aiKey !== key) {
         await ai?.dispose();
         ai = new UltimateAIConnector({
             logger: false,
             onDownloadRequest: consent.onDownloadRequest,
-            tasks: { 'speech-to-text': { model } },
+            tasks: { 'speech-to-text': { model, ...(cpu ? { device: 'wasm' as const } : {}) } },
             onProgress: info => post({ type: 'progress', progress: info.progress, text: info.text }),
         });
-        aiModel = model;
+        aiKey = key;
     }
     return ai;
 }
@@ -37,7 +39,7 @@ self.onmessage = async (event: MessageEvent<Request>) => {
         return;
     }
     try {
-        const engine = await engineFor(request.model || undefined);
+        const engine = await engineFor(request.model || undefined, request.cpu);
         if (request.type === 'plan') {
             post({ type: 'plan', config: await engine.prepare('speech-to-text', { dryRun: true }) });
             return;

@@ -32,7 +32,22 @@ const alignBefore = () => { before.style.width = `${compare.clientWidth}px`; };
 after.addEventListener('load', alignBefore);
 window.addEventListener('resize', alignBefore);
 
-const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+/** The worker runs the model. After a GPU failure it is started again: a fresh worker has a fresh AI runtime. */
+let worker: Worker = createWorker();
+/** Set after a GPU failure: the next run uses the CPU (WASM). */
+let cpuOnly = false;
+/** The last upscale request, to run once more on the CPU after a GPU failure. */
+let lastRequest: { image: { data: Uint8ClampedArray; width: number; height: number }; model?: string } | null = null;
+let retried = false;
+
+function createWorker(): Worker {
+    const next = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    next.onmessage = onWorkerMessage;
+    return next;
+}
+
+/** WebGPU failed under the model (phones, half-working GPU stacks). */
+const isGpuFailure = (text: string) => /webgpu|ortrun|gpubuffer|gpudevice|mapasync|device (was |is )?lost|deferred dispatch/i.test(text);
 let source: ImageBitmap | null = null;
 let sourceUrl = '';
 let device = 'wasm';
@@ -58,7 +73,7 @@ function setStatus(text: string, kind: '' | 'error' | 'ok' | 'busy' = '') {
     status.className = kind === 'busy' ? 'muted loading' : kind || 'muted';
 }
 
-worker.onmessage = async (event: MessageEvent) => {
+async function onWorkerMessage(event: MessageEvent) {
     const message = event.data;
     if (answerConsent(worker, t, message)) return;
     if (message.type === 'plan') {
@@ -93,16 +108,28 @@ worker.onmessage = async (event: MessageEvent) => {
         runButton.disabled = false;
         setStatus(t('done'), 'ok');
     } else if (message.type === 'error') {
+        if (!message.declined && !retried && !cpuOnly && lastRequest && isGpuFailure(message.message)) {
+            // The GPU failed: start a fresh worker (a fresh AI runtime) and run once more on the CPU.
+            console.warn(`GPU failed, retrying on the CPU: ${message.message}`);
+            retried = true;
+            cpuOnly = true;
+            worker.terminate();
+            worker = createWorker();
+            requestPlan();
+            setStatus(t('working'), 'busy');
+            worker.postMessage({ type: 'upscale', model: lastRequest.model, cpu: true, image: lastRequest.image, askDownloads: askDownloads() });
+            return;
+        }
         progress.hidden = true;
         runButton.disabled = !source;
         setStatus(message.declined ? t('declined') : message.message, message.declined ? '' : 'error');
     }
-};
+}
 
 function requestPlan() {
     planConfig = null;
     renderPlan();
-    worker.postMessage({ type: 'plan', model: modelSelect.value || undefined });
+    worker.postMessage({ type: 'plan', model: modelSelect.value || undefined, cpu: cpuOnly });
 }
 
 async function load(file: File | Blob | null | undefined) {
@@ -127,7 +154,11 @@ function upscale() {
     context.drawImage(source, 0, 0, fitted.width, fitted.height);
     const pixels = context.getImageData(0, 0, fitted.width, fitted.height);
     setStatus(fitted.scaled ? t('large', { size: formatSize(fitted.width, fitted.height) }) : t('working'), 'busy');
-    worker.postMessage({ type: 'upscale', model: modelSelect.value || undefined, image: { data: pixels.data, width: pixels.width, height: pixels.height }, askDownloads: askDownloads() }, [pixels.data.buffer]);
+    const image = { data: pixels.data, width: pixels.width, height: pixels.height };
+    // Keep a copy for one CPU retry after a GPU failure (the original is handed to the worker).
+    lastRequest = cpuOnly ? null : { image: { ...image, data: new Uint8ClampedArray(image.data) }, model: modelSelect.value || undefined };
+    retried = false;
+    worker.postMessage({ type: 'upscale', model: modelSelect.value || undefined, cpu: cpuOnly, image, askDownloads: askDownloads() }, [pixels.data.buffer]);
 }
 
 drop.addEventListener('click', () => fileInput.click());

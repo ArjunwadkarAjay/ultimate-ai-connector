@@ -154,6 +154,10 @@ await ai.generate('Hi');   // getResolvedConfig().warnings says which one is use
 
 `'device'` means the normal device-routed model. See [Local agents](./agents.md).
 
+### When the GPU goes away
+
+On the device, a WebGPU model that fails to load is loaded on the CPU (WASM) instead. If the browser loses the GPU while the model is answering (common on phones when the tab goes to the background, or when memory runs low), the engine loads the model again and asks once more; after a second loss in the same session it moves to the CPU for good. A reply that was already streaming when the GPU went away is not repeated: the stream ends with a `GpuResetError` ("send the message again"), and the model is ready again. `getResolvedConfig().warnings` records each reset.
+
 ## Switching source at runtime
 
 `use(source)` moves text generation to another source on the **same engine**: no new object, no re-wiring. Task models (speech, images…) stay loaded.

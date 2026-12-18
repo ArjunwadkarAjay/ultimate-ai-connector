@@ -135,6 +135,8 @@ Measured in Chromium on a 4-core CPU without a GPU (see [Benchmarks](./benchmark
 ## How the device and precision are chosen
 
 - **Browser**: heavy models (Whisper small, SmolVLM, Janus) use WebGPU when it is available. Light ones (embeddings, detection) stay on WASM, which starts faster. GPUs without `shader-f16` get fp32 / q4 builds.
+- **Phones**: these models run on the CPU (WASM) even when the phone has WebGPU, because ONNX Runtime's WebGPU backend is not reliable on phone GPUs yet (kernels fail to build, the GPU is lost when the tab goes to the background). Pass `device: 'webgpu'` in the task's options to try the GPU anyway. Image generation still needs WebGPU.
+- **WebGPU fails**: when a model fails on WebGPU, while loading or while running, the engine loads it on the CPU and runs it again; `getTaskConfig(task).warnings` says so. If the CPU run fails too, the error gives both reasons. ONNX Runtime is shared by every model in a page or worker, so after such a failure a fresh worker (or page) starts it clean: the example apps start their worker again and retry on the CPU by themselves.
 - **Node**: CPU (`onnxruntime-node`) at q8.
 - A task model may use 60% of usable memory by default (`memoryShare`), leaving room for your app and an LLM. Free browser storage and the per-tab memory limit are checked too.
 - If the tier's model doesn't fit, the next lower tier's model is tried, then the task's smaller models.
