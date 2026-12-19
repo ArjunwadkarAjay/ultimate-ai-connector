@@ -55,7 +55,7 @@
     "dependencies": {
         "@ultimate-ai-connector/core": "workspace:^",
         "@mlc-ai/web-llm": "^0.2.80",
-        "@wllama/wllama": "2.3.7",
+        "@wllama/wllama": "4.0.0",
         "@huggingface/transformers": "^4.3.2"
     },
     "sideEffects": [
