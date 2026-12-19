@@ -7,7 +7,7 @@ export { ApiKeyForm, type ApiKeyFormProps } from './components/ApiKeyForm.js';
 export { AccountSwitcher, type AccountSwitcherProps } from './components/AccountSwitcher.js';
 export { AgentConnect, type AgentConnectProps } from './components/AgentConnect.js';
 export { SourcePicker, type SourcePickerProps } from './components/SourcePicker.js';
-export { SignInPanel, type SignInPanelProps } from './components/SignInPanel.js';
+export { SignInPanel, describeLoadError, type SignInPanelProps } from './components/SignInPanel.js';
 export { ChatWindow, type ChatWindowProps } from './components/ChatWindow.js';
 export { labelsFor, LOCALES, type Locale } from './translations.js';
 export { Loader, type LoaderProps } from './components/Loader.js';

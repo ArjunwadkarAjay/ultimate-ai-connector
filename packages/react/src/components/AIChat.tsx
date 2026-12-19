@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLabels } from '../context.js';
 import { useAIState } from '../hooks.js';
 import { AISettingsPanel } from './AISettingsPanel.js';
@@ -33,16 +33,31 @@ export function AIChat({ className, signIn, chat, settings = true, privacyNotice
     const state = useAIState();
     const [choosing, setChoosing] = useState(false);
     const [showSettings, setShowSettings] = useState(false);
-    const ready = state.status === 'ready' || state.status === 'needs-consent' && Boolean(state.config);
+    // Once the chat has been shown it stays: picking another model in the chat leaves the engine idle until
+    // the next message, and a reload shows its progress in the chat's status pill. Unmounting the chat
+    // there would drop the conversation and look like a sign-out.
+    const [connected, setConnected] = useState(false);
+    useEffect(() => {
+        if (state.status === 'ready') setConnected(true);
+        else if (state.status === 'needs-sign-in') setConnected(false);
+    }, [state.status]);
+    const ready = state.status === 'ready' || state.status === 'needs-consent' && Boolean(state.config)
+        || connected && state.status !== 'needs-sign-in';
 
     let body: ReactNode;
-    if (state.status === 'loading' || state.status === 'needs-consent') {
-        body = <Loader block size="lg" label={state.status === 'needs-consent' ? labels['needs-consent'] : state.progress?.text ?? labels.loading} progress={state.status === 'loading' ? state.progress?.progress : undefined} />;
-    } else if (!ready || choosing) {
+    if (choosing) {
         body = (
             <div className="uac-aichat__signin">
-                {choosing ? <button type="button" className="uac-signin__back uac-aichat__cancel" onClick={() => setChoosing(false)}>← {labels.back}</button> : null}
+                <button type="button" className="uac-signin__back uac-aichat__cancel" onClick={() => setChoosing(false)}>← {labels.back}</button>
                 <SignInPanel {...signIn} onConnected={() => setChoosing(false)} />
+            </div>
+        );
+    } else if (!ready && (state.status === 'loading' || state.status === 'needs-consent')) {
+        body = <Loader block size="lg" label={state.status === 'needs-consent' ? labels['needs-consent'] : state.progress?.text ?? labels.loading} progress={state.status === 'loading' ? state.progress?.progress : undefined} />;
+    } else if (!ready) {
+        body = (
+            <div className="uac-aichat__signin">
+                <SignInPanel {...signIn} />
             </div>
         );
     } else {
