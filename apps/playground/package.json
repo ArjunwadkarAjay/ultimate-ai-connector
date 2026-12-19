@@ -18,7 +18,7 @@
         "@radix-ui/react-slot": "^1.2.4",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
-        "framer-motion": "^12.34.4",
+        "framer-motion": "^15.0.3",
         "lucide-react": "^1.88.0",
         "marked": "^18.4.0",
         "pdfjs-dist": "^6.5.438",
