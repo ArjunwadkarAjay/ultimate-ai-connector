@@ -153,6 +153,15 @@ describe('NodeNativeEngine initialization', () => {
         expect(llama.state.contextOptions.flashAttention).toBe(false);
     });
 
+    it('sets the KV cache precision when asked, and leaves llama.cpp\'s default otherwise', async () => {
+        const engine = new NodeNativeEngine();
+        await engine.initialize({ modelUrl: modelPath, kvCacheDtype: 'q8_0' });
+        expect(llama.state.contextOptions).toMatchObject({ experimentalKvCacheKeyType: 'Q8_0', experimentalKvCacheValueType: 'Q8_0' });
+        const plain = new NodeNativeEngine();
+        await plain.initialize({ modelUrl: modelPath });
+        expect(llama.state.contextOptions).not.toHaveProperty('experimentalKvCacheKeyType');
+    });
+
     it('wraps load errors and cleans up', async () => {
         llama.state.failLoad = true;
         const engine = new NodeNativeEngine();

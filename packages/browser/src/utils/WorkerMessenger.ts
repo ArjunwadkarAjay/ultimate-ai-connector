@@ -12,6 +12,7 @@ export class WorkerMessenger {
         resolveToken: ((value: string | null) => void) | null;
         streamEnded: boolean;
         streamError: any;
+        finish?: any;
     }>();
 
     constructor(worker: Worker) {
@@ -71,12 +72,15 @@ export class WorkerMessenger {
             resolveToken: null as ((value: string | null) => void) | null,
             streamEnded: false,
             streamError: null as any,
+            finish: undefined as any,
         };
 
         this.activeStreams.set(streamId, streamState);
 
         try {
-            const { signal, ...clonableOptions } = options;
+            const { signal, onFinish, ...rest } = options;
+            // Functions cannot cross to a worker (postMessage clones the payload).
+            const clonableOptions = Object.fromEntries(Object.entries(rest).filter(([, value]) => typeof value !== 'function'));
 
             if (signal) {
                 if (signal.aborted) {
@@ -119,6 +123,8 @@ export class WorkerMessenger {
             if (streamState.streamError) {
                 throw streamState.streamError;
             }
+            // The worker's token counts, when it has them (WebLLM does).
+            if (streamState.finish && typeof onFinish === 'function') onFinish(streamState.finish);
         } finally {
             this.activeStreams.delete(streamId);
         }
@@ -177,6 +183,7 @@ export class WorkerMessenger {
                 }
             } else if (type === 'STREAM_END') {
                 stream.streamEnded = true;
+                stream.finish = payload?.finish;
                 if (stream.resolveToken) {
                     stream.resolveToken(null);
                     stream.resolveToken = null;

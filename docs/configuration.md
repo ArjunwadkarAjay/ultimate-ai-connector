@@ -44,6 +44,13 @@ const engine = new BrowserEngine({
   /** Quiet routing logs */
   logger: false,
 
+  /** wllama (WASM) / llama.cpp (Node): context size and KV cache precision */
+  contextWindow: 8192,
+  kvCacheDtype: 'q8_0',
+
+  /** WebLLM (WebGPU): KV cache size; its precision comes with the model build (see Cloud options, usage and context) */
+  webllmKvCache: { contextWindow: 8192 },
+
   /** Optional: credentials for HttpApiEngine cloud usage (modelName is required) */
   apiConfig: {
     provider: 'openai',
@@ -107,7 +114,9 @@ const { content } = await ai.generate('Hello!');
 | `openai-compatible` (alias `custom`) | Any OpenAI-compatible server: OpenRouter, Groq, Together, vLLM, Ollama, LM Studio, llama.cpp server, gateways | **required** | optional (local servers need none) |
 | `anthropic-compatible` | Any server speaking the Anthropic Messages API | **required** | as the server needs |
 
-There are no default model names: providers retire them often, so `modelName` is always yours to choose. Add `headers` for gateways that need extra headers (for example OpenRouter's `HTTP-Referer`).
+There are no default model names: providers retire them often, so `modelName` is always yours to choose. `ai.listModels()` lists the models a key may use (`listApiModels(apiConfig)` before connecting). Add `headers` for gateways that need extra headers (for example OpenRouter's `HTTP-Referer`).
+
+**Effort, speed, structured output and usage:** every request can set `effort`, `speed`, `jsonSchema`, `userId` and `extraBody`, which map to each provider's own fields, and every reply reports `usage` (cached tokens included) and `stopReason`. See [Cloud options, usage and context](./cloud-options.md).
 
 **Errors:** failed requests throw `ApiRequestError`, with `status` (the HTTP status) and, for rate limits, `retryAfterSeconds` from the provider's `Retry-After` header. A rejected key (401), a key without access (403) and a rate limit (429) come with a plain hint for the user. Errors a provider sends after the stream has started (Anthropic `overloaded_error`, OpenRouter error chunks) are raised too. An Anthropic refusal (`stop_reason: "refusal"`) is an error, not an empty reply.
 
@@ -144,6 +153,10 @@ await ai.generate('Hi');   // getResolvedConfig().warnings says which one is use
 ```
 
 `'device'` means the normal device-routed model. See [Local agents](./agents.md).
+
+### When the GPU goes away
+
+On the device, a WebGPU model that fails to load is loaded on the CPU (WASM) instead. If the browser loses the GPU while the model is answering (common on phones when the tab goes to the background, or when memory runs low), the engine loads the model again and asks once more; after a second loss in the same session it moves to the CPU for good. A reply that was already streaming when the GPU went away is not repeated: the stream ends with a `GpuResetError` ("send the message again"), and the model is ready again. `getResolvedConfig().warnings` records each reset.
 
 ## Switching source at runtime
 

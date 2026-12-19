@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Hint } from '@/prefs';
 import { useT } from '@/prefsContext';
-import { allowsStorage, Loader } from '@ultimate-ai-connector/react';
+import { AIProvider, allowsStorage, ChatControls, Loader, type ChatSettings } from '@ultimate-ai-connector/react';
 import { clearChats, deleteChat, getChat, listChats, newChatId, saveChat, titleOf, type SavedChat, type StoredMessage } from '@/lib/chatStore';
 
 interface ChatAppProps {
@@ -31,13 +31,16 @@ interface ChatAppProps {
     onGenerated?: () => void;
     /** Shown on the empty screen while nothing is connected (a sign-in panel). */
     signIn?: React.ReactNode;
+    /** Effort and speed, shared with the sidebar; the controls under the input change them. */
+    chatSettings?: ChatSettings;
+    onChatSettings?: (next: ChatSettings) => void;
 }
 
 const EMPTY_KEY: Record<string, string> = { device: 'device', 'http-api': 'http', account: 'account', acp: 'acp' };
 const EMPTY_ICON: Record<string, typeof Cpu> = { device: Cpu, 'http-api': KeyRound, account: UserRound, acp: Laptop };
 
 export function ChatApp({
-    engine, chatMessages, setChatMessages, generationOptions, connectionType, modelName, onGenerated, signIn
+    engine, chatMessages, setChatMessages, generationOptions, connectionType, modelName, onGenerated, signIn, chatSettings, onChatSettings
 }: ChatAppProps) {
     const t = useT();
     const [chatId, setChatId] = useState<string>(() => newChatId());
@@ -438,6 +441,12 @@ export function ChatApp({
                         <ArrowUp size={18} />
                     </Button>
                 </div>
+                {/* Model, effort, speed and context, as chat apps show them (from @ultimate-ai-connector/react). */}
+                {engine && onChatSettings ? (
+                    <AIProvider engine={engine} consent={false}>
+                        <ChatControls className="px-2 pt-2" value={chatSettings ?? {}} onChange={onChatSettings} />
+                    </AIProvider>
+                ) : null}
                 <p className="mt-1.5 text-center text-[11px] text-muted-foreground">{t('composerHint')}</p>
             </div>
         </div>

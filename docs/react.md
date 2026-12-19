@@ -60,7 +60,9 @@ export function App() {
 | `<AgentConnect>` | `bridgeUrl`, `origin` (shown in the `npx` command), `command` (replace the shown command), `onConnected(agent)` |
 | `<ModelStatus>` | `details` |
 | `<DownloadConsent>` | `inline` |
-| `<ChatWindow>` | `systemPrompt`, `downloadPolicy` (default `'ask'`), `renderContent` (Markdown), `header`, `placeholder`, `onReply` |
+| `<ApiKeyForm>` (models) | `suggestModels` (default on): once a key is entered, the model field suggests the provider's models |
+| `<ChatWindow>` | `systemPrompt`, `downloadPolicy` (default `'ask'`), `markdown` (replies as Markdown, default on), `renderContent` (your own renderer), `empty` (`{ title, body, suggestions }` for the empty chat), `header`, `placeholder`, `onReply`, `controls` (the chat controls under the input; `false` hides them), `defaultSettings` (`{ effort, speed, temperature, maxTokens }`) |
+| `<ChatControls>` | `value` / `onChange` (`{ effort, speed, temperature, maxTokens }`), `model`, `reasoning`, `options`, `agentSettings`, `usage` (show or hide each part), `labels` |
 | `<AIChat>` | `signIn` (props for the sign-in page), `chat` (props for the chat), `settings` (default on), `privacyNotice`, `header` |
 | `<SignInPanel>` | `logo`, `title`, `subtitle`, `kinds`, `accountProviders`, `keyForm`, `onConnected(kind)`, `footer` |
 | `<AISettingsPanel>` | `sections` (`model`, `reply`, `advanced`), `applyButton` |
@@ -80,6 +82,9 @@ const accounts = useAccounts('openrouter'); // { accounts, signIn, addAccount, s
 const { sources, refresh } = useSources();  // device model + download size, browser AI, bridge agents, saved accounts
 const { status } = useLocalBridge({ pairingCode });
 const { settings, set, reset, generateOptions, applyModel } = useAISettings(); // every engine option, see below
+const models = useModels();                 // { models, current, select(id), loading, error, refresh }
+const agent = useAgentSettings();           // a local agent's own settings: { options, set(id, value) }
+const usage = useUsage();                   // { totals, lastTurn, usedTokens, contextWindow, fraction }
 ```
 
 ### Every engine option: `useAISettings()`
@@ -95,6 +100,7 @@ One settings object per engine, shared by every component on it: `useChat` and `
 | `maxTokens` | `1024` (`0` = no limit) | next request |
 | `presencePenalty`, `frequencyPenalty`, `repeatPenalty` | `0`, `0`, `1.1` | next request |
 | `seed`, `stop` | `null`, `[]` | next request |
+| `effort`, `speed` | `null` (provider default), `'standard'` | next request, API keys and accounts ([Cloud options](./cloud-options.md)) |
 
 ```tsx
 const { settings, set } = useAISettings();
@@ -115,6 +121,28 @@ Settings are kept in the browser only when the user allowed "preferences" (see b
 | `account`, `accountId` | who is signed in (account source) |
 | `generating` | a request is running |
 | `tasks` | per task (`speech-to-text`, …): `{ status, progress, error }` |
+| `usage` | every request added up: `requests`, `inputTokens`, `outputTokens`, `cachedInputTokens`, `cacheWriteTokens` |
+| `lastTurn` | how the last request finished: `stopReason`, `usage`, `context: { usedTokens, contextWindow }` |
+
+## Chat controls
+
+`<ChatWindow>` looks and works like a chat app: replies in Markdown (bold, lists, code blocks with a Copy button, links that open only http(s) and mailto, never raw HTML) next to an avatar, your messages in bubbles, a Copy button on each reply, typing dots while a reply starts, a rounded input that grows as you type with a round send button (a stop button while a reply streams), "New chat" in the header, and a welcome with suggested prompts on an empty chat.
+
+Under its input it shows what chat apps show next to theirs. Each control appears only where the current source supports it:
+
+- **Model:** the key's or account's models from the provider, the agent's model setting, or, on the device, **Auto (best for this device)** and the catalog. Auto shows the model it picked. Picking one switches the source to it.
+- **Effort** and **Fast:** for keys and accounts. They go with each request as `effort` and `speed` ([Cloud options](./cloud-options.md)).
+- **The agent's settings:** a local agent's own modes and reasoning levels.
+- **Options:** a small panel with **Creativity** (temperature) and **Reply length** (short, medium, long or no limit) for every source. On the device it also sets the model's **Context size** (up to what the model takes) and **KV cache** (`f16`, `q8_0` or `q4_0`; on WebGPU the model build sets it). Those two apply when the model loads again, on the next message: `ai.use({ kind: 'device', contextWindow, kvCacheDtype })` does the same from code.
+- **Context:** how full the model's context is after the last reply, with the session's token totals in its tooltip ("estimated" for on-device engines, which report no counts).
+
+`<ChatWindow>` keeps effort, speed, creativity and reply length in the engine's shared settings (`useAISettings`), so its controls and `<AISettingsPanel>` always show the same values, and every chat on the engine uses them. The controls' texts follow `<AIProvider locale>`. To keep them per chat instead, drive `<ChatControls>` yourself:
+
+```tsx
+const [settings, setSettings] = useState<ChatSettings>({ effort: 'medium' });
+const chat = useChat({ generateOptions: settings });
+<ChatControls value={settings} onChange={setSettings} usage={false} />
+```
 
 ## Downloads
 

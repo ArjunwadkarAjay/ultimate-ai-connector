@@ -1,7 +1,8 @@
-import type { ApiProvider, Engine, InitializeProgress, ResolvedConfig } from '../engine.js';
+import type { ApiProvider, Engine, FinishInfo, InitializeProgress, ResolvedConfig } from '../engine.js';
 import type { AccountInfo } from '../account/types.js';
 import type { SavedAccount } from '../account/AccountManager.js';
 import type { ModelTask } from '../catalog/TaskCatalog.js';
+import type { UsageTotals } from './conversation.js';
 
 /**
  * Where text generation runs, in the words of the user's choice. Pass one to `ai.use(source)` to
@@ -9,7 +10,15 @@ import type { ModelTask } from '../catalog/TaskCatalog.js';
  */
 export type AISource =
     /** A model on this device, picked for it (or `model` / `family`). Downloaded once, then offline. */
-    | { kind: 'device'; model?: string; family?: string }
+    | {
+        kind: 'device'; model?: string; family?: string;
+        /** Context size in tokens (wllama, llama.cpp). Above the device tier's default it uses more memory. */
+        contextWindow?: number;
+        /** KV cache precision (wllama, llama.cpp): smaller saves memory. */
+        kvCacheDtype?: 'f16' | 'q8_0' | 'q4_0';
+        /** WebLLM (WebGPU) KV cache size. */
+        webllmKvCache?: import('../engine.js').WebLLMKvCacheOptions;
+    }
     /** The AI built into the browser (Chrome / Edge on-device model). Nothing to download. */
     | { kind: 'browser' }
     /** The user's own API key ("bring your own key"). */
@@ -83,6 +92,10 @@ export interface AIState {
     generating: boolean;
     /** Speech, vision and image task models. */
     tasks: Partial<Record<ModelTask, TaskState>>;
+    /** Tokens used by every request so far (`getUsage()`), estimates where an engine reports none. */
+    usage?: UsageTotals;
+    /** How the last request finished: stop reason, tokens, how full the context is. */
+    lastTurn?: FinishInfo;
 }
 
 /** What `ai.detectSources()` found on this device and computer. Nothing is downloaded. */

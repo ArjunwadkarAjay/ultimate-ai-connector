@@ -1,6 +1,9 @@
 import { AbstractInferenceEngine, GenerateOptions, GenerateResponse, Engine, InitializeOptions, ResolvedWebGPUModel } from '@ultimate-ai-connector/core';
-import { DEFAULT_WEBLLM_MODEL_ID } from '@ultimate-ai-connector/core';
+import { DEFAULT_WEBLLM_MODEL_ID, webllmChatOptions } from '@ultimate-ai-connector/core';
 import { WorkerMessenger } from '../utils/WorkerMessenger.js';
+
+/** How long dispose() waits for the worker to unload the model before terminating it. */
+const DISPOSE_TIMEOUT_MS = 3000;
 
 export class WebGPUEngine extends AbstractInferenceEngine {
     private messenger: WorkerMessenger | null = null;
@@ -35,6 +38,7 @@ export class WebGPUEngine extends AbstractInferenceEngine {
                 webgpuMemoryBudgetGB: options?.webgpuMemoryBudgetGB,
                 webgpuFeatures: options?.webgpuFeatures,
                 webgpuBufferSizeBytes: options?.webgpuBufferSizeBytes,
+                chatOptions: webllmChatOptions(options?.webllmKvCache),
                 options: {}
             }, options?.onProgress);
 
@@ -138,9 +142,13 @@ export class WebGPUEngine extends AbstractInferenceEngine {
     async dispose(): Promise<void> {
         if (this.messenger) {
             try {
-                await this.messenger.sendRequest('DISPOSE', {});
-            } catch (e) {
-                // Ignore timeout on dispose
+                // A worker whose GPU was lost can hang while unloading: give it a few seconds, then stop it anyway.
+                await Promise.race([
+                    this.messenger.sendRequest('DISPOSE', {}),
+                    new Promise(resolve => setTimeout(resolve, DISPOSE_TIMEOUT_MS)),
+                ]);
+            } catch {
+                // The worker could not unload cleanly; terminating it frees the GPU memory.
             }
             this.messenger.terminate();
             this.messenger = null;

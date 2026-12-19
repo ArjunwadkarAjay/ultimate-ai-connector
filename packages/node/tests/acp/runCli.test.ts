@@ -24,6 +24,9 @@ function fakeEngines() {
             getAccount: () => ({ email: 'u@example.com' }),
             signIn: vi.fn(async () => ({ email: 'u@example.com' })),
             signOut: vi.fn(async () => undefined),
+            use: vi.fn(async () => undefined),
+            listModels: vi.fn(async () => [{ id: 'gpt-x', name: 'GPT X' }, { id: 'gpt-y', name: 'GPT Y' }]),
+            getContextWindow: () => undefined,
         };
         made.push({ options, engine });
         return engine as unknown as NodeEngine;
@@ -120,5 +123,20 @@ describe('runAgentCli', () => {
         stderr.mockRestore();
         expect(engines.made[0].engine.signIn).toHaveBeenCalled();
         expect(serve).not.toHaveBeenCalled();
+    });
+
+    it('lists the key\'s models, switches model in place, and takes cloud defaults from flags', async () => {
+        const engines = fakeEngines();
+        let offered: any[] = [];
+        const { made } = await runWith(['--byok', 'openai', '--model', 'gpt-x', '--effort', 'low', '--speed', 'fast'], async ctx => {
+            const created = await ctx.request(acp.methods.agent.session.new, { cwd: '/work', mcpServers: [] });
+            offered = created.configOptions;
+            await ctx.request(acp.methods.agent.session.setConfigOption, { sessionId: created.sessionId, configId: 'model', value: 'gpt-y' });
+        }, engines, { OPENAI_API_KEY: 'sk' });
+        expect(made).toHaveLength(1);
+        expect(offered.find(option => option.id === 'model').options.map((o: any) => o.value)).toEqual(['gpt-x', 'gpt-y']);
+        expect(offered.find(option => option.id === 'effort').currentValue).toBe('low');
+        expect(offered.find(option => option.id === 'speed').currentValue).toBe('fast');
+        expect(made[0].engine.use).toHaveBeenCalledWith({ kind: 'key', provider: 'openai', model: 'gpt-y' }, { load: false });
     });
 });

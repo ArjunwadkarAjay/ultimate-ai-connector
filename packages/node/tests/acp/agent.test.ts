@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as acp from '@agentclientprotocol/sdk';
-import { createConnectorAgent, promptText, AgentEngine } from '../../src/acp/ConnectorAcpAgent.js';
+import { connectorConfigOptions, createConnectorAgent, promptText, AgentEngine } from '../../src/acp/ConnectorAcpAgent.js';
 
 function fakeEngine(overrides: Partial<AgentEngine> = {}) {
     const calls: Array<{ text: string; messages: unknown[]; system?: string }> = [];
@@ -169,5 +169,62 @@ describe('ultimate-ai-connector as an ACP agent', () => {
     it('asks a question about a shared file when no text is given', async () => {
         expect(await promptText([{ type: 'resource_link', uri: 'file:///a.txt' }, { type: 'unknown' }], fakeEngine().engine)).toBe('Referenced file: file:///a.txt\n\nDescribe what was shared.');
         expect(await promptText([{ type: 'text', text: 'plain' }], fakeEngine().engine)).toBe('plain');
+    });
+});
+
+describe('cloud settings and context over ACP', () => {
+    it('offers the provider\'s models, reasoning effort and speed for a key, and passes them on', async () => {
+        const { engine } = fakeEngine();
+        const optionsSeen: any[] = [];
+        const wrapped: AgentEngine = {
+            ...engine,
+            getContextWindow: () => 1000,
+            async *generateStream(text, options) {
+                optionsSeen.push(options);
+                yield* engine.generateStream(text, options);
+                options?.onFinish?.({ stopReason: 'end', usage: { inputTokens: 40, outputTokens: 2 } });
+            },
+        };
+        const configOptions = connectorConfigOptions({ model: 'gpt-a', effort: 'high' }, { cloud: true, models: [{ id: 'gpt-b', name: 'GPT B' }] });
+        expect(configOptions.map(option => option.id)).toEqual(['model', 'effort', 'speed', 'response-length', 'creativity']);
+        expect(configOptions[0].options.map(option => option.value)).toEqual(['gpt-a', 'gpt-b']);
+        expect(configOptions[1]).toMatchObject({ category: 'thought_level', currentValue: 'high' });
+
+        const { updates } = await talk(wrapped, async ctx => {
+            const session = await ctx.buildSession('/work').start();
+            await ctx.request(acp.methods.agent.session.setConfigOption, { sessionId: session.sessionId, configId: 'speed', value: 'fast' });
+            const done = session.prompt('hi');
+            await session.readText();
+            await done;
+            await ctx.request(acp.methods.agent.session.setConfigOption, { sessionId: session.sessionId, configId: 'effort', value: 'auto' });
+            const again = session.prompt('more');
+            await session.readText();
+            await again;
+        }, { configOptions });
+        expect(optionsSeen[0]).toMatchObject({ effort: 'high', speed: 'fast' });
+        expect(optionsSeen[1]).not.toHaveProperty('effort');
+        expect(updates.filter(update => update.sessionUpdate === 'usage_update')).toContainEqual(expect.objectContaining({ used: 42, size: 1000 }));
+    });
+
+    it('without a model list, offers the configured model, and an unknown effort becomes the default', () => {
+        const options = connectorConfigOptions({ model: 'claude-x', effort: 'ultra' }, { cloud: true });
+        expect(options[0].options).toEqual([{ value: 'claude-x', name: 'claude-x (configured)' }]);
+        expect(options[1].currentValue).toBe('auto');
+        expect(connectorConfigOptions({}, { cloud: true }).map(option => option.id)).toEqual(['effort', 'speed', 'response-length', 'creativity']);
+    });
+
+    it('drops the oldest turns of a session when the next would not fit the context window', async () => {
+        const { engine, calls } = fakeEngine();
+        const small: AgentEngine = { ...engine, getContextWindow: () => 1060 };
+        await talk(small, async ctx => {
+            const session = await ctx.buildSession('/work').start();
+            for (const text of ['one', 'two', 'x'.repeat(40)]) {
+                const done = session.prompt(text);
+                await session.readText();
+                await done;
+            }
+        });
+        // 1024 tokens stay free for the reply: the third turn only fits without the first.
+        expect(calls[2].messages.map((m: any) => m.content)).toEqual(['two', 'Hello there']);
     });
 });

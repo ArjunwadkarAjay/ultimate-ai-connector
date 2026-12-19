@@ -103,6 +103,18 @@ import { handleSignInCallback } from '@ultimate-ai-connector/sdk';
 if (!handleSignInCallback()) renderApp();
 ```
 
+**Safari and Firefox** allow the window only when it opens inside the click itself, before anything is awaited. `signIn()` and `addAccount()` open it first, synchronously, and the sign-in then runs in it. If your click handler awaits something else before signing in, call `ai.prepareSignIn(provider)` first and call the function it returns if you end up not signing in:
+
+```typescript
+button.onclick = async () => {
+  const cancel = ai.prepareSignIn('openrouter');   // opens the window now, inside the click
+  if (!(await userAgreedToTerms())) return cancel();
+  await ai.signIn();                               // uses the window opened above
+};
+```
+
+`hasSavedSignIn(provider)` (from `@ultimate-ai-connector/browser`) says, without awaiting, whether a sign-in is saved on this device, so a page can show "Continue" instead of opening a window.
+
 By default the provider returns to the page that started the sign-in. Set `account.callbackUrl` to use a dedicated page. Cross-origin isolated sites (`Cross-Origin-Opener-Policy: same-origin`) work: the answer reaches the opener over a `BroadcastChannel`.
 
 ## Errors

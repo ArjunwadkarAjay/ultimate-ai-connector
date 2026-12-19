@@ -5,6 +5,8 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 /** Connect with a mocked OpenAI-compatible server, so a chat needs no model download. */
 async function connect(page: Page) {
+    // The chat controls list the server's models (GET /models).
+    await page.route('https://llm.example.test/v1/models', route => route.fulfill({ json: { data: [{ id: 'test-model' }, { id: 'test-model-mini' }] } }));
     await page.route('https://llm.example.test/v1/chat/completions', async route => {
         const sse = ['Hello', ' from', ' the mock'].map(t => `data: ${JSON.stringify({ choices: [{ delta: { content: t } }] })}\n\n`).join('') + 'data: [DONE]\n\n';
         await route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream', 'Access-Control-Allow-Origin': '*' }, body: sse });
@@ -53,9 +55,12 @@ test.describe('saved chats', () => {
         await send(page, 'first question');
         await expect(page.getByText('Hello from the mock')).toBeVisible();
 
-        await expect(page.getByText(/Generated in/)).toBeVisible(); // the reply is finished, so it has been saved
+        await expect(page.getByText(/Generated in/)).toBeVisible();
+        // Saving to IndexedDB finishes just after the reply: wait until History lists it, so the reload cannot beat the save.
+        await page.getByTestId('history-toggle').click();
+        await expect(page.getByTestId('history-open')).toHaveCount(1);
 
-        // Saved after the reply finished: reload, then open it from History (no connection needed to read it).
+        // Saved: reload, then open it from History (no connection needed to read it).
         await page.reload();
         await page.getByTestId('history-toggle').click();
         await expect(page.getByTestId('history-open')).toHaveCount(1);
@@ -79,6 +84,8 @@ test.describe('saved chats', () => {
 test.describe('sign-in panel in the chat', () => {
     test('connects the chat from the sign-in panel with an API key', async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('uac:privacy', '{"preferences":true,"history":true,"decidedAt":1}'));
+        // The chat controls list the server's models (GET /models).
+        await page.route('https://llm.example.test/v1/models', route => route.fulfill({ json: { data: [{ id: 'test-model' }, { id: 'test-model-mini' }] } }));
         await page.route('https://llm.example.test/v1/chat/completions', async route => {
             // The form checks the key with one short request (not streamed), then the chat streams.
             if (!route.request().postDataJSON()?.stream) {

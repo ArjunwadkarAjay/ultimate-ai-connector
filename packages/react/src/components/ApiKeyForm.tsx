@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { KEY_PROVIDERS, type ApiProvider } from '@ultimate-ai-connector/core';
+import { useEffect, useId, useState, type FormEvent } from 'react';
+import { KEY_PROVIDERS, listApiModels, type ApiModel, type ApiProvider } from '@ultimate-ai-connector/core';
 import { useAI, useLabels } from '../context.js';
 
 export interface ApiKeyFormProps {
@@ -15,6 +15,8 @@ export interface ApiKeyFormProps {
      */
     allowRemember?: boolean;
     onConnected?: () => void;
+    /** Suggest the provider's models in the model field once a key is entered (default true). */
+    suggestModels?: boolean;
 }
 
 const NAMES: Record<string, string> = {
@@ -33,7 +35,7 @@ function savedKey(provider: string): string {
 }
 
 /** "Bring your own key": provider, key, optional model and server URL; switches the engine to it. */
-export function ApiKeyForm({ className, providers = KEY_PROVIDERS, defaultProvider, test = true, allowRemember = false, onConnected }: ApiKeyFormProps) {
+export function ApiKeyForm({ className, providers = KEY_PROVIDERS, defaultProvider, test = true, allowRemember = false, onConnected, suggestModels = true }: ApiKeyFormProps) {
     const engine = useAI();
     const labels = useLabels();
     const current = engine.getSource();
@@ -45,6 +47,24 @@ export function ApiKeyForm({ className, providers = KEY_PROVIDERS, defaultProvid
     const [status, setStatus] = useState<'idle' | 'busy' | 'ok' | 'error'>('idle');
     const [error, setError] = useState('');
     const needsUrl = /compatible|custom/.test(provider);
+    const listId = useId();
+    const [suggestions, setSuggestions] = useState<ApiModel[]>([]);
+
+    // The provider's own model list, once there is a key (or a server URL) to ask with.
+    useEffect(() => {
+        setSuggestions([]);
+        if (!suggestModels || (!apiKey && !(needsUrl && baseUrl))) return;
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+            listApiModels({ provider, apiKey: apiKey || undefined, baseUrl: baseUrl || undefined }, { signal: controller.signal })
+                .then(setSuggestions)
+                .catch(() => undefined); // no list (or a wrong key): the field stays free text
+        }, 500);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [suggestModels, provider, apiKey, baseUrl, needsUrl]);
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();
@@ -91,7 +111,12 @@ export function ApiKeyForm({ className, providers = KEY_PROVIDERS, defaultProvid
             ) : null}
             <label className="uac-field">
                 <span>{labels.model}</span>
-                <input value={model} placeholder={labels.modelPlaceholder} onChange={event => setModel(event.target.value)} />
+                <input value={model} placeholder={labels.modelPlaceholder} list={suggestions.length ? listId : undefined} onChange={event => setModel(event.target.value)} />
+                {suggestions.length ? (
+                    <datalist id={listId}>
+                        {suggestions.map(m => <option key={m.id} value={m.id}>{m.name !== m.id ? m.name : null}</option>)}
+                    </datalist>
+                ) : null}
             </label>
             {allowRemember ? (
                 <label className="uac-check">

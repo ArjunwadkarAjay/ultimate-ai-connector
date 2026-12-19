@@ -1,6 +1,6 @@
 {
     "name": "@ultimate-ai-connector/sdk",
-    "version": "0.1.0-beta.2",
+    "version": "0.1.0-beta.3",
     "description": "Run small AI models locally in the browser or Node.js with one engine: text, speech, vision, embeddings and images. Install with @ultimate-ai-connector/browser (web apps) or @ultimate-ai-connector/node (servers).",
     "author": "Ajay Arjunwadkar",
     "license": "Apache-2.0",

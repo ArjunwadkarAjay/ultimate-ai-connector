@@ -18,6 +18,7 @@ import { BackendSettings, BackendChoice, signInLabel } from './components/Backen
 import { ModelsOnDevice } from './components/ModelsOnDevice';
 import { PrefsBar, Hint } from './prefs';
 import { useT, usePrefs } from './prefsContext';
+import { ApiOptionsPanel, apiGenerateOptions, engineLoadOptions, type ApiOptionsValue } from './components/ApiOptions';
 import { storageOptions } from './lib/storageSetting';
 
 import { Button } from '@/components/ui/button';
@@ -97,6 +98,8 @@ function App() {
   const [allowFullGeneration, setAllowFullGeneration] = useState(false);
   const [stopSequences, setStopSequences] = useState<string>('');
   const [seed, setSeed] = useState<number | undefined>(undefined);
+  /** Cloud API options (effort, speed, structured output…) and the KV cache settings. */
+  const [apiOptions, setApiOptions] = useState<ApiOptionsValue>({});
 
   // Test Mode State
   const [prompt, setPrompt] = useState('Tell about the capital of France');
@@ -162,6 +165,7 @@ function App() {
         apiConfig: backend.apiConfig,
         agent: backend.agent,
         account: backend.account,
+        ...engineLoadOptions(apiOptions),
         // A chat app always asks before downloading a model; models already on this device load without asking.
         downloadPolicy: 'ask',
       });
@@ -302,6 +306,7 @@ function App() {
     const startTime = performance.now();
     try {
       const options = {
+        ...apiGenerateOptions(apiOptions),
         maxTokens: allowFullGeneration ? undefined : Number(maxTokens),
         temperature: temperature,
         topP: topP,
@@ -692,6 +697,8 @@ function App() {
                 </div>
               </div>
             </details>
+
+            <ApiOptionsPanel value={apiOptions} onChange={setApiOptions} engine={engine} />
           </div>
           </details>
 
@@ -863,6 +870,7 @@ function App() {
                   output={output}
                   logs={logs}
                   generationOptions={{
+                    ...apiGenerateOptions(apiOptions),
                     maxTokens: allowFullGeneration ? undefined : Number(maxTokens),
                     temperature,
                     topP,
@@ -899,7 +907,17 @@ function App() {
                   modelName={resolvedConfig?.model?.name}
                   onGenerated={refreshMetrics}
                   signIn={signInPanel}
+                  chatSettings={{ effort: apiOptions.effort, speed: apiOptions.speed, temperature, maxTokens: allowFullGeneration ? 0 : Number(maxTokens) }}
+                  onChatSettings={next => {
+                    setApiOptions(prev => ({ ...prev, effort: next.effort, speed: next.speed }));
+                    if (next.temperature !== undefined) setTemperature(next.temperature);
+                    if (next.maxTokens !== undefined) {
+                      setAllowFullGeneration(next.maxTokens === 0);
+                      if (next.maxTokens > 0) setMaxTokens(next.maxTokens);
+                    }
+                  }}
                   generationOptions={{
+                    ...apiGenerateOptions(apiOptions),
                     maxTokens: allowFullGeneration ? undefined : Number(maxTokens),
                     temperature,
                     topP,

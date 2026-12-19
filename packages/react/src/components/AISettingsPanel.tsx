@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { useLabels } from '../context.js';
 import { useAIState } from '../hooks.js';
 import { useAISettings, type AISettings } from '../settings.js';
+import { useModels } from '../models.js';
+import { REASONING_EFFORTS, type ReasoningEffort } from '@ultimate-ai-connector/core';
 
 export interface AISettingsPanelProps {
     className?: string;
@@ -19,6 +21,9 @@ export function AISettingsPanel({ className, sections = ['model', 'reply', 'adva
     const state = useAIState();
     const { settings, set, reset, applyModel } = useAISettings();
     const [error, setError] = useState('');
+    const models = useModels();
+    const cloud = state.source.kind === 'key' || state.source.kind === 'account';
+    const effortName: Record<ReasoningEffort, string> = { none: labels.effortNone, minimal: labels.effortMinimal, low: labels.effortLow, medium: labels.effortMedium, high: labels.effortHigh, xhigh: labels.effortXhigh, max: labels.effortMax };
 
     const field = (name: string, hint: string, control: ReactNode, value?: string) => (
         <label className="uac-setting">
@@ -42,6 +47,12 @@ export function AISettingsPanel({ className, sections = ['model', 'reply', 'adva
             {sections.includes('model') ? (
                 <fieldset className="uac-settings__group">
                     <legend>{labels.settingsModel}</legend>
+                    {cloud && models.models.length > 0 ? field(labels.providerModel, labels.providerModelHint,
+                        <select value={models.current ?? ''} disabled={state.generating} onChange={e => void models.select(e.target.value).catch(caught => setError(caught instanceof Error ? caught.message : String(caught)))}>
+                            {!models.current ? <option value="">{labels.modelPlaceholder}</option> : null}
+                            {models.current && !models.models.some(m => m.id === models.current) ? <option value={models.current}>{models.current}</option> : null}
+                            {models.models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                        </select>) : null}
                     {field(labels.model, labels.modelHint,
                         <input value={settings.model} placeholder={labels.modelAuto} onChange={e => set({ model: e.target.value })} />)}
                     {field(labels.family, labels.familyHint,
@@ -70,6 +81,16 @@ export function AISettingsPanel({ className, sections = ['model', 'reply', 'adva
                         <textarea rows={2} value={settings.systemPrompt} placeholder={labels.systemPromptPlaceholder} onChange={e => set({ systemPrompt: e.target.value })} />)}
                     {field(labels.temperature, labels.temperatureHint, range('temperature', 0, 2, 0.1), settings.temperature.toFixed(1))}
                     {field(labels.maxTokens, labels.maxTokensHint, range('maxTokens', 0, 4096, 64), settings.maxTokens ? String(settings.maxTokens) : labels.noLimit)}
+                    {field(labels.effort, labels.effortHint,
+                        <select value={settings.effort ?? ''} onChange={e => set({ effort: (e.target.value || null) as ReasoningEffort | null })}>
+                            <option value="">{labels.effortDefault}</option>
+                            {REASONING_EFFORTS.map(level => <option key={level} value={level}>{effortName[level]}</option>)}
+                        </select>)}
+                    {field(labels.speed, labels.speedHint,
+                        <select value={settings.speed} onChange={e => set({ speed: e.target.value as AISettings['speed'] })}>
+                            <option value="standard">{labels.speedStandard}</option>
+                            <option value="fast">{labels.speedFast}</option>
+                        </select>)}
                 </fieldset>
             ) : null}
             {sections.includes('advanced') ? (

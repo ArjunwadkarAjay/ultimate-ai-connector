@@ -30,6 +30,8 @@ async function chat(page: Page, text: string) {
 test.describe('bring your own key', () => {
     test('streams from an OpenAI-compatible server with the user\'s key, which is sent only there and never saved', async ({ page }) => {
         let seen: { auth?: string; body?: any } = {};
+        // The chat controls list the server's models (GET /models).
+        await page.route('https://llm.example.test/v1/models', route => route.fulfill({ json: { data: [{ id: 'test-model' }, { id: 'test-model-mini' }] } }));
         await page.route('https://llm.example.test/v1/chat/completions', async route => {
             seen = { auth: route.request().headers()['authorization'], body: route.request().postDataJSON() };
             const sse = ['Hello', ' from', ' your key'].map(t => `data: ${JSON.stringify({ choices: [{ delta: { content: t } }] })}\n\n`).join('') + 'data: [DONE]\n\n';

@@ -11,7 +11,12 @@ type SourceOptions = InitializeOptions & { family?: string; fallback?: Array<Eng
 export function sourceToOptions(source: AISource, base: SourceOptions = {}): SourceOptions {
     switch (source.kind) {
         case 'device':
-            return { forceEngine: undefined, model: source.model ?? base.model, family: source.family ?? base.family, fallback: [] };
+            return {
+                forceEngine: undefined, model: source.model ?? base.model, family: source.family ?? base.family, fallback: [],
+                contextWindow: source.contextWindow ?? base.contextWindow,
+                kvCacheDtype: source.kvCacheDtype ?? base.kvCacheDtype,
+                webllmKvCache: source.webllmKvCache ?? base.webllmKvCache,
+            };
         case 'browser':
             return { forceEngine: 'native', fallback: [] };
         case 'key':
@@ -58,7 +63,14 @@ export function sourceFromOptions(options: SourceOptions, engine?: Engine): AISo
         case 'acp':
             return { kind: 'agent', name: options.agent?.name, command: options.agent?.command };
         default:
-            return { kind: 'device', ...(options.model ? { model: options.model } : {}), ...(options.family ? { family: options.family } : {}) };
+            return {
+                kind: 'device',
+                ...(options.model ? { model: options.model } : {}),
+                ...(options.family ? { family: options.family } : {}),
+                ...(options.contextWindow ? { contextWindow: options.contextWindow } : {}),
+                ...(options.kvCacheDtype ? { kvCacheDtype: options.kvCacheDtype } : {}),
+                ...(options.webllmKvCache ? { webllmKvCache: options.webllmKvCache } : {}),
+            };
     }
 }
 

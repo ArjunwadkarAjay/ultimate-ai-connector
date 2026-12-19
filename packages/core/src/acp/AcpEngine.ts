@@ -1,4 +1,4 @@
-import { AbstractInferenceEngine, AgentConfig, GenerateOptions, GenerateResponse, InitializeOptions } from '../engine.js';
+import { AbstractInferenceEngine, AgentConfig, FinishInfo, GenerateOptions, GenerateResponse, InitializeOptions } from '../engine.js';
 import { promptBlocks } from './prompt.js';
 
 /** A bidirectional ACP message stream (the SDK's `Stream`), plus how to close the transport under it. */
@@ -25,6 +25,19 @@ export interface AcpAgentInfo {
     meta?: Record<string, unknown>;
 }
 
+/** A setting the agent offers for its sessions (ACP `configOptions`): its model, mode, reasoning level… */
+export interface AcpConfigOption {
+    id: string;
+    name: string;
+    description?: string;
+    /** 'model', 'mode', 'thought_level' or the agent's own category. */
+    category?: string;
+    type: 'select' | 'boolean';
+    currentValue: string | boolean;
+    /** The choices of a 'select' option. */
+    options?: Array<{ value: string; name: string; description?: string }>;
+}
+
 type Sdk = typeof import('@agentclientprotocol/sdk');
 let sdk: Promise<Sdk> | null = null;
 /** The ACP SDK is loaded on first use, so apps that never talk to an agent do not bundle-load it. */
@@ -45,6 +58,10 @@ export class AcpEngine extends AbstractInferenceEngine {
     private info: AcpAgentInfo | null = null;
     private session: any = null;
     private lastStopReason: string | undefined;
+    private configOptions: AcpConfigOption[] = [];
+    /** Settings the app chose; applied to every session the engine opens. */
+    private chosenConfig = new Map<string, string | boolean>();
+    private lastFinish: FinishInfo = {};
 
     constructor(private readonly openTransport: AcpTransportFactory, private readonly defaultCwd: () => string | Promise<string> = () => '/') {
         super();
@@ -130,8 +147,72 @@ export class AcpEngine extends AbstractInferenceEngine {
         if (this.agent.keepSession && this.session) return this.session;
         const request = { cwd: this.agent.cwd ?? await this.defaultCwd(), mcpServers: this.agent.mcpServers ?? [] };
         const session = await this.context.buildSession(request).start();
+        this.readConfigOptions(session.newSessionResponse?.configOptions);
+        // A new session starts with the agent's defaults: apply what the app chose.
+        for (const [id, value] of this.chosenConfig) await this.sendConfigOption(session.sessionId, id, value);
         if (this.agent.keepSession) this.session = session;
         return session;
+    }
+
+    private readConfigOptions(options: unknown): void {
+        if (!Array.isArray(options)) return;
+        this.configOptions = options.map((option: any) => ({
+            id: String(option.id),
+            name: String(option.name ?? option.id),
+            ...(option.description ? { description: String(option.description) } : {}),
+            ...(option.category ? { category: String(option.category) } : {}),
+            type: option.type === 'boolean' ? 'boolean' as const : 'select' as const,
+            currentValue: option.currentValue,
+            ...(Array.isArray(option.options) ? { options: flattenChoices(option.options) } : {}),
+        }));
+    }
+
+    private async sendConfigOption(sessionId: string, id: string, value: string | boolean): Promise<void> {
+        if (!this.configOptions.some(option => option.id === id)) return; // this agent has no such setting
+        const acp = await loadAcpSdk();
+        const response = await this.context.request(acp.methods.agent.session.setConfigOption, { sessionId, configId: id, value });
+        this.readConfigOptions(response?.configOptions);
+    }
+
+    /**
+     * The settings the agent offers (its models, modes, reasoning levels…), from ACP `configOptions`.
+     * Opens a session to ask when none is open yet. Empty when the agent offers none.
+     */
+    async getConfigOptions(): Promise<AcpConfigOption[]> {
+        if (!this.initialized || !this.context) throw new Error('ACP engine not initialized');
+        if (!this.configOptions.length) {
+            const session = await this.openSession();
+            if (!this.agent.keepSession) session.dispose();
+        }
+        return this.configOptions.map(option => ({ ...option, currentValue: this.chosenConfig.get(option.id) ?? option.currentValue }));
+    }
+
+    /** Choose one of the agent's settings, e.g. `setConfigOption('model', 'opus')`. Applies to the open session and every new one. */
+    async setConfigOption(id: string, value: string | boolean): Promise<AcpConfigOption[]> {
+        if (!this.initialized || !this.context) throw new Error('ACP engine not initialized');
+        const options = await this.getConfigOptions();
+        const option = options.find(item => item.id === id);
+        if (!option) throw new Error(`${this.info?.name ?? 'The agent'} has no setting "${id}". Settings: ${options.map(item => item.id).join(', ') || 'none'}`);
+        if (option.type === 'select' && !option.options?.some(choice => choice.value === value)) {
+            throw new Error(`"${String(value)}" is not a choice for ${option.name}: ${option.options?.map(choice => choice.value).join(', ')}`);
+        }
+        this.chosenConfig.set(id, value);
+        if (this.session) await this.sendConfigOption(this.session.sessionId, id, value);
+        return this.getConfigOptions();
+    }
+
+    /** The agent's own model list (its 'model' setting), for a model picker. */
+    async listModels(): Promise<Array<{ id: string; name: string }>> {
+        const model = (await this.getConfigOptions()).find(option => option.category === 'model' || option.id === 'model');
+        return model?.options?.map(choice => ({ id: choice.value, name: choice.name })) ?? [];
+    }
+
+    /** `effort` maps to the agent's reasoning setting (category 'thought_level') when it has that level. */
+    private async applyEffort(sessionId: string, effort: GenerateOptions['effort']): Promise<void> {
+        if (!effort) return;
+        const level = this.configOptions.find(option => option.category === 'thought_level');
+        if (!level?.options?.some(choice => choice.value === effort) || level.currentValue === effort) return;
+        await this.sendConfigOption(sessionId, level.id, effort);
     }
 
     async generate(text: string, options: GenerateOptions = {}): Promise<GenerateResponse> {
@@ -143,7 +224,7 @@ export class AcpEngine extends AbstractInferenceEngine {
             content += chunk;
         }
         const latency = Date.now() - start;
-        return { content, latency, engine: 'acp', timeToFirstTokenMs: first ? first - start : latency, tokensPerSecond: this.lastMetrics?.tokensPerSecond };
+        return { content, latency, engine: 'acp', timeToFirstTokenMs: first ? first - start : latency, tokensPerSecond: this.lastMetrics?.tokensPerSecond, ...(this.lastFinish.stopReason ? { stopReason: this.lastFinish.stopReason } : {}) };
     }
 
     async *generateStream(text: string, options: GenerateOptions = {}): AsyncGenerator<string, void, unknown> {
@@ -157,6 +238,8 @@ export class AcpEngine extends AbstractInferenceEngine {
         const cancel = () => void this.context.notify(acp.methods.agent.session.cancel, { sessionId: session.sessionId }).catch(() => undefined);
         options.signal?.addEventListener('abort', cancel, { once: true });
         if (options.signal?.aborted) cancel();
+        await this.applyEffort(session.sessionId, options.effort);
+        const finish: FinishInfo = {};
         const done = session.prompt(blocks);
         done.catch(() => undefined); // surfaced through nextUpdate()
         try {
@@ -164,11 +247,18 @@ export class AcpEngine extends AbstractInferenceEngine {
                 const message = await session.nextUpdate();
                 if (message.kind === 'stop') {
                     this.lastStopReason = message.stopReason;
+                    finish.stopReason = message.stopReason === 'end_turn' ? 'end' : message.stopReason;
                     if (message.stopReason === 'refusal') throw new Error(`${this.info?.name ?? 'The agent'} refused to answer this prompt`);
                     break;
                 }
                 const update = message.update;
                 this.agent.onUpdate?.(update);
+                if (update.sessionUpdate === 'usage_update' && typeof update.used === 'number') {
+                    finish.context = { usedTokens: update.used, ...(typeof update.size === 'number' && update.size > 0 ? { contextWindow: update.size } : {}) };
+                    if (update.cost && typeof update.cost.amount === 'number') finish.cost = { amount: update.cost.amount, currency: String(update.cost.currency ?? 'USD') };
+                } else if (update.sessionUpdate === 'config_option_update') {
+                    this.readConfigOptions(update.configOptions);
+                }
                 if (update.sessionUpdate === 'agent_message_chunk' && update.content?.type === 'text' && update.content.text) {
                     if (!firstChunk) firstChunk = Date.now();
                     chars += update.content.text.length;
@@ -186,7 +276,14 @@ export class AcpEngine extends AbstractInferenceEngine {
                 tokensPerSecond: tokens / (elapsed / 1000),
                 totalTokens: tokens,
             };
+            this.lastFinish = finish;
         }
+        options.onFinish?.(finish);
+    }
+
+    /** What the last turn reported: stop reason, context fill and cost (ACP `usage_update`). */
+    getLastFinish(): FinishInfo {
+        return this.lastFinish;
     }
 
     /** Why the last turn ended: 'end_turn', 'max_tokens', 'max_turn_requests', 'refusal' or 'cancelled'. */
@@ -229,4 +326,11 @@ export function permissionOutcome(options: Array<{ optionId: string; kind?: stri
 
 export function agentLabel(agent: AgentConfig): string {
     return agent.name ?? agent.command ?? 'the agent';
+}
+
+/** ACP select choices may come grouped; flatten them into one list. */
+function flattenChoices(choices: any[]): Array<{ value: string; name: string; description?: string }> {
+    return choices.flatMap((choice: any) => Array.isArray(choice?.options)
+        ? flattenChoices(choice.options)
+        : [{ value: String(choice.value), name: String(choice.name ?? choice.value), ...(choice.description ? { description: String(choice.description) } : {}) }]);
 }

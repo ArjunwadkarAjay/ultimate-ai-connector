@@ -26,7 +26,22 @@ const timer = $<HTMLSpanElement>('timer');
 const stats = $<HTMLDivElement>('stats');
 let tick: ReturnType<typeof setInterval> | undefined;
 
-const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+/** The worker runs the model. After a GPU failure it is started again: a fresh worker has a fresh AI runtime. */
+let worker: Worker = createWorker();
+/** Set after a GPU failure: the next run uses the CPU (WASM). */
+let cpuOnly = false;
+/** The last request, to run once more on the CPU after a GPU failure. */
+let lastRequest: { samples: Float32Array; model?: string; language?: string; translate: boolean } | null = null;
+let retried = false;
+
+function createWorker(): Worker {
+    const next = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    next.onmessage = onWorkerMessage;
+    return next;
+}
+
+/** WebGPU failed under the model (phones, half-working GPU stacks). */
+const isGpuFailure = (text: string) => /webgpu|ortrun|gpubuffer|gpudevice|mapasync|device (was |is )?lost|deferred dispatch/i.test(text);
 let recorder: MediaRecorder | null = null;
 let busy = false;
 let planConfig: any = null;
@@ -58,7 +73,7 @@ function setBusy(value: boolean) {
     fileInput.disabled = value;
 }
 
-worker.onmessage = (event: MessageEvent) => {
+function onWorkerMessage(event: MessageEvent) {
     const message = event.data;
     if (answerConsent(worker, t, message)) return;
     if (message.type === 'plan') {
@@ -86,11 +101,23 @@ worker.onmessage = (event: MessageEvent) => {
         setStatus(t('transcribed', { secs: durationSeconds.toFixed(1), took: (message.ms / 1000).toFixed(1), speed: speed.toFixed(1) }), 'ok');
         setBusy(false);
     } else if (message.type === 'error') {
+        if (!message.declined && !retried && !cpuOnly && lastRequest && isGpuFailure(message.message)) {
+            // The GPU failed: start a fresh worker (a fresh AI runtime) and run once more on the CPU.
+            console.warn(`GPU failed, retrying on the CPU: ${message.message}`);
+            retried = true;
+            cpuOnly = true;
+            worker.terminate();
+            worker = createWorker();
+            worker.postMessage({ type: 'plan', model: lastRequest.model, cpu: true });
+            setStatus(t('transcribing'), 'busy');
+            worker.postMessage({ type: 'transcribe', ...lastRequest, cpu: true, askDownloads: askDownloads() });
+            return;
+        }
         progress.hidden = true;
         setStatus(message.declined ? t('declined') : message.message, message.declined ? '' : 'error');
         setBusy(false);
     }
-};
+}
 
 async function transcribe(audio: Blob) {
     setBusy(true);
@@ -100,10 +127,11 @@ async function transcribe(audio: Blob) {
         const samples = await toSamples(audio, 16000);
         if (samples.length < 1600) throw new Error(t('tooShort'));
         setStatus(t('transcribing'), 'busy');
-        worker.postMessage(
-            { type: 'transcribe', model: modelSelect.value || undefined, samples, language: languageSelect.value || undefined, translate: translate.checked, askDownloads: askDownloads() },
-            [samples.buffer],
-        );
+        const request = { model: modelSelect.value || undefined, language: languageSelect.value || undefined, translate: translate.checked };
+        // Keep a copy for one CPU retry after a GPU failure (the original is handed to the worker).
+        lastRequest = cpuOnly ? null : { ...request, samples: samples.slice() };
+        retried = false;
+        worker.postMessage({ type: 'transcribe', ...request, samples, cpu: cpuOnly, askDownloads: askDownloads() }, [samples.buffer]);
     } catch (error) {
         setStatus(error instanceof Error ? error.message : String(error), 'error');
         setBusy(false);
@@ -140,5 +168,5 @@ recordButton.addEventListener('click', async () => {
 });
 fileInput.addEventListener('change', () => fileInput.files?.[0] && !busy && void transcribe(fileInput.files[0]));
 copy.addEventListener('click', () => navigator.clipboard.writeText(transcript.value).then(() => setStatus(t('copied'), 'ok')));
-modelSelect.addEventListener('change', () => worker.postMessage({ type: 'plan', model: modelSelect.value || undefined }));
+modelSelect.addEventListener('change', () => worker.postMessage({ type: 'plan', model: modelSelect.value || undefined, cpu: cpuOnly }));
 worker.postMessage({ type: 'plan' });

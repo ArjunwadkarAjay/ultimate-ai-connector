@@ -9,12 +9,13 @@
  *   ultimate-ai-connector-acp --byok openai --model <model>     (OPENAI_API_KEY; OPENAI_BASE_URL for compatible servers)
  *   ultimate-ai-connector-acp --byok openai-compatible --base-url http://localhost:11434/v1 --model llama3.2
  *   ultimate-ai-connector-acp --account chatgpt [--model <id>]  the user's own account (sign in through ACP authenticate)
+ *   ultimate-ai-connector-acp --byok openai --model <model> --effort high --speed fast   cloud defaults the client can change
  *
  * stdout carries the protocol; everything else is logged to stderr.
  */
 import { Readable, Writable } from 'stream';
-import type { ApiProvider } from '@ultimate-ai-connector/core';
-import { getAccountProvider, KNOWN_ACCOUNTS, loadAcpSdk, SignInRequiredError } from '@ultimate-ai-connector/core';
+import type { ApiProvider, ReasoningEffort } from '@ultimate-ai-connector/core';
+import { getAccountProvider, KNOWN_ACCOUNTS, loadAcpSdk, REASONING_EFFORTS, SignInRequiredError } from '@ultimate-ai-connector/core';
 import { NodeEngine, NodeEngineOptions } from '../NodeEngine.js';
 import { connectorConfigOptions, createConnectorAgent, type AgentAccount, type AgentEngine } from './ConnectorAcpAgent.js';
 import { parseTierModels } from '../utils/tierModels.js';
@@ -25,6 +26,9 @@ export interface CliOptions {
     accountAction?: 'login' | 'logout';
     systemPrompt?: string;
     title: string;
+    /** Cloud sources: the starting reasoning effort and speed (clients can change them per session). */
+    effort?: string;
+    speed?: string;
 }
 
 const KEY_ENV: Record<string, string[]> = {
@@ -50,8 +54,14 @@ export function parseCli(argv: string[], env: Record<string, string | undefined>
             taskModels[value.slice(0, at)] = { model: value.slice(at + 1) };
         } else flags.set(name, value);
     }
-    const known = ['model', 'family', 'tier-models', 'task-model', 'byok', 'account', 'login', 'logout', 'base-url', 'system-prompt', 'cache-dir', 'title'];
+    const known = ['model', 'family', 'tier-models', 'task-model', 'byok', 'account', 'login', 'logout', 'base-url', 'system-prompt', 'cache-dir', 'title', 'effort', 'speed'];
     for (const name of flags.keys()) if (!known.includes(name)) throw new Error(`Unknown option --${name}. Options: ${known.map(k => `--${k}`).join(', ')}`);
+    const effort = flags.get('effort');
+    if (effort !== undefined && effort !== 'auto' && !REASONING_EFFORTS.includes(effort as ReasoningEffort)) throw new Error(`--effort: use auto, ${REASONING_EFFORTS.join(', ')}`);
+    const speed = flags.get('speed');
+    if (speed !== undefined && speed !== 'standard' && speed !== 'fast') throw new Error('--speed: use standard or fast');
+    if ((effort !== undefined || speed !== undefined) && !flags.has('byok') && !flags.has('account')) throw new Error('--effort and --speed are for cloud sources (--byok or --account)');
+    const cloud = { ...(effort !== undefined ? { effort } : {}), ...(speed !== undefined ? { speed } : {}) };
 
     const accountName = flags.get('account');
     if (accountName) {
@@ -62,6 +72,7 @@ export function parseCli(argv: string[], env: Record<string, string | undefined>
             accountAction: flags.has('login') ? 'login' : flags.has('logout') ? 'logout' : undefined,
             title: flags.get('title') ?? `Your ${provider.displayName} account`,
             systemPrompt: flags.get('system-prompt'),
+            ...cloud,
             engine: { forceEngine: 'account', account: { provider: provider.name, model: flags.get('model') ?? env.ULTIMATE_AI_CONNECTOR_ACCOUNT_MODEL, appName: 'ultimate-ai-connector' }, logger: false },
         };
     }
@@ -77,6 +88,7 @@ export function parseCli(argv: string[], env: Record<string, string | undefined>
         return {
             title: flags.get('title') ?? `ultimate-ai-connector (${provider})`,
             systemPrompt: flags.get('system-prompt'),
+            ...cloud,
             engine: { forceEngine: 'http-api', apiConfig: { provider, apiKey, baseUrl, modelName }, logger: false },
         };
     }
@@ -133,7 +145,14 @@ export async function runAgentCli(argv: string[] = process.argv.slice(2), runtim
     }
     const account = options.engine.forceEngine === 'account' ? await accountHooks(activeEngine, options.engine.account!.provider, log) : undefined;
     const localSettings = !options.engine.forceEngine || options.engine.forceEngine === 'node-native';
-    const configOptions = connectorConfigOptions({ model: options.engine.model, responseLength: 'balanced', creativity: 'balanced', tasks: Object.fromEntries(Object.entries(options.engine.tasks ?? {}).map(([task, choice]) => [task, String(choice.model ?? 'auto')])) }, { model: localSettings, tasks: localSettings });
+    const cloud = options.engine.forceEngine === 'http-api' || options.engine.forceEngine === 'account';
+    const cloudModel = options.engine.apiConfig?.modelName ?? options.engine.account?.model;
+    // The provider's model list, for the client's model picker (best effort: a key may not list models).
+    const models = cloud ? await listModelsQuietly(activeEngine, log) : [];
+    const configOptions = connectorConfigOptions(
+        { model: cloud ? cloudModel : options.engine.model, responseLength: 'balanced', creativity: 'balanced', effort: options.effort, speed: options.speed, tasks: Object.fromEntries(Object.entries(options.engine.tasks ?? {}).map(([task, choice]) => [task, String(choice.model ?? 'auto')])) },
+        { model: localSettings, tasks: localSettings, cloud, models },
+    );
     // A turn keeps the engine it started on; a replaced engine is disposed once its running turns end.
     const inFlight = new Map<NodeEngine, number>();
     const retired = new Set<NodeEngine>();
@@ -159,11 +178,21 @@ export async function runAgentCli(argv: string[] = process.argv.slice(2), runtim
         },
         transcribe: audio => activeEngine.transcribe(audio),
         caption: image => activeEngine.caption(image),
+        getContextWindow: () => activeEngine.getContextWindow?.(),
     };
     let chosenModel = options.engine.model;
     const chosenTasks = { ...(options.engine.tasks ?? {}) };
     const onConfigOption = async (id: string, value: string | boolean) => {
-        if (!localSettings || typeof value !== 'string') return;
+        if (typeof value !== 'string') return;
+        if (cloud && id === 'model') {
+            // Same key or account, another of its models: the engine switches source in place.
+            const source = options.engine.forceEngine === 'account'
+                ? { kind: 'account' as const, provider: options.engine.account!.provider, model: value }
+                : { kind: 'key' as const, provider: options.engine.apiConfig!.provider, model: value };
+            await activeEngine.use(source, { load: false });
+            return;
+        }
+        if (!localSettings) return;
         if (id === 'model') chosenModel = value === 'auto' ? undefined : value;
         else if (id.startsWith('task:')) {
             const task = id.slice('task:'.length) as keyof NonNullable<NodeEngineOptions['tasks']>;
@@ -180,6 +209,20 @@ export async function runAgentCli(argv: string[] = process.argv.slice(2), runtim
     await activeEngine.dispose();
 }
 
+
+/** The cloud source's models, or none when the provider has no list or it cannot be read now. */
+async function listModelsQuietly(engine: NodeEngine, log: (message: string) => void): Promise<Array<{ id: string; name: string }>> {
+    if (typeof engine.listModels !== 'function') return [];
+    try {
+        return await Promise.race([
+            engine.listModels(),
+            new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timed out')), 8000).unref?.()),
+        ]);
+    } catch (error) {
+        log(`model list not available: ${(error as Error)?.message ?? error}`);
+        return [];
+    }
+}
 
 /** The engine calls `--account` mode needs (a NodeEngine). */
 export type AccountCliEngine = Pick<NodeEngine, 'initialize' | 'isSignedIn' | 'getAccount' | 'signIn' | 'signOut' | 'dispose'>;

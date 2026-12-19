@@ -22,6 +22,7 @@ Each record explains one decision: the context, what was decided, and what follo
 | [0016](./0016-harden-acp-and-byok-connections.md) | Harden ACP and bring-your-own-key connections | Accepted | 2026-12-09 | fb5ff52, d3a8bb5 (PR #7) |
 | [0017](./0017-sign-in-with-the-users-account.md) | Sign in with the user's AI account | Proposed | 2026-12-10 | 8bb8ae3, 5dbdafc, fb20598 |
 | [0018](./0018-runtime-sources-consent-and-react.md) | Switch source at runtime, ask before downloads, several accounts, React components | Proposed | 2026-12-14 | this branch |
+| [0019](./0019-cloud-options-usage-and-context.md) | Cloud options, usage and context | Proposed | 2026-12-15 | this branch |
 
 ## Adding a record
 

@@ -1,6 +1,6 @@
 {
     "name": "@ultimate-ai-connector/node",
-    "version": "0.1.0-beta.2",
+    "version": "0.1.0-beta.3",
     "description": "ultimate-ai-connector for Node.js: one engine for text (llama.cpp) and on-device speech, vision, embeddings and images.",
     "author": "Ajay Arjunwadkar",
     "license": "Apache-2.0",

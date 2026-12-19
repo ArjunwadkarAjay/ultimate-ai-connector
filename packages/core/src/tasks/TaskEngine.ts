@@ -17,7 +17,7 @@ import {
 import { MODEL_CACHE_NAMES, ModelStorage, ModelStorageOptions, resolveSharing } from './deps.js';
 import { detectProfile, loadTransformers, progressReporter, TransformersLoader, TransformersModule } from './runtime.js';
 import { createTaskModelCache } from './storage.js';
-import { webgpuFallbackWarning, withoutWebGPU } from '../utils/webgpuFallback.js';
+import { errorReason, webgpuFallbackWarning, withoutWebGPU } from '../utils/webgpuFallback.js';
 
 export interface TaskEngineOptions {
     /**
@@ -130,7 +130,7 @@ export abstract class TaskEngine<T extends ModelTask = ModelTask> {
             // Some browsers report WebGPU but cannot run ONNX models on it (Safari today): use the CPU instead.
             if (!this.useWasmInstead(error)) throw error;
             await this.release().catch(() => undefined);
-            await this.loadSelection(init.onProgress);
+            await this.loadSelection(init.onProgress).catch(cpuError => { throw bothFailed(error, cpuError); });
         }
         init.onProgress?.({ progress: 1, text: `${this.selection.model.name} ready on ${this.selection.device}` });
         this.initialized = true;
@@ -154,8 +154,12 @@ export abstract class TaskEngine<T extends ModelTask = ModelTask> {
         } catch (error) {
             if (!this.useWasmInstead(error)) throw error;
             await this.release().catch(() => undefined);
-            await this.loadSelection();
-            return run();
+            try {
+                await this.loadSelection();
+                return await run();
+            } catch (cpuError) {
+                throw bothFailed(error, cpuError);
+            }
         }
     }
 
@@ -390,3 +394,14 @@ export async function defaultNodeTaskCacheDir(): Promise<string> {
     const path: typeof import('path') = await import(/* @vite-ignore */ pathModule);
     return path.join(os.homedir(), '.cache', 'ultimate-ai-connector', 'tasks');
 }
+
+/**
+ * WebGPU failed and the CPU (WASM) retry failed too. Both reasons are kept: ONNX Runtime reports the last error
+ * recorded in its shared runtime, which after a GPU failure can be the GPU's own message again.
+ */
+function bothFailed(gpuError: unknown, cpuError: unknown): Error {
+    const error = new Error(`WebGPU failed (${errorReason(gpuError)}) and running on the CPU (WASM) failed too (${errorReason(cpuError)}). Reload the page to start the AI runtime again.`);
+    (error as Error & { cause?: unknown }).cause = cpuError;
+    return error;
+}
+

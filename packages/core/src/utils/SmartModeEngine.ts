@@ -4,6 +4,7 @@ import {
     AbstractInferenceEngine,
     GenerateOptions,
     GenerateResponse,
+    FinishInfo,
     ResolvedConfig,
     ResolvedWebGPUModel,
 } from '../engine.js';
@@ -22,7 +23,7 @@ import { ModelTask, TaskCatalog, validateTaskCatalog } from '../catalog/TaskCata
 import { TaskRouter, TaskSupport } from './TaskRouter.js';
 import type { UnsupportedTask } from '../catalog/TaskCatalog.js';
 import { createTaskEngine, TaskEngineMap } from '../tasks/index.js';
-import { webgpuFallbackWarning, withoutWebGPU } from './webgpuFallback.js';
+import { errorReason, GpuResetError, isGpuFailure, webgpuFallbackWarning, withoutWebGPU } from './webgpuFallback.js';
 import type { TaskEngineOptions, TaskInitializeOptions, TaskResolvedConfig } from '../tasks/TaskEngine.js';
 import type { ImageGeneratorOptions } from '../tasks/engines/ImageGenerator.js';
 import type { TransformersLoader, TransformersModule } from '../tasks/runtime.js';
@@ -34,6 +35,9 @@ import { SignInRequiredError } from '../account/errors.js';
 import { findInstalledAgents, KNOWN_AGENTS } from '../acp/registry.js';
 import { findLocalBridge } from '@ultimate-ai-connector/bridge-client';
 import { repoOf } from '../storage/ModelStorage.js';
+import { listApiModels, type ApiModel } from '../engines/HttpApiEngine.js';
+import { addUsage, Conversation, emptyUsageTotals, estimatePromptTokens, estimateTokens, type ConversationOptions, type UsageTotals } from '../connector/conversation.js';
+import type { AcpConfigOption } from '../acp/AcpEngine.js';
 import { isCachedInBrowser } from '../connector/cache.js';
 import { describeSource, sourceFromOptions, sourceToOptions } from '../connector/sources.js';
 import {
@@ -189,10 +193,15 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         // Concurrent initialize() calls share one load instead of downloading twice.
         if (!this.initializing) {
             const dryRun = Boolean(options?.dryRun);
+            // initialize({ forceEngine, apiConfig… }) picks the source too: remember it for getSource().
+            if (!dryRun && options) {
+                const picked = sourcePicks(options);
+                if (Object.keys(picked).length) this.initSource = picked;
+            }
             if (!dryRun) this.setState({ status: 'loading', progress: undefined, download: undefined, error: undefined, source: this.getSource() });
             this.initializing = this.initializeWithFallback(options)
                 .then(() => {
-                    if (!dryRun) this.setState({ status: 'ready', progress: undefined, download: undefined, error: undefined, config: this.resolvedConfig, ...this.accountState() });
+                    if (!dryRun) this.setState({ status: 'ready', progress: undefined, download: undefined, error: undefined, config: this.resolvedConfig, source: this.getSource(), ...this.accountState() });
                 }, error => {
                     if (!dryRun) this.setState(stateForError(error));
                     throw error;
@@ -235,7 +244,10 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         const platform: RuntimePlatform = this.options.platform ?? 'browser';
         const warnings: string[] = [];
         let catalog = await this.resolveCatalog(warnings);
-        const profile = applyOverrides(await this.options.capabilitiesDetector.getProfile(), this.options.profileOverrides);
+        const detectedProfile = applyOverrides(await this.options.capabilitiesDetector.getProfile(), this.options.profileOverrides);
+        // After the GPU was lost twice, plan as for a device without WebGPU (the CPU).
+        const profile = this.gpuDisabled ? withoutWebGPU(detectedProfile) : detectedProfile;
+        if (this.gpuDisabled) warnings.push(this.gpuDisabled);
         let tierPicked = false;
         const tierModels = { ...this.options.modelUrls, ...opts.tierModels };
         if (!opts.model && Object.keys(tierModels).length > 0) {
@@ -352,14 +364,14 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         warnings: string[],
         hfReference?: Extract<ModelReference, { kind: 'hf' }>,
     ): Promise<LoadPlan> {
-        const route = (forced?: Engine) => SmartRouter.selectBestConfiguration(profile, {
+        const route = async (forced?: Engine) => withRequestedContext(await SmartRouter.selectBestConfiguration(profile, {
             ...this.options.routing,
             platform,
             family: opts.family ?? opts.preferredFamily,
             prioritizeSpeed: opts.prioritizeSpeed,
             engine: forced,
             catalog,
-        });
+        }), opts.contextWindow);
 
         let config = await route(engine);
         if (!config) {
@@ -618,15 +630,29 @@ export class SmartModeEngine extends AbstractInferenceEngine {
     private plannedDownload: DownloadRequest | undefined;
     private consent: { request: DownloadRequest; resolve: (allowed: boolean) => void } | null = null;
     private downloadsAllowed = false;
+    private usageTotals: UsageTotals = emptyUsageTotals();
+    /** Context windows learned from the providers' model lists, by model id. */
+    private readonly knownWindows = new Map<string, number>();
 
     /** Constructor options with the source chosen by use() on top. */
     private merged(): SmartEngineOptions {
         return this.sourceOptions ? { ...this.options, ...this.sourceOptions } : this.options;
     }
 
+    /** Source options from an `initialize({ forceEngine, … })` call (cleared by `use()`). */
+    private initSource: InitializeOptions | null = null;
+
+    /** Constructor options, the use() source and initialize()'s source choice, in that order. */
+    private sourceSettings(): SmartEngineOptions {
+        return this.initSource ? { ...this.merged(), ...this.initSource } : this.merged();
+    }
+
     /** The text source in use (or that the next request will load). */
     getSource(): AISource {
-        return this.chosenSource ?? sourceFromOptions(this.options, this.options.forceEngine);
+        if (this.chosenSource) return this.chosenSource;
+        const opts = this.sourceSettings();
+        // Once loaded, the engine that runs says (a fallback may have landed elsewhere).
+        return sourceFromOptions(opts, this.initialized && this.resolvedConfig ? this.resolvedConfig.engine : opts.forceEngine);
     }
 
     /**
@@ -642,6 +668,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         await this.initializing?.catch(() => undefined);
         this.sourceOptions = { ...sourceToOptions(source, this.options), ...(options.fallback ? { fallback: options.fallback } : {}) };
         this.chosenSource = source;
+        this.initSource = null;
         if (source.kind !== 'account' && this.pendingAccount) {
             await this.pendingAccount.dispose().catch(() => undefined);
             this.pendingAccount = null;
@@ -649,7 +676,7 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         await this.disposeActive();
         this.initialized = false;
         this.resolvedConfig = null;
-        this.setState({ status: 'idle', source, config: null, progress: undefined, download: undefined, error: undefined, account: undefined, accountId: undefined });
+        this.setState({ status: 'idle', source, config: null, progress: undefined, download: undefined, error: undefined, account: undefined, accountId: undefined, lastTurn: undefined });
         if (options.load === false) return this.getState();
         try {
             await this.initialize();
@@ -1012,6 +1039,31 @@ export class SmartModeEngine extends AbstractInferenceEngine {
         return isAccountCapable(this.activeEngine) ? this.activeEngine.listModels() : [];
     }
 
+    /**
+     * Models the current source can use, for a model picker: the key's models from the provider
+     * (`GET /models`), the signed-in account's models, or, on the device, the catalog's models for
+     * this platform. Pick one with `use({ ...source, model })`.
+     */
+    async listModels(options: { signal?: AbortSignal } = {}): Promise<ApiModel[]> {
+        const engine = this.activeEngine as (AbstractInferenceEngine & { listModels?: (o?: { signal?: AbortSignal }) => Promise<ApiModel[]> }) | null;
+        const remember = (models: ApiModel[]) => {
+            for (const model of models) if (model.contextWindow) this.knownWindows.set(model.id, model.contextWindow);
+            return models;
+        };
+        const active = this.resolvedConfig?.engine;
+        if (engine?.listModels && (active === 'http-api' || active === 'account' || active === 'acp')) return remember(await engine.listModels(options));
+        const opts = this.sourceSettings();
+        const kind = this.getSource().kind;
+        if (kind === 'key') return opts.apiConfig ? remember(await listApiModels(opts.apiConfig, options)) : [];
+        if (kind === 'account') return this.listAccountModels();
+        if (kind === 'agent' || kind === 'browser') return [];
+        const node = (opts.platform ?? 'browser') === 'node';
+        const catalog = opts.catalog ?? DEFAULT_MODEL_CATALOG;
+        return catalog.models
+            .filter(model => (node ? model.gguf : model.gguf || model.mlc))
+            .map(model => ({ id: model.id, name: model.name, contextWindow: model.contextWindow }));
+    }
+
     /** The loaded text engine; loads the text model first if needed (one call is enough to start). */
     private async requireEngine(): Promise<AbstractInferenceEngine> {
         if (!this.initialized) await this.initialize();
@@ -1020,10 +1072,22 @@ export class SmartModeEngine extends AbstractInferenceEngine {
     }
 
     async generate(text: string, options: GenerateOptions = {}): Promise<GenerateResponse> {
-        const engine = await this.requireEngine();
+        let engine = await this.requireEngine();
+        const track = this.trackFinish(text, options);
         this.startGenerating();
         try {
-            return await engine.generate(text, options);
+            let response: GenerateResponse;
+            try {
+                response = await engine.generate(text, track.options);
+            } catch (error) {
+                if (!this.isGpuLoss(error, options)) throw error;
+                // The GPU went away under the model: load it again (on the CPU after a second loss) and ask once more.
+                await this.recoverFromGpuLoss(error);
+                engine = await this.requireEngine();
+                response = await engine.generate(text, track.options);
+            }
+            const finish = track.done(response.content, response);
+            return { ...response, ...(finish.usage && !response.usage ? { usage: finish.usage } : {}) };
         } finally {
             this.stopGenerating();
         }
@@ -1036,12 +1100,149 @@ export class SmartModeEngine extends AbstractInferenceEngine {
             yield response.content;
             return;
         }
+        const track = this.trackFinish(text, options);
+        let reply = '';
+        let completed = false;
+        let current: AbstractInferenceEngine = engine;
         this.startGenerating();
         try {
-            yield* engine.generateStream(text, options);
+            for (let attempt = 0; ; attempt++) {
+                try {
+                    if (current.generateStream) {
+                        for await (const chunk of current.generateStream(text, track.options)) {
+                            reply += chunk;
+                            yield chunk;
+                        }
+                    } else {
+                        const response = await current.generate(text, track.options);
+                        reply += response.content;
+                        yield response.content;
+                    }
+                    completed = true;
+                    break;
+                } catch (error) {
+                    if (attempt > 0 || !this.isGpuLoss(error, options)) throw error;
+                    // The GPU went away under the model: load it again (on the CPU after a second loss). Ask again only
+                    // if nothing was shown yet; a reply cut off half-way is not repeated.
+                    const cpu = await this.recoverFromGpuLoss(error);
+                    if (reply) throw new GpuResetError(errorReason(error), cpu);
+                    current = await this.requireEngine();
+                }
+            }
         } finally {
             this.stopGenerating();
+            // A stopped reply still used tokens: count it.
+            if (completed || reply) track.done(reply);
         }
+    }
+
+    /**
+     * Every request reports how it finished, whatever the engine: cloud APIs and agents report
+     * their counts; on-device engines get estimates. The counts add up in `getUsage()` and the state.
+     */
+    private trackFinish(text: string, options: GenerateOptions): { options: GenerateOptions; done(reply: string, response?: GenerateResponse): FinishInfo } {
+        let reported: FinishInfo | undefined;
+        return {
+            options: { ...options, onFinish: info => { reported = info; } },
+            done: (reply, response) => {
+                const info: FinishInfo = { ...reported };
+                if (!info.stopReason && response?.stopReason) info.stopReason = response.stopReason;
+                if (!info.usage) {
+                    info.usage = response?.usage ?? { inputTokens: estimatePromptTokens(text, options), outputTokens: estimateTokens(reply) };
+                    if (!response?.usage) info.estimated = true;
+                }
+                const contextWindow = info.context?.contextWindow ?? this.getContextWindow();
+                const usedTokens = info.context?.usedTokens ?? (info.usage.inputTokens ?? 0) + (info.usage.outputTokens ?? 0);
+                info.context = { usedTokens, ...(contextWindow ? { contextWindow } : {}) };
+                this.usageTotals = addUsage(this.usageTotals, info);
+                this.setState({ usage: this.usageTotals, lastTurn: info });
+                options.onFinish?.(info);
+                return info;
+            },
+        };
+    }
+
+    /** Tokens used by every request since the engine was created (or `resetUsage()`). Estimates where an engine reports no counts. */
+    getUsage(): UsageTotals {
+        return { ...this.usageTotals };
+    }
+
+    /** Times the GPU was lost under the text model, and the note kept once it is no longer used. */
+    private gpuLosses = 0;
+    private gpuDisabled: string | undefined;
+
+    /** A GPU failure under a WebGPU text model (not a cancelled request, not a cloud or CPU engine). */
+    private isGpuLoss(error: unknown, options: GenerateOptions): boolean {
+        if (options.signal?.aborted) return false;
+        return this.resolvedConfig?.engine === 'webgpu' && isGpuFailure(error);
+    }
+
+    /**
+     * Load the text model again after the GPU was lost under it. A second loss in the same session moves it
+     * to the CPU (WASM) for good, as a GPU that keeps resetting (phones) would only fail again. Returns
+     * whether the model now runs on the CPU.
+     */
+    private async recoverFromGpuLoss(error: unknown): Promise<boolean> {
+        this.gpuLosses++;
+        const reason = errorReason(error);
+        if (this.gpuLosses > 1) this.gpuDisabled = `The GPU was reset again (${reason}); using the CPU (WASM) from now on.`;
+        const note = this.gpuDisabled ?? `The GPU was reset (${reason}); the model was loaded again.`;
+        this.logger.warn(`[ultimate-ai-connector] ${note}`);
+        await this.disposeActive();
+        this.initialized = false;
+        this.resolvedConfig = null;
+        await this.initialize();
+        const config = this.resolvedConfig as ResolvedConfig | null;
+        if (config && !config.warnings.includes(note)) config.warnings.push(note);
+        return config?.engine !== 'webgpu';
+    }
+
+    resetUsage(): void {
+        this.usageTotals = emptyUsageTotals();
+        this.setState({ usage: this.usageTotals, lastTurn: undefined });
+    }
+
+    /**
+     * The context window of the text model in use, when known: the device model's window as the
+     * router capped it, the window an agent reports, or a cloud model's from `listModels()`.
+     */
+    getContextWindow(): number | undefined {
+        const config = this.resolvedConfig;
+        const reported = this.getState().lastTurn?.context?.contextWindow;
+        if (config?.engine === 'acp') return reported;
+        if (config?.engine === 'http-api' || config?.engine === 'account') {
+            const model = this.currentModelId();
+            return (model ? this.knownWindows.get(model) : undefined) ?? reported;
+        }
+        const kv = this.sourceSettings().webllmKvCache?.contextWindow;
+        if (config?.engine === 'webgpu' && kv && kv > 0) return kv;
+        return config?.maxContextWindow && config.maxContextWindow > 0 ? config.maxContextWindow : reported;
+    }
+
+    private currentModelId(): string | undefined {
+        const source = this.getSource();
+        return source.kind === 'key' || source.kind === 'account' ? source.model : undefined;
+    }
+
+    /**
+     * A conversation with memory over this engine: keeps the turns, tracks how full the context is
+     * and what each turn used, and drops the oldest turns when the next would not fit.
+     */
+    conversation(options: ConversationOptions = {}): Conversation {
+        return new Conversation(this, options);
+    }
+
+    /** The connected agent's own settings (model, mode, reasoning level…), forceEngine 'acp'. */
+    async getAgentConfigOptions(): Promise<AcpConfigOption[]> {
+        const engine = await this.requireEngine() as AbstractInferenceEngine & { getConfigOptions?: () => Promise<AcpConfigOption[]> };
+        return engine.getConfigOptions ? engine.getConfigOptions() : [];
+    }
+
+    /** Choose one of the agent's settings, e.g. `setAgentConfigOption('model', 'sonnet')`. */
+    async setAgentConfigOption(id: string, value: string | boolean): Promise<AcpConfigOption[]> {
+        const engine = await this.requireEngine() as AbstractInferenceEngine & { setConfigOption?: (id: string, value: string | boolean) => Promise<AcpConfigOption[]> };
+        if (!engine.setConfigOption) throw new Error('The current source has no agent settings; connect an agent first (forceEngine \'acp\').');
+        return engine.setConfigOption(id, value);
     }
 
     public getLastMetrics() {
@@ -1284,6 +1485,29 @@ const RUN_METHODS: Record<RunnableTask, keyof SmartModeEngine> = {
 };
 
 /** Options only the smart wrapper understands; never forwarded to the concrete engine. */
+/**
+ * A context size the app asked for (`contextWindow`) replaces the tier's default, up to what the
+ * model takes; above the tier's default it is allowed, with a warning (it uses more memory).
+ */
+function withRequestedContext(config: SmartConfig | null, requested: number | undefined): SmartConfig | null {
+    if (!config || !requested || requested <= 0) return config;
+    const window = Math.min(Math.floor(requested), config.model.contextWindow);
+    if (window === config.maxContextWindow) return config;
+    const warnings = window > config.maxContextWindow
+        ? [...config.warnings, `Context of ${window} tokens is above the ${config.maxContextWindow} this device tier uses: it takes more memory.`]
+        : config.warnings;
+    return { ...config, maxContextWindow: window, warnings };
+}
+
+/** The fields of initialize() options that choose the text source. */
+function sourcePicks(options: InitializeOptions & { family?: string }): InitializeOptions & { family?: string } {
+    const picked: InitializeOptions & { family?: string } = {};
+    for (const key of ['forceEngine', 'apiConfig', 'account', 'agent', 'model', 'family', 'contextWindow', 'kvCacheDtype', 'webllmKvCache'] as const) {
+        if (options[key] !== undefined) (picked as Record<string, unknown>)[key] = options[key];
+    }
+    return picked;
+}
+
 function stripSmartOptions(options: SmartEngineOptions): InitializeOptions {
     const {
         capabilitiesDetector: _detector,

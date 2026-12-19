@@ -93,7 +93,9 @@ export function useChat(options: ChatOptions = {}): Chat {
             const { systemPrompt, generateOptions } = latest.current;
             // Settings from useAISettings / <AISettingsPanel>, unless this chat passes its own.
             const shared = toGenerateOptions(settingsStore(engine).get());
-            for await (const chunk of engine.generateStream(prompt, { ...shared, ...generateOptions, systemPrompt: systemPrompt ?? shared.systemPrompt, messages: before, signal: abort.signal })) {
+            // Only the options this chat sets override the shared ones (an unset `effort` keeps the shared effort).
+            const own = Object.fromEntries(Object.entries(generateOptions ?? {}).filter(([, v]) => v !== undefined));
+            for await (const chunk of engine.generateStream(prompt, { ...shared, ...own, systemPrompt: systemPrompt ?? shared.systemPrompt, messages: before, signal: abort.signal })) {
                 if (abort.signal.aborted) break;
                 reply += chunk;
                 show(reply);

@@ -33,4 +33,12 @@ describe('ultimate-ai-connector-acp options', () => {
         expect(() => parseCli(['--byok', 'openai'])).toThrow("--byok needs --model");
         expect(() => parseCli(['--tier-models', '9=x'])).toThrow('--tier-models: "9=x" must look like <tier 0-4>=<model>');
     });
+
+    it('takes --effort and --speed for cloud sources only', () => {
+        expect(parseCli(['--byok', 'openai', '--model', 'm', '--effort', 'xhigh', '--speed', 'fast'], { OPENAI_API_KEY: 'k' })).toMatchObject({ effort: 'xhigh', speed: 'fast' });
+        expect(parseCli(['--account', 'openrouter', '--effort', 'auto'])).toMatchObject({ effort: 'auto' });
+        expect(() => parseCli(['--byok', 'openai', '--model', 'm', '--effort', 'huge'], {})).toThrow('--effort: use auto');
+        expect(() => parseCli(['--byok', 'openai', '--model', 'm', '--speed', 'ludicrous'], {})).toThrow('--speed: use standard or fast');
+        expect(() => parseCli(['--effort', 'high'])).toThrow('for cloud sources');
+    });
 });

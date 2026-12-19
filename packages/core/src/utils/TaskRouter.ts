@@ -168,6 +168,9 @@ export class TaskRouter {
         }
 
         if (family && !familyIds.has(chosen.model.id)) warnings.push(`No ${family} model fits this device (tier ${tier}); using ${chosen.model.name} instead.`);
+        if (!options.device && chosen.device === 'wasm' && chosen.model.preferGpu && profile.capabilities.hasWebGPU && profile.browser?.mobile) {
+            reasons.push('Phone: runs on the CPU (WASM), as WebGPU on phone GPUs is not reliable for these models yet; pass device: \'webgpu\' to try it.');
+        }
         return { task: modelTask, platform, tier, userSelected, warnings, reasons, candidates: report, ...chosen };
     }
 
@@ -188,7 +191,11 @@ export class TaskRouter {
 
     static chooseDevice(model: TaskModel, profile: DeviceProfile, platform: RuntimePlatform): TaskDevice {
         if (platform === 'node') return 'cpu';
-        if (profile.capabilities.hasWebGPU && (model.preferGpu || model.requiresWebGPU)) return 'webgpu';
+        if (!profile.capabilities.hasWebGPU) return 'wasm';
+        if (model.requiresWebGPU) return 'webgpu';
+        // ONNX Runtime's WebGPU backend is not reliable on phone GPUs yet (kernels fail to build, the device is
+        // lost when the tab goes to the background), so phones run these models on the CPU unless asked otherwise.
+        if (model.preferGpu && !profile.browser?.mobile) return 'webgpu';
         return 'wasm';
     }
 

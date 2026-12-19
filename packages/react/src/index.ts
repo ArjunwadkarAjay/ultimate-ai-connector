@@ -16,3 +16,5 @@ export { allowsStorage, getPrivacyChoice, setPrivacyChoice, onPrivacyChange, PRI
 export { useAISettings, defaultSettings, toGenerateOptions, type AISettings, type AISettingsHandle } from './settings.js';
 export { AISettingsPanel, type AISettingsPanelProps } from './components/AISettingsPanel.js';
 export { AIChat, type AIChatProps } from './components/AIChat.js';
+export { useModels, useAgentSettings, useUsage, type Models, type AgentSettings, type Usage } from './models.js';
+export { ChatControls, defaultChatControlsLabels, type ChatControlsProps, type ChatControlsLabels, type ChatSettings } from './components/ChatControls.js';

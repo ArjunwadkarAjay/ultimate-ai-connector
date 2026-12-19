@@ -1,6 +1,6 @@
 {
     "name": "@ultimate-ai-connector/core",
-    "version": "0.1.0-beta.2",
+    "version": "0.1.0-beta.3",
     "description": "Platform-agnostic engine interfaces, SmartRouter, ModelRegistry, and HttpApiEngine for ultimate-ai-connector.",
     "author": "Ajay Arjunwadkar",
     "license": "Apache-2.0",

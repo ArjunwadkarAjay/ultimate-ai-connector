@@ -10,6 +10,8 @@ import {
     GenerateResponse,
     ModelCatalog,
     ResolvedWebGPUModel,
+    GpuResetError,
+    isGpuFailure,
 } from '../../src/index.js';
 import { SmartEngineOptions, SmartModeEngine } from '../../src/utils/SmartModeEngine.js';
 
@@ -679,5 +681,242 @@ describe('SmartModeEngine — agent wording', () => {
         const byok = harness({ forceEngine: 'acp', agent: { name: 'byok' } });
         await byok.engine.initialize();
         expect(byok.engine.getResolvedConfig()!.warnings).toContain('Prompts go to your AI provider with your API key, from this computer.');
+    });
+});
+
+describe('usage, context and model lists', () => {
+    it('reports estimated usage for engines that give no counts, and adds it up', async () => {
+        const { engine } = harness({ forceEngine: 'wasm' });
+        const onFinish = vi.fn();
+        const chunks: string[] = [];
+        for await (const chunk of engine.generateStream('hello there', { onFinish })) chunks.push(chunk);
+        expect(chunks.join('')).toBe('ahello there');
+        const info = onFinish.mock.calls[0][0];
+        expect(info).toMatchObject({ estimated: true, usage: { inputTokens: expect.any(Number), outputTokens: 3 } });
+        expect(info.context.usedTokens).toBe(info.usage.inputTokens + info.usage.outputTokens);
+        await engine.generate('x');
+        expect(engine.getUsage()).toMatchObject({ requests: 2, estimated: true });
+        expect(engine.getState().usage?.requests).toBe(2);
+        expect(engine.getState().lastTurn?.estimated).toBe(true);
+        engine.resetUsage();
+        expect(engine.getUsage().requests).toBe(0);
+    });
+
+    it('keeps the counts an engine reports, and the device model\'s context window', async () => {
+        const { engine, engines } = harness({ forceEngine: 'wasm', streaming: false });
+        await engine.initialize();
+        engines[0].generate.mockImplementation(async (_text: string, options: GenerateOptions) => {
+            options.onFinish?.({ stopReason: 'end', usage: { inputTokens: 10, outputTokens: 3, cachedInputTokens: 6 } });
+            return { content: 'ok', latency: 1, engine: 'wasm' as Engine };
+        });
+        const response = await engine.generate('x');
+        expect(response.usage).toEqual({ inputTokens: 10, outputTokens: 3, cachedInputTokens: 6 });
+        const window = engine.getContextWindow();
+        expect(window).toBeGreaterThan(0);
+        expect(engine.getState().lastTurn).toMatchObject({ stopReason: 'end', context: { usedTokens: 13, contextWindow: window } });
+        expect(engine.getUsage()).toMatchObject({ requests: 1, inputTokens: 10, outputTokens: 3, cachedInputTokens: 6, estimated: false });
+    });
+
+    it('lists the catalog\'s models on the device, nothing for an agent, and the key\'s models from the provider', async () => {
+        const device = harness({ platform: 'node' }).engine;
+        const models = await device.listModels();
+        expect(models.length).toBeGreaterThan(0);
+        expect(models[0]).toMatchObject({ id: expect.any(String), name: expect.any(String), contextWindow: expect.any(Number) });
+
+        const agent = harness({ forceEngine: 'acp', agent: { name: 'x' } }).engine;
+        expect(await agent.listModels()).toEqual([]);
+
+        const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: [{ id: 'claude-x', display_name: 'Claude X', max_input_tokens: 500000 }] }), { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+        try {
+            const key = harness({ forceEngine: 'http-api', apiConfig: { provider: 'anthropic', apiKey: 'k', modelName: 'claude-x' } }).engine;
+            expect(await key.listModels()).toEqual([{ id: 'claude-x', name: 'Claude X', contextWindow: 500000 }]);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('initialize({ forceEngine }) chooses the source that getSource(), the state and listModels() report', async () => {
+        const { engine } = harness({ apiConfig: { provider: 'openai', apiKey: 'k', modelName: 'gpt-x' } });
+        expect(engine.getSource().kind).toBe('device');
+        await engine.initialize({ forceEngine: 'http-api' });
+        expect(engine.getSource()).toMatchObject({ kind: 'key', provider: 'openai', model: 'gpt-x' });
+        expect(engine.getState().source).toMatchObject({ kind: 'key' });
+        await engine.use({ kind: 'device' }, { load: false });
+        expect(engine.getSource().kind).toBe('device');
+    });
+
+    it('a conversation keeps the turns, tracks the context and trims the oldest turns to fit', async () => {
+        const { engine } = harness({ forceEngine: 'wasm' });
+        const chat = engine.conversation({ systemPrompt: 'Be brief.', contextWindow: 1100 });
+        const statuses: number[] = [];
+        chat.subscribe(status => statuses.push(status.messages));
+        await chat.send('first');
+        const reply = await chat.send('second');
+        expect(reply.content).toBe('asecond');
+        expect(chat.messages.map(m => m.content)).toEqual(['first', 'afirst', 'second', 'asecond']);
+        const context = chat.getContext();
+        expect(context).toMatchObject({ messages: 4, contextWindow: 1100, estimated: true, trimmedMessages: 0 });
+        expect(context.totals.requests).toBe(2);
+        expect(context.fraction).toBeGreaterThan(0);
+        expect(statuses).toEqual([2, 4]);
+
+        // A long turn no longer fits next to the history: the oldest pairs go (1024 tokens are kept for the reply).
+        await chat.send('y'.repeat(240));
+        expect(chat.getContext().trimmedMessages).toBe(4);
+        expect(chat.messages[0].content).toBe('y'.repeat(240));
+
+        expect(chat.toJSON()).toEqual({ systemPrompt: 'Be brief.', messages: chat.messages });
+        chat.clear();
+        expect(chat.getContext()).toMatchObject({ messages: 0, trimmedMessages: 0, totals: { requests: 0 } });
+    });
+});
+
+describe('agent settings and context windows', () => {
+    it('reads and changes a connected agent\'s settings, and says when there are none', async () => {
+        const { engine, engines } = harness({ forceEngine: 'acp', agent: { name: 'x' } });
+        await engine.initialize();
+        expect(await engine.getAgentConfigOptions()).toEqual([]);
+        await expect(engine.setAgentConfigOption('model', 'a')).rejects.toThrow('no agent settings');
+        const options = [{ id: 'model', name: 'Model', category: 'model', type: 'select' as const, currentValue: 'a', options: [{ value: 'a', name: 'A' }, { value: 'b', name: 'B' }] }];
+        Object.assign(engines[0], {
+            getConfigOptions: vi.fn(async () => options),
+            setConfigOption: vi.fn(async () => [{ ...options[0], currentValue: 'b' }]),
+            listModels: vi.fn(async () => [{ id: 'a', name: 'A' }]),
+        });
+        expect(await engine.getAgentConfigOptions()).toEqual(options);
+        expect((await engine.setAgentConfigOption('model', 'b'))[0].currentValue).toBe('b');
+        expect(await engine.listModels()).toEqual([{ id: 'a', name: 'A' }]);
+        // An agent's window is the one it reports.
+        expect(engine.getContextWindow()).toBeUndefined();
+        engines[0].generate.mockImplementation(async (_t: string, o: GenerateOptions) => {
+            o.onFinish?.({ context: { usedTokens: 10, contextWindow: 5000 } });
+            return { content: 'x', latency: 1, engine: 'acp' as Engine };
+        });
+        await engine.generate('x');
+        expect(engine.getContextWindow()).toBe(5000);
+    });
+
+    it('keeps the stop reason and usage a response carries, and takes the WebLLM window', async () => {
+        const { engine, engines } = harness({ forceEngine: 'wasm', streaming: false });
+        await engine.initialize();
+        engines[0].generate.mockResolvedValue({ content: 'x', latency: 1, engine: 'wasm' as Engine, stopReason: 'max_tokens', usage: { inputTokens: 5, outputTokens: 7 } });
+        const onFinish = vi.fn();
+        await engine.generate('x', { onFinish });
+        expect(onFinish.mock.calls[0][0]).toMatchObject({ stopReason: 'max_tokens', usage: { inputTokens: 5, outputTokens: 7 } });
+        expect(onFinish.mock.calls[0][0].estimated).toBeUndefined();
+
+        const gpu = harness({ forceEngine: 'webgpu', webllmKvCache: { contextWindow: 8192 } }).engine;
+        await gpu.initialize();
+        expect(gpu.getContextWindow()).toBe(8192);
+    });
+
+    it('a key\'s context window comes from its model list', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: [{ id: 'claude-x', max_input_tokens: 300000 }] }), { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+        try {
+            const { engine, engines } = harness({ forceEngine: 'http-api', apiConfig: { provider: 'anthropic', apiKey: 'k', modelName: 'claude-x' } });
+            await engine.initialize();
+            Object.assign(engines[0], { listModels: vi.fn(async () => [{ id: 'claude-x', name: 'X', contextWindow: 300000 }]) });
+            expect(engine.getContextWindow()).toBeUndefined();
+            await engine.listModels();
+            expect(engine.getContextWindow()).toBe(300000);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+});
+
+describe('on-device context size and KV cache', () => {
+    it('a requested context size replaces the tier\'s, up to the model\'s, with a warning above the tier', async () => {
+        const { engine, engines } = harness({ forceEngine: 'wasm' });
+        await engine.initialize({ dryRun: true });
+        const tierWindow = engine.getResolvedConfig()!.maxContextWindow;
+        const native = engine.getResolvedConfig()!.model.nativeContextWindow;
+
+        await engine.use({ kind: 'device', contextWindow: tierWindow * 2, kvCacheDtype: 'q8_0' });
+        const config = engine.getResolvedConfig()!;
+        expect(config.maxContextWindow).toBe(Math.min(tierWindow * 2, native));
+        if (tierWindow * 2 <= native) expect(config.warnings.some(w => w.includes('takes more memory'))).toBe(true);
+        expect(engines.at(-1)!.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ contextWindow: config.maxContextWindow, kvCacheDtype: 'q8_0' }));
+        expect(engine.getSource()).toMatchObject({ kind: 'device', contextWindow: tierWindow * 2, kvCacheDtype: 'q8_0' });
+
+        await engine.use({ kind: 'device', contextWindow: 512 });
+        expect(engine.getResolvedConfig()!.maxContextWindow).toBe(512);
+        expect(engine.getResolvedConfig()!.warnings.some(w => w.includes('takes more memory'))).toBe(false);
+    });
+
+    it('initialize({ contextWindow }) is reported as part of the device source', async () => {
+        const { engine } = harness({ forceEngine: 'wasm' });
+        await engine.initialize({ contextWindow: 1024, kvCacheDtype: 'q4_0' });
+        expect(engine.getResolvedConfig()!.maxContextWindow).toBe(1024);
+        expect(engine.getSource()).toMatchObject({ kind: 'device', contextWindow: 1024, kvCacheDtype: 'q4_0' });
+    });
+});
+
+describe('the GPU is lost while the text model runs', () => {
+    const lost = () => new Error("Failed to execute 'mapAsync' on 'GPUBuffer': A valid external Instance reference no longer exists.");
+
+    it('recognises GPU losses and leaves other errors alone', () => {
+        expect(isGpuFailure(lost())).toBe(true);
+        expect(isGpuFailure(new Error('GPUDevice was lost: unknown'))).toBe(true);
+        expect(isGpuFailure(new Error('failed to call OrtRun(). No cached or pending pipeline for deferred dispatch'))).toBe(true);
+        expect(isGpuFailure(new Error('Prompt tokens exceed context window size'))).toBe(false);
+        expect(isGpuFailure('network error')).toBe(false);
+    });
+
+    it('loads the model again and answers, then moves to the CPU after a second loss', async () => {
+        const { engine, engines } = harness({ profile: gpu8, streaming: false });
+        await engine.initialize();
+        expect(engine.getResolvedConfig()!.engine).toBe('webgpu');
+        engines[0].generate.mockRejectedValueOnce(lost());
+        expect((await engine.generate('hi')).content).toBe('echo:hi');
+        expect(engines).toHaveLength(2);
+        expect(engines[0].dispose).toHaveBeenCalled();
+        expect(engine.getResolvedConfig()).toMatchObject({ engine: 'webgpu' });
+        expect(engine.getResolvedConfig()!.warnings.join(' ')).toMatch(/The GPU was reset .*loaded again/);
+
+        engines[1].generate.mockRejectedValueOnce(lost());
+        expect((await engine.generate('again')).content).toBe('echo:again');
+        expect(engine.getResolvedConfig()!.engine).toBe('wasm');
+        expect(engine.getResolvedConfig()!.warnings.join(' ')).toMatch(/using the CPU \(WASM\) from now on/);
+        // It stays on the CPU, also after loading again.
+        await engine.use({ kind: 'device' });
+        expect(engine.getResolvedConfig()!.engine).toBe('wasm');
+    });
+
+    it('a stream retries when nothing was shown yet, and says to send again when the reply was cut off', async () => {
+        const { engine, engines } = harness({ profile: gpu8 });
+        await engine.initialize();
+        (engines[0] as any).generateStream = async function* () { throw lost(); };
+        const chunks: string[] = [];
+        for await (const chunk of engine.generateStream('hi')) chunks.push(chunk);
+        expect(chunks).toEqual(['a', 'hi']);
+        expect(engines).toHaveLength(2);
+
+        (engines[1] as any).generateStream = async function* () { yield 'par'; throw lost(); };
+        const partial: string[] = [];
+        await expect((async () => { for await (const chunk of engine.generateStream('x')) partial.push(chunk); })()).rejects.toBeInstanceOf(GpuResetError);
+        expect(partial).toEqual(['par']);
+        expect(engine.getResolvedConfig()!.engine).toBe('wasm');
+        expect(engine.getState().status).toBe('ready');
+    });
+
+    it('passes other errors, cancelled requests and CPU engines through untouched', async () => {
+        const { engine, engines } = harness({ profile: gpu8, streaming: false });
+        await engine.initialize();
+        engines[0].generate.mockRejectedValueOnce(new Error('Prompt tokens exceed context window size'));
+        await expect(engine.generate('x')).rejects.toThrow('context window');
+        const controller = new AbortController();
+        controller.abort();
+        engines[0].generate.mockRejectedValueOnce(lost());
+        await expect(engine.generate('x', { signal: controller.signal })).rejects.toThrow('mapAsync');
+        expect(engines).toHaveLength(1);
+
+        const cpu = harness({ forceEngine: 'wasm', streaming: false });
+        await cpu.engine.initialize();
+        cpu.engines[0].generate.mockRejectedValueOnce(lost());
+        await expect(cpu.engine.generate('x')).rejects.toThrow('mapAsync');
+        expect(cpu.engines).toHaveLength(1);
     });
 });
