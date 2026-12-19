@@ -399,7 +399,7 @@ function App() {
 
   const consentEngine = connecting ?? engine;
   const page = (
-    <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground font-sans">
+    <div className="flex h-[100dvh] w-full overflow-hidden bg-background text-foreground font-sans">
 
       {/* Mobile Overlay */}
       {isMobileMenuOpen && (
@@ -431,6 +431,10 @@ function App() {
           </div>
           <p className="text-primary text-[10px] font-bold uppercase tracking-widest mb-1">{t('tagline')}</p>
           <p className="text-[11px] text-muted-foreground leading-relaxed">{t('taglineSub')}</p>
+        </div>
+        {/* Phones: the language, theme and light/dark controls live here, so the header has room for every tab. */}
+        <div className="border-b border-border/50 px-5 py-3 sm:hidden">
+          <PrefsBar idPrefix="menu-" />
         </div>
 
         <div className="flex-1 overflow-y-auto overflow-x-hidden p-5 custom-scrollbar">
@@ -828,7 +832,7 @@ function App() {
                 ))}
               </dl>
             )}
-            <PrefsBar />
+            <PrefsBar className="hidden sm:flex" />
           </div>
         </header>
 

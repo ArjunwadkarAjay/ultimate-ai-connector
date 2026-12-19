@@ -71,10 +71,11 @@ export function ChatApp({
     };
 
     useEffect(() => {
-        if (chatMessagesEndRef.current) {
-            // Use 'auto' instead of 'smooth' to prevent massive visual bouncing when rapidly streaming chunks
-            chatMessagesEndRef.current.scrollIntoView({ behavior: 'auto' });
-        }
+        // Follow the conversation only once there is one: the empty screen (with the sign-in card) starts at the top.
+        // Scroll the message list itself; scrollIntoView would also scroll the page, which cannot be scrolled back on phones.
+        if (chatMessages.length === 0 && !isThinking) return;
+        const viewport = chatMessagesEndRef.current?.closest('[data-radix-scroll-area-viewport]') as HTMLElement | null;
+        if (viewport) viewport.scrollTop = viewport.scrollHeight;
     }, [chatMessages, isThinking]);
 
     const refreshHistory = async () => { try { setSaved(await listChats()); } catch { setSaved([]); } };

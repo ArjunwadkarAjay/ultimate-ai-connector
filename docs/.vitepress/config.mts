@@ -31,7 +31,7 @@ export default withMermaid(defineConfig({
         siteTitle: 'ultimate-ai-connector',
         nav: [
             { text: 'Guide', link: '/getting-started', activeMatch: '^/(getting-started|configuration|tiers|models|tasks|react|cloud-options|accounts|agents|storage)' },
-            { text: 'Sign in with your account', link: '/accounts' },
+            { text: 'Accounts', link: '/accounts' },
             { text: 'API', link: '/api-reference' },
             { text: 'Architecture', link: '/adr/', activeMatch: '^/(adr|c4|user-flows|ears|terms)' },
             {

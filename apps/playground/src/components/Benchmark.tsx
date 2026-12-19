@@ -83,7 +83,8 @@ export function Benchmark() {
                 {progress && <span className="text-xs text-muted-foreground">{progress}</span>}
             </div>
 
-            <table className="w-full text-xs" data-testid="bench-table">
+            <div className="-mx-1 overflow-x-auto px-1">
+            <table className="w-full min-w-[34rem] text-xs" data-testid="bench-table">
                 <thead>
                     <tr className="text-left text-muted-foreground">
                         <th className="py-1 pr-2">Category</th><th className="pr-2">Model</th><th className="pr-2">Device</th><th className="pr-2">Tiers</th>
@@ -123,6 +124,7 @@ export function Benchmark() {
                     })}
                 </tbody>
             </table>
+            </div>
         </div>
     );
 }

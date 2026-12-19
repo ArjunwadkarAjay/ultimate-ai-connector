@@ -103,9 +103,6 @@ html.dark[data-accent='rose'], html.dark[data-accent='amber'], html.dark[data-ac
 }
 .vp-doc table {
     border-radius: 10px;
-    overflow: hidden;
-    display: table;
-    width: 100%;
 }
 .vp-doc tr:nth-child(2n) {
     background-color: var(--vp-c-bg-soft);
@@ -142,3 +139,23 @@ html.dark[data-accent='rose'], html.dark[data-accent='amber'], html.dark[data-ac
         animation: none !important;
     }
 }
+
+/* A table wider than the page scrolls sideways inside itself instead of widening the page. */
+.vp-doc table {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+/* The accent picker sits in the nav bar; below desktop width the bar has no room for it (light/dark stays). */
+@media (max-width: 1099px) {
+    .accent-picker { display: none !important; }
+}
+/* Tablets show the full menu: the search button keeps only its icon there, so the bar fits. */
+@media (min-width: 768px) and (max-width: 1099px) {
+    .VPNavBarSearch .DocSearch-Button-Placeholder,
+    .VPNavBarSearch .DocSearch-Button-Keys { display: none !important; }
+    .VPNavBarSearch .DocSearch-Button { padding: 0 10px; }
+}
+
