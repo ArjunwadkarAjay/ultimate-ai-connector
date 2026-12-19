@@ -62,9 +62,15 @@ export function ChatWindow({ className, placeholder, status = true, renderConten
     // scrollIntoView also scrolls the page, which jumps the whole screen on phones.
     const list = useRef<HTMLDivElement>(null);
     const follow = useRef(true);
+    const lastTop = useRef(0);
     const onScroll = () => {
         const el = list.current;
-        if (el) follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+        if (!el) return;
+        // Only moving up stops following: a scroll event from our own scroll can arrive after the reply
+        // grew again (its Copy row), and would otherwise read as the user leaving the end.
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 48) follow.current = true;
+        else if (el.scrollTop < lastTop.current - 1) follow.current = false;
+        lastTop.current = el.scrollTop;
     };
     useEffect(() => {
         const el = list.current;
@@ -72,6 +78,7 @@ export function ChatWindow({ className, placeholder, status = true, renderConten
         if (last?.role === 'user') follow.current = true;
         if (!el || !follow.current) return;
         el.scrollTop = el.scrollHeight;
+        lastTop.current = el.scrollTop;
     }, [chat.messages, chat.streaming, last]);
     // The list also gets shorter without a new message (the controls under the input wrap to a second line
     // once usage shows, the keyboard opens): keep the end in view then too.
@@ -79,7 +86,9 @@ export function ChatWindow({ className, placeholder, status = true, renderConten
         const el = list.current;
         if (!el || typeof ResizeObserver === 'undefined') return;
         const observer = new ResizeObserver(() => {
-            if (follow.current) el.scrollTop = el.scrollHeight;
+            if (!follow.current) return;
+            el.scrollTop = el.scrollHeight;
+            lastTop.current = el.scrollTop;
         });
         observer.observe(el);
         return () => observer.disconnect();

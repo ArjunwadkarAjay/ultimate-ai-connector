@@ -780,6 +780,11 @@ describe('Markdown in replies', () => {
         Object.defineProperty(list, 'scrollHeight', { configurable: true, get: () => 960 });
         resized?.();
         expect(list.scrollTop).toBe(960);
+        // Our own scroll's event arrives after the reply grew by its Copy row: still following.
+        Object.defineProperty(list, 'scrollHeight', { configurable: true, get: () => 1325 });
+        fireEvent.scroll(list);
+        resized?.();
+        expect(list.scrollTop).toBe(1325);
     });
 });
 
