@@ -73,6 +73,17 @@ export function ChatWindow({ className, placeholder, status = true, renderConten
         if (!el || !follow.current) return;
         el.scrollTop = el.scrollHeight;
     }, [chat.messages, chat.streaming, last]);
+    // The list also gets shorter without a new message (the controls under the input wrap to a second line
+    // once usage shows, the keyboard opens): keep the end in view then too.
+    useEffect(() => {
+        const el = list.current;
+        if (!el || typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(() => {
+            if (follow.current) el.scrollTop = el.scrollHeight;
+        });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
 
     // The composer grows with its text, up to a few lines.
     useEffect(() => {

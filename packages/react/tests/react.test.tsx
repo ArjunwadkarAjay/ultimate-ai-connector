@@ -752,6 +752,12 @@ describe('Markdown in replies', () => {
     });
 
     it('ChatWindow keeps the newest message in view, unless the user scrolled up to read', async () => {
+        let resized: (() => void) | undefined;
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback: () => void) { resized = callback; }
+            observe() { /* the test calls resized() itself */ }
+            disconnect() { resized = undefined; }
+        });
         const { engine } = makeEngine();
         const { container } = render(<AIProvider engine={engine} consent={false}><ChatWindow status={false} downloadPolicy="auto" /></AIProvider>);
         const list = container.querySelector('.uac-chat__messages') as HTMLDivElement;
@@ -770,6 +776,10 @@ describe('Markdown in replies', () => {
         expect(list.scrollTop).toBe(100);
         await ask('two'); // sending brings the list back to the end
         expect(list.scrollTop).toBe(900);
+        // The list gets shorter (the controls wrap): the end stays in view.
+        Object.defineProperty(list, 'scrollHeight', { configurable: true, get: () => 960 });
+        resized?.();
+        expect(list.scrollTop).toBe(960);
     });
 });
 
