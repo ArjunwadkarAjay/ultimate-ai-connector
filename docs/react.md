@@ -158,7 +158,7 @@ Models already on the device never ask. "Don't ask again on this site" calls `ai
 
 - `locale` on `<AIProvider>` picks the built-in texts: `en`, `es`, `fr`, `de`, `hi`, `mr`, `ja` or `zh` (`labelsFor(locale)` returns them).
 - `labels` on `<AIProvider>` replaces any text, for example `consentAllow: 'Télécharger'` (see `defaultLabels` for every key).
-- `styles.css` is optional. It defines `--uac-*` variables and `uac-` classes. Teal by default; set `<html data-theme="blue|green|amber|rose|slate">` for another accent. Light and dark follow the system; force one with `<html data-mode="light|dark">` (or `class="dark"`).
+- `styles.css` is optional. It defines `--uac-*` variables and `uac-` classes. Teal by default; set `<html data-theme="blue|green|amber|rose|slate">` for another accent. Light and dark follow the system; force one with `<html data-mode="light|dark">` (or `class="dark"`). Components use the system font; set `--uac-font: inherit` to use your page's font instead.
 
 ## Privacy and storage
 

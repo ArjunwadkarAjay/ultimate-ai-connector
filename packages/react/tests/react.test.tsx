@@ -10,6 +10,7 @@ import {
     DownloadConsent,
     ModelStatus,
     SignInPanel,
+    describeLoadError,
     AIChat,
     AISettingsPanel,
     Loader,
@@ -402,7 +403,7 @@ describe('SignInPanel', () => {
         const use = await screen.findByRole('button', { name: /Use this browser/ });
         await waitFor(() => expect((use as HTMLButtonElement).disabled).toBe(false));
         fireEvent.click(use);
-        expect((await screen.findByRole('alert')).textContent).toBe('no session');
+        expect((await screen.findByRole('alert')).textContent).toBe('Couldn\'t start the AI: no session');
     });
 
     it('speaks the language passed to AIProvider', async () => {
@@ -465,6 +466,17 @@ describe('AIChat', () => {
         expect(screen.getByTestId('uac-signin')).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: /Back/ }));
         expect(screen.getByPlaceholderText('Message…')).toBeTruthy();
+    });
+
+    it('says why the on-device model failed to load, after the loader is gone', async () => {
+        FakeEngine.fail.wasm = 'Failed to fetch';
+        const { engine } = makeEngine();
+        render(<AIProvider engine={engine}><AIChat signIn={{ kinds: ['device'] }} /></AIProvider>);
+        const use = await screen.findByRole('button', { name: /Use this device/ });
+        await waitFor(() => expect((use as HTMLButtonElement).disabled).toBe(false));
+        fireEvent.click(use);
+        expect((await screen.findByRole('alert')).textContent).toBe('Couldn\'t download the model. Check your connection and try again.');
+        expect(describeLoadError(new Error('out of memory'), labelsFor('en'))).toBe('Couldn\'t start the AI: out of memory');
     });
 });
 
