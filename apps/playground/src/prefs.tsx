@@ -70,21 +70,22 @@ export function Hint({ children, className = '' }: { children: ReactNode; classN
 }
 
 /** Language, colour and light/dark controls, for the header. */
-export function PrefsBar() {
+/** `idPrefix` keeps ids unique when a second bar is rendered (the phone menu). */
+export function PrefsBar({ idPrefix = '', className = '' }: { idPrefix?: string; className?: string } = {}) {
   const { t, lang, setLang, theme, setTheme, mode, setMode, openPrivacy } = usePrefs();
   const ModeIcon = { system: Monitor, light: Sun, dark: Moon };
   return (
-    <div className="flex shrink-0 items-center gap-2" data-testid="prefs-bar">
-      <button type="button" onClick={openPrivacy} title={t('privacy')} aria-label={t('privacy')} data-testid="privacy-open"
+    <div className={`flex shrink-0 flex-wrap items-center gap-2 ${className}`} data-testid={idPrefix ? undefined : 'prefs-bar'}>
+      <button type="button" onClick={openPrivacy} title={t('privacy')} aria-label={t('privacy')} data-testid={idPrefix ? undefined : 'privacy-open'}
         className="flex h-8 w-8 items-center justify-center rounded-md border border-input bg-card text-muted-foreground hover:text-foreground">
         <ShieldCheck size={14} aria-hidden />
       </button>
-      <label className="sr-only" htmlFor="lang-select">{t('language')}</label>
-      <select id="lang-select" value={lang} onChange={e => setLang(e.target.value)} title={t('language')}
+      <label className="sr-only" htmlFor={`${idPrefix}lang-select`}>{t('language')}</label>
+      <select id={`${idPrefix}lang-select`} value={lang} onChange={e => setLang(e.target.value)} title={t('language')}
         className="h-8 max-w-[5.5rem] rounded-md border border-input bg-background px-1.5 text-xs text-foreground sm:max-w-none sm:px-2">
         {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
       </select>
-      <div role="radiogroup" aria-label={t('theme')} className="hidden items-center gap-1.5 rounded-full border border-border bg-card px-2 py-1.5 sm:flex">
+      <div role="radiogroup" aria-label={t('theme')} className={`${idPrefix ? 'flex' : 'hidden sm:flex'} items-center gap-1.5 rounded-full border border-border bg-card px-2 py-1.5`}>
         {THEMES.map(name => (
           <button key={name} type="button" role="radio" aria-checked={theme === name} aria-label={t(name)} title={t(name)} onClick={() => setTheme(name)}
             className={`h-4 w-4 rounded-full transition-transform hover:scale-110 ${theme === name ? 'ring-2 ring-foreground ring-offset-2 ring-offset-card' : 'ring-1 ring-border'}`}

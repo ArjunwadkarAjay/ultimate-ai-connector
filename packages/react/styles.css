@@ -147,7 +147,7 @@
 .uac-consent p { margin: 0; }
 .uac-consent__title { margin: 0; font-size: 1.15em; }
 
-.uac-chat { display: flex; flex-direction: column; min-height: 24rem; font-size: 0.9375rem; }
+.uac-chat { display: flex; flex-direction: column; width: 100%; box-sizing: border-box; min-height: 24rem; min-width: 0; font-size: 0.9375rem; container-type: inline-size; container-name: uac-chat; }
 .uac-chat__header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding-bottom: 0.75rem; }
 .uac-chat__actions { display: flex; align-items: center; gap: 0.25rem; margin-inline-start: auto; }
 .uac-chat__messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1.25rem; padding: 0.5rem 0.25rem 1rem; }
@@ -282,7 +282,12 @@
 .uac-tip { position: relative; display: inline-grid; place-items: center; width: 0.95rem; height: 0.95rem; border-radius: 50%; border: 1px solid currentColor; font-size: 0.62rem; font-style: italic; font-weight: 700; cursor: help; opacity: 0.7; }
 .uac-tip:hover, .uac-tip:focus-visible { opacity: 1; outline: none; }
 .uac-tip::after { content: attr(data-tip); position: absolute; z-index: 20; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); width: max-content; max-width: 15rem; padding: 0.45rem 0.6rem; border-radius: var(--uac-radius); background: var(--uac-fg); color: var(--uac-bg); font-size: 0.75rem; font-weight: 400; font-style: normal; line-height: 1.4; text-transform: none; letter-spacing: normal; opacity: 0; visibility: hidden; transition: opacity .12s; pointer-events: none; box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
-.uac-tip:hover::after, .uac-tip:focus-visible::after { opacity: 1; visibility: visible; }
+.uac-tip:hover::after, .uac-tip:focus-visible::after, .uac-tip:focus::after { opacity: 1; visibility: visible; display: block; }
+/* A hidden tooltip takes no room: near the right edge it would otherwise widen the page on phones. */
+.uac-tip::after { display: none; }
+@media (max-width: 520px) {
+    .uac-tip::after { position: fixed; left: 0.75rem; right: 0.75rem; top: auto; bottom: max(0.75rem, env(safe-area-inset-bottom)); transform: none; width: auto; max-width: none; }
+}
 
 /* AIChat: the all-in-one chat */
 .uac-aichat { display: flex; flex-direction: column; min-height: 26rem; font-family: var(--uac-font); color: var(--uac-fg); }
@@ -398,3 +403,45 @@
     .uac-typing i { animation-duration: 2.4s; }
 }
 
+/* Narrow chats (phones, side panels): the chat adapts to its own width, wherever it is placed. */
+@container uac-chat (max-width: 480px) {
+    .uac-chat__header { padding-bottom: 0.5rem; }
+    .uac-chat__actions .uac-iconbutton > span { display: none; }
+    .uac-chat__actions .uac-iconbutton { padding: 0 0.5rem; }
+    .uac-status--pill .uac-status__text, .uac-status--pill .uac-muted { display: none; }
+    .uac-chat__messages { gap: 1rem; padding-inline: 0; }
+    .uac-message { gap: 0.55rem; }
+    .uac-message--user { max-width: 88%; }
+    .uac-message__avatar { width: 1.6rem; height: 1.6rem; }
+    .uac-md__code pre { font-size: 0.8rem; }
+    .uac-chat__input { padding-left: 0.8rem; border-radius: 1.2rem; }
+    .uac-chip { max-width: 11rem; padding: 0 0.5rem; }
+    .uac-chip__label { display: none; }
+    .uac-chat__hint { display: none; }
+    .uac-chat__empty { padding: 1.25rem 0.5rem; }
+    .uac-chat__empty h2 { font-size: 1.15rem; }
+}
+
+/* Phones: the Options panel opens as a sheet along the bottom of the screen instead of a popover. */
+@media (max-width: 520px) {
+    .uac-popover { position: fixed; left: 0.75rem; right: 0.75rem; bottom: max(0.75rem, env(safe-area-inset-bottom)); width: auto; max-width: none; box-shadow: 0 -8px 40px -12px rgb(0 0 0 / 0.45); }
+    .uac-signin { padding: 1.25rem 1rem; border-radius: calc(var(--uac-radius) * 1.3); }
+    .uac-signin__title { font-size: 1.2rem; }
+    .uac-consent { padding: 1.1rem; }
+    .uac-settings__group { padding: 0.8rem; }
+    .uac-settings__grid { grid-template-columns: 1fr 1fr; }
+    .uac-aichat__settings { width: auto; }
+    /* Touch targets: at least 40px tall. */
+    .uac-chip, .uac-iconbutton, .uac-context { min-height: 2.5rem; }
+    .uac-send { width: 2.5rem; height: 2.5rem; }
+}
+
+/* Grid and flex items do not shrink below their content by default; one-line, ellipsised texts would then
+   keep cards wider than a phone screen. Let every component shrink to the space it is given. */
+.uac-signin, .uac-signin > *, .uac-signin__group > *, .uac-aichat, .uac-aichat__signin > *, .uac-aichat__main > *,
+.uac-settings > *, .uac-settings__group > *, .uac-form > *, .uac-accounts > *, .uac-agent > *, .uac-panel > *, .uac-picker > * { min-width: 0; }
+.uac-signin { max-width: min(26rem, 100%); }
+.uac-command { max-width: 100%; box-sizing: border-box; }
+
+/* Rows that scroll sideways (tabs, the bridge command) must not make their parents wider than the screen. */
+.uac-tabs, .uac-command { contain: inline-size; }
