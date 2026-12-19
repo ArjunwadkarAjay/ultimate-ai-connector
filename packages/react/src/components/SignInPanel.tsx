@@ -200,9 +200,10 @@ export function SignInPanel({ className, logo, title, subtitle, kinds = ALL, acc
     );
 }
 
-/** A failed load in words a user can act on: network failures say so instead of "Failed to fetch". */
+/** A failed load in words a user can act on: network and storage failures say so instead of the browser's own wording. */
 export function describeLoadError(error: Error, labels: Labels): string {
     const message = error.message || String(error);
+    if (/no space|quota|not enough (storage|space)|disk is full/i.test(`${error.name} ${message}`)) return labels.noSpace;
     if (/failed to fetch|networkerror|network error|load failed|err_|fetch.*(abort|fail)/i.test(message)) return labels.downloadFailed;
     return format(labels.loadFailed, { reason: message });
 }

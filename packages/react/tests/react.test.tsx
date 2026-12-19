@@ -468,6 +468,26 @@ describe('AIChat', () => {
         expect(screen.getByPlaceholderText('Message…')).toBeTruthy();
     });
 
+    it('keeps the chat when another model is picked, and loads it on the next message', async () => {
+        const { engine } = makeEngine();
+        render(<AIProvider engine={engine}><AIChat signIn={{ kinds: ['device'] }} /></AIProvider>);
+        fireEvent.click(await screen.findByRole('button', { name: /Use this device/ }));
+        const input = await screen.findByPlaceholderText('Message…');
+        fireEvent.change(input, { target: { value: 'one' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        await screen.findByText('Hello one');
+        await act(() => engine.use({ kind: 'device', model: 'smollm2-360m-instruct' }, { load: false }));
+        expect(engine.getState().status).toBe('idle');
+        expect(screen.queryByTestId('uac-signin')).toBeNull();
+        expect(screen.getByText('Hello one')).toBeTruthy();
+        fireEvent.change(screen.getByPlaceholderText('Message…'), { target: { value: 'two' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        // The chat asks before downloading the new model; the question shows over the chat.
+        fireEvent.click(await screen.findByRole('button', { name: 'Download' }));
+        await screen.findByText('Hello two');
+        expect(engine.getState().status).toBe('ready');
+    });
+
     it('says why the on-device model failed to load, after the loader is gone', async () => {
         FakeEngine.fail.wasm = 'Failed to fetch';
         const { engine } = makeEngine();
@@ -477,6 +497,8 @@ describe('AIChat', () => {
         fireEvent.click(use);
         expect((await screen.findByRole('alert')).textContent).toBe('Couldn\'t download the model. Check your connection and try again.');
         expect(describeLoadError(new Error('out of memory'), labelsFor('en'))).toBe('Couldn\'t start the AI: out of memory');
+        expect(describeLoadError(new Error("Failed to execute 'write' on 'FileSystemSyncAccessHandle': No space available for this operation"), labelsFor('en'))).toMatch(/^Not enough storage/);
+        expect(describeLoadError(new DOMException('x', 'QuotaExceededError'), labelsFor('de'))).toMatch(/^Nicht genug Speicher/);
     });
 });
 
@@ -727,6 +749,27 @@ describe('Markdown in replies', () => {
         fireEvent.change(screen.getByRole('textbox'), { target: { value: 'again' } });
         fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
         expect(await screen.findByText('**Paris**')).toBeTruthy();
+    });
+
+    it('ChatWindow keeps the newest message in view, unless the user scrolled up to read', async () => {
+        const { engine } = makeEngine();
+        const { container } = render(<AIProvider engine={engine} consent={false}><ChatWindow status={false} downloadPolicy="auto" /></AIProvider>);
+        const list = container.querySelector('.uac-chat__messages') as HTMLDivElement;
+        Object.defineProperty(list, 'scrollHeight', { configurable: true, get: () => 900 });
+        Object.defineProperty(list, 'clientHeight', { configurable: true, get: () => 300 });
+        const ask = async (text: string) => {
+            fireEvent.change(screen.getByRole('textbox'), { target: { value: text } });
+            fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+            await screen.findByText(`Hello ${text}`);
+        };
+        await ask('one');
+        expect(list.scrollTop).toBe(900);
+        list.scrollTop = 100; // the user scrolls up to read
+        fireEvent.scroll(list);
+        await act(() => engine.use({ kind: 'device' }, { load: false }).then(() => undefined));
+        expect(list.scrollTop).toBe(100);
+        await ask('two'); // sending brings the list back to the end
+        expect(list.scrollTop).toBe(900);
     });
 });
 

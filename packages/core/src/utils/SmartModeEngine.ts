@@ -180,6 +180,8 @@ export class SmartModeEngine extends AbstractInferenceEngine {
     private resolvedConfig: ResolvedConfig | null = null;
     private activeGenerations = 0;
     private initializing: Promise<void> | null = null;
+    /** A use() in progress: the old backend is being released and the new one is not set yet. */
+    private switching: Promise<unknown> | null = null;
 
     constructor(options: SmartEngineOptions) {
         super();
@@ -663,6 +665,19 @@ export class SmartModeEngine extends AbstractInferenceEngine {
      * download ('idle', with `error`) are states, not errors; other failures reject.
      */
     async use(source: AISource, options: { load?: boolean; fallback?: Array<Engine | 'device'> } = {}): Promise<AIState> {
+        // A message sent while the old backend is still being released waits for the switch, instead of
+        // finding no engine (releasing a worker can take seconds, and people type right after picking).
+        const switching = this.switchSource(source, options);
+        const settled = switching.then(() => undefined, () => undefined);
+        this.switching = settled;
+        try {
+            return await switching;
+        } finally {
+            if (this.switching === settled) this.switching = null;
+        }
+    }
+
+    private async switchSource(source: AISource, options: { load?: boolean; fallback?: Array<Engine | 'device'> }): Promise<AIState> {
         // A load waiting for download consent ends as declined; any other load finishes first.
         this.cancelConsent();
         await this.initializing?.catch(() => undefined);
@@ -1066,6 +1081,8 @@ export class SmartModeEngine extends AbstractInferenceEngine {
 
     /** The loaded text engine; loads the text model first if needed (one call is enough to start). */
     private async requireEngine(): Promise<AbstractInferenceEngine> {
+        // Only the release step is waited for: with load: false the new model loads here, once.
+        while (this.switching) await this.switching;
         if (!this.initialized) await this.initialize();
         if (!this.activeEngine) throw new Error('No text model is loaded.');
         return this.activeEngine;

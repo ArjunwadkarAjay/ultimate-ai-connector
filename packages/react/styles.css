@@ -291,7 +291,7 @@
 }
 
 /* AIChat: the all-in-one chat */
-.uac-aichat { display: flex; flex-direction: column; min-height: 26rem; font-family: var(--uac-font); color: var(--uac-fg); }
+.uac-aichat { display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-height: 26rem; box-sizing: border-box; font-family: var(--uac-font); color: var(--uac-fg); }
 .uac-aichat__signin { display: grid; gap: 0.5rem; align-content: start; padding: 1rem 0; }
 .uac-aichat__cancel { justify-self: center; }
 .uac-aichat__main { flex: 1; display: flex; gap: 1rem; min-height: 0; }
@@ -299,6 +299,8 @@
 .uac-aichat__settings { width: 19rem; flex: none; overflow-y: auto; }
 .uac-button--on { color: var(--uac-accent); background: color-mix(in srgb, var(--uac-accent) 10%, transparent); }
 @media (max-width: 760px) { .uac-aichat__main { flex-direction: column; } .uac-aichat__settings { width: auto; } }
+/* Full-page AIChat on a phone: keep text and bubbles off the screen edge. */
+@media (max-width: 520px) { .uac-aichat { padding: 0.25rem 0.6rem max(0.5rem, env(safe-area-inset-bottom)); } }
 
 /* Loader */
 .uac-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -410,7 +412,7 @@
     .uac-chat__actions .uac-iconbutton > span { display: none; }
     .uac-chat__actions .uac-iconbutton { padding: 0 0.5rem; }
     .uac-status--pill .uac-status__text, .uac-status--pill .uac-muted { display: none; }
-    .uac-chat__messages { gap: 1rem; padding-inline: 0; }
+    .uac-chat__messages { gap: 1rem; padding-inline: 0.25rem; }
     .uac-message { gap: 0.55rem; }
     .uac-message--user { max-width: 88%; }
     .uac-message__avatar { width: 1.6rem; height: 1.6rem; }

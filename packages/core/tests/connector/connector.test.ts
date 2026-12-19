@@ -153,6 +153,23 @@ describe('use() and state', () => {
         expect((await ai.generate('x')).content).toBe('node-native:x');
     });
 
+    it('a message sent while use() is still releasing the old model waits for the switch', async () => {
+        const { ai, engines } = harness();
+        await ai.initialize();
+        let release!: () => void;
+        (engines[0] as FakeEngine).dispose.mockImplementationOnce(() => new Promise<undefined>(resolve => { release = () => resolve(undefined); }));
+        const switching = ai.use({ kind: 'key', provider: 'openai', apiKey: 'sk', model: 'gpt' }, { load: false });
+        const reply = ai.generate('hi');
+        const chunks: string[] = [];
+        const streamed = (async () => { for await (const chunk of ai.generateStream('yo')) chunks.push(chunk); })();
+        await new Promise(resolve => setTimeout(resolve, 10));
+        release();
+        await switching;
+        expect((await reply).content).toBe('http-api:hi');
+        await streamed;
+        expect(chunks.join('')).toBe('http-api:yo');
+    });
+
     it('marks generating while requests run, for both generate and generateStream', async () => {
         const { ai } = harness();
         const states = record(ai);
