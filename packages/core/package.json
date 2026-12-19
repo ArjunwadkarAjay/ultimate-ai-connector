@@ -61,7 +61,7 @@
     },
     "sideEffects": false,
     "dependencies": {
-        "@agentclientprotocol/sdk": "2.12.1",
+        "@agentclientprotocol/sdk": "2.15.0",
         "@ultimate-ai-connector/bridge-client": "workspace:^",
         "zod": "^3.25.76"
     }
