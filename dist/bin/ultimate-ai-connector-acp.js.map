@@ -1,0 +1,1 @@
+{"version":3,"file":"ultimate-ai-connector-acp.js","sourceRoot":"","sources":["../../src/bin/ultimate-ai-connector-acp.ts"],"names":[],"mappings":";AACA,OAAO,EAAE,WAAW,EAAE,MAAM,eAAe,CAAC;AAE5C,WAAW,EAAE,CAAC,KAAK,CAAC,KAAK,CAAC,EAAE;IACxB,OAAO,CAAC,MAAM,CAAC,KAAK,CAAC,+BAA+B,KAAK,EAAE,KAAK,IAAI,KAAK,IAAI,CAAC,CAAC;IAC/E,OAAO,CAAC,IAAI,CAAC,CAAC,CAAC,CAAC;AACpB,CAAC,CAAC,CAAC"}
