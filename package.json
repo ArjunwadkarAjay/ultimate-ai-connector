@@ -1,0 +1,63 @@
+{
+  "name": "@ultimate-ai-connector/bridge",
+  "version": "0.1.0-beta.3",
+  "description": "Let a web app use the AI agent on your computer (OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI, Pi, or ultimate-ai-connector) through the Agent Client Protocol. Run: npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge --allow-origin https://app.example.com",
+  "author": "Ajay Arjunwadkar",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "ultimate-ai-connector-bridge": "dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector.git",
+    "directory": "packages/bridge"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "ws": "8.23.1",
+    "@ultimate-ai-connector/core": "github:ArjunwadkarAjay/ultimate-ai-connector#pkg/core"
+  },
+  "optionalDependencies": {
+    "@ultimate-ai-connector/node": "github:ArjunwadkarAjay/ultimate-ai-connector#pkg/node"
+  },
+  "keywords": [
+    "ai",
+    "agent",
+    "acp",
+    "agent-client-protocol",
+    "bridge",
+    "local-ai",
+    "opencode",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "copilot"
+  ],
+  "homepage": "https://arjunwadkarajay.github.io/ultimate-ai-connector/",
+  "bugs": {
+    "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector/issues"
+  },
+  "gitBuild": {
+    "channel": "main"
+  }
+}
