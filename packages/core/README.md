@@ -7,7 +7,7 @@ Most apps should install `@ultimate-ai-connector/browser` or `@ultimate-ai-conne
 ## Install
 
 ```bash
-npm install @ultimate-ai-connector/core@beta
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/core
 ```
 
 ## Usage

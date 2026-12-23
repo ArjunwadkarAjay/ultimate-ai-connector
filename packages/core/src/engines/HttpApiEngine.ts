@@ -8,6 +8,7 @@ import {
     ReasoningEffort,
     StopReason,
 } from '../engine.js';
+import { BRIDGE_COMMAND } from '@ultimate-ai-connector/bridge-client';
 
 /** The wire format a provider speaks. */
 export type ApiFormat = 'openai-chat' | 'openai-responses' | 'anthropic' | 'gemini';
@@ -598,7 +599,7 @@ async function send(url: string, init: RequestInit): Promise<Response> {
     } catch (error) {
         if ((error as { name?: string })?.name === 'AbortError') throw error;
         const hint = isBrowser()
-            ? ' Some providers do not accept requests from browsers (CORS): use a provider that does, the local bridge\'s "byok" agent (npx @ultimate-ai-connector/bridge), or your own server.'
+            ? ` Some providers do not accept requests from browsers (CORS): use a provider that does, the local bridge's "byok" agent (${BRIDGE_COMMAND}), or your own server.`
             : '';
         throw new Error(`Could not reach ${hostOf(url)}: ${(error as Error)?.message ?? error}.${hint}`);
     }

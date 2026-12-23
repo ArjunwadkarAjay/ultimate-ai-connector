@@ -40,7 +40,7 @@ How ACP compares with other agent protocols:
 Browsers cannot start programs, so the user runs a small **bridge** once:
 
 ```bash
-npx @ultimate-ai-connector/bridge --allow-origin https://your-app.example
+npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge --allow-origin https://your-app.example
 ```
 
 ```
@@ -88,7 +88,7 @@ Adapters started through `npx` are pinned to reviewed versions. They are only us
 Any web or Node app can use the bridge without the rest of ultimate-ai-connector. The SDK has no inference engines; its only dependency is the ACP SDK.
 
 ```bash
-npm install @ultimate-ai-connector/bridge-client@beta
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge-client
 ```
 
 ```ts
@@ -130,7 +130,7 @@ Firefox and Safari handle pages on `https` reaching `ws://127.0.0.1` differently
 When the user's provider refuses browser requests, or they don't want to paste a key into a web page:
 
 ```bash
-ULTIMATE_AI_CONNECTOR_BYOK_MODEL=claude-sonnet-4-5 ANTHROPIC_API_KEY=… npx @ultimate-ai-connector/bridge --allow-origin https://your-app.example
+ULTIMATE_AI_CONNECTOR_BYOK_MODEL=claude-sonnet-4-5 ANTHROPIC_API_KEY=… npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge --allow-origin https://your-app.example
 ```
 
 The page then uses `agent: { name: 'byok' }`. The key stays in the user's terminal environment, and calls go from their computer to the provider.

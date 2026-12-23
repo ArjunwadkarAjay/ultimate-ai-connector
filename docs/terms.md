@@ -39,7 +39,7 @@ Two tables:
 | **AcpEngine** | Module | Shared ACP client: initialize, sessions, streaming, cancel, permission requests. | `packages/core/src/acp/AcpEngine.ts` |
 | **Transport** | Concept | How `AcpEngine` reaches an agent: subprocess stdio (Node) or a WebSocket to the bridge (browser). | `AcpTransport` in `AcpEngine.ts`, `AcpClientEngine.ts`, `bridge-client/src/transport.ts` |
 | **Known agent** | Concept | An agent the project can find and start: OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI, Pi, plus `on-device` and `byok`. | `packages/core/src/acp/registry.ts` |
-| **Bridge** | Module | Local helper (`npx @ultimate-ai-connector/bridge`) that lets a web page use an agent on the user's computer. | [ADR-0009](./adr/0009-localhost-bridge-security-model.md), `packages/bridge/src/server.ts` |
+| **Bridge** | Module | Local helper (`npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge`) that lets a web page use an agent on the user's computer. | [ADR-0009](./adr/0009-localhost-bridge-security-model.md), `packages/bridge/src/server.ts` |
 | **Pairing code** | Concept | Short code printed by the bridge that a page must send with every connection; 10 wrong codes lock it for a minute. | `packages/bridge/src/security.ts` |
 | **Pairing link** | Concept | `https://<app>/#ultimate-ai-connector-pair=CODE`; the client reads the code from the URL fragment. | `bridge-client/src/transport.ts` (`pairingCodeFromLocation`) |
 | **Allowed origin** | Concept | A site the user named with `--allow-origin`; the only sites the bridge answers. | `security.ts` (`originAllowed`) |

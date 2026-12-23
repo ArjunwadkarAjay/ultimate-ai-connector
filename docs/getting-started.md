@@ -7,11 +7,29 @@ Choose where inference should run, then create the matching platform engine. The
 Install the entry package and one platform package:
 
 ```bash
-npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta  # browser: WebGPU and WASM
-npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/node@beta     # Node: llama.cpp and ONNX Runtime
+# browser: WebGPU and WASM
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/browser
+# Node: llama.cpp and ONNX Runtime
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/node
 ```
 
-These install commands apply after the beta packages are published. They are not on npm yet; to run this checkout, follow the [workspace setup](https://github.com/ArjunwadkarAjay/ultimate-ai-connector#working-on-it). For a provider API without local inference runtimes, use `@ultimate-ai-connector/core` directly.
+These install the latest build from GitHub (see below). For a provider API without local inference runtimes, use `@ultimate-ai-connector/core` directly. To work on the library itself, follow the [workspace setup](https://github.com/ArjunwadkarAjay/ultimate-ai-connector#working-on-it).
+
+### Install from GitHub
+
+Every push to `main` builds each package onto its own branch of the repository, `pkg/<package>`, so new versions need no npm release. Install one with `github:ArjunwadkarAjay/ultimate-ai-connector#pkg/<package>`. The package name stays `@ultimate-ai-connector/<package>`, so imports do not change. The packages a build needs come from their branches of the same build.
+
+| You want | Install |
+|---|---|
+| The latest build from `main` | `npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk` |
+| The build from `dev` (newer, less tested) | `npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg-dev/sdk` |
+| One exact build | `npm install github:ArjunwadkarAjay/ultimate-ai-connector#<commit>`, using a commit of the `pkg/sdk` branch |
+| The npm release | `npm install @ultimate-ai-connector/sdk@beta` |
+
+- **Update:** `npm install` keeps the build in your lockfile, so installs are reproducible. Run `npm update` to move to the latest build.
+- **Bridge:** `npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge --allow-origin https://your-app` runs the latest bridge.
+- **pnpm and Yarn** take the same `github:` specs. Installing from GitHub needs `git` on the machine.
+- Builds are added as new commits and never rewritten, so a lockfile that pins an older build keeps installing. A build only reaches the branches after the tests pass.
 
 ## Pick a connection
 

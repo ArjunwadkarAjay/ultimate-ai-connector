@@ -3,7 +3,7 @@
 Let a web app use the AI agent on your computer: OpenCode, Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, Pi, on-device models, or your own API key. It works through the open [Agent Client Protocol](https://agentclientprotocol.com).
 
 ```bash
-npx @ultimate-ai-connector/bridge --allow-origin https://your-app.example
+npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge --allow-origin https://your-app.example
 ```
 
 The bridge prints the agents it found and a pairing code. Enter the code in the web app, or open the link it prints. Your browser may then ask whether the site may reach apps on your device; allow it.

@@ -88,7 +88,7 @@ test.describe('your local agent through the bridge', () => {
     test('pairs, lists the agent, and chats with it from the page', async ({ page, baseURL }) => {
         await startBridge(new URL(baseURL!).origin, 7459);
         await chooseBackend(page, 'acp');
-        await expect(page.getByTestId('bridge-command')).toHaveText(`npx @ultimate-ai-connector/bridge --allow-origin ${new URL(baseURL!).origin}`);
+        await expect(page.getByTestId('bridge-command')).toHaveText(`npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge --allow-origin ${new URL(baseURL!).origin}`);
         await page.getByTestId('bridge-url').fill('ws://127.0.0.1:7459');
         await page.getByTestId('bridge-pairing').fill('e2e1-test');
         await page.getByTestId('bridge-check').click();

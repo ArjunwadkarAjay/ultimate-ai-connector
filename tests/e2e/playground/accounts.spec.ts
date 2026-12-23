@@ -166,7 +166,7 @@ test.describe('sign in with your account', () => {
             await expect.poll(() => log, { timeout: 15_000 }).toContain('Pairing code: E2E2-TEST');
 
             await chooseAccount(page, 'chatgpt');
-            await expect(page.getByTestId('account-bridge')).toContainText('npx @ultimate-ai-connector/bridge login chatgpt');
+            await expect(page.getByTestId('account-bridge')).toContainText('npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge login chatgpt');
             await page.getByTestId('account-pairing').fill('E2E2-TEST');
             await page.getByTestId('account-bridge-url').fill('ws://127.0.0.1:7462');
             await page.getByTestId('connect-area').getByRole('button', { name: 'Continue with ChatGPT' }).click();

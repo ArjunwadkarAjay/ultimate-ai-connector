@@ -273,7 +273,7 @@ describe('AgentConnect', () => {
         const writeText = vi.fn(async () => undefined);
         vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
         render(<AIProvider engine={engine}><AgentConnect origin="https://app.example" onConnected={onConnected} /></AIProvider>);
-        expect(screen.getByText('npx @ultimate-ai-connector/bridge --allow-origin https://app.example')).toBeTruthy();
+        expect(screen.getByText('npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge --allow-origin https://app.example')).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
         await screen.findByText('Copied');
         expect(await screen.findByText('Enter the pairing code shown by the bridge.')).toBeTruthy();

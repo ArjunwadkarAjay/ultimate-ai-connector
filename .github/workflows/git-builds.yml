@@ -1,0 +1,55 @@
+name: Git builds
+
+# Builds every package onto its own branch, so apps can install straight from GitHub with no npm
+# release or approval:
+#
+#   main → pkg/<package>      npm i github:ArjunwadkarAjay/ultimate-ai-connector#pkg/core
+#   dev  → pkg-dev/<package>  npm i github:ArjunwadkarAjay/ultimate-ai-connector#pkg-dev/core
+#
+# Each branch holds what `pnpm pack` would publish, with the other @ultimate-ai-connector packages
+# taken from their branches of the same channel. Builds are added as new commits (never force-pushed),
+# so lockfiles that pin an older build keep working. A package that did not change gets no new commit.
+# See scripts/git-builds.mjs and docs/getting-started.md.
+
+on:
+  push:
+    branches: [main, dev]
+    paths: ['packages/**', 'pnpm-lock.yaml', 'scripts/git-builds.mjs', '.github/workflows/git-builds.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write # push the pkg/* and pkg-dev/* branches
+
+concurrency:
+  group: git-builds-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Only main and dev have channels: a manual run from another branch does nothing.
+    if: github.ref_name == 'main' || github.ref_name == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:libs
+      # A build that fails its tests never reaches the branches people install from.
+      - run: pnpm test
+      - name: Push the builds
+        run: node scripts/git-builds.mjs --channel ${{ github.ref_name == 'main' && 'main' || 'dev' }} --push origin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Summary
+        run: |
+          channel=${{ github.ref_name == 'main' && 'pkg' || 'pkg-dev' }}
+          {
+            echo "### Install from this build"
+            echo '```bash'
+            echo "npm i github:${{ github.repository }}#$channel/sdk github:${{ github.repository }}#$channel/browser"
+            echo "npx github:${{ github.repository }}#$channel/bridge --allow-origin https://your-app"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

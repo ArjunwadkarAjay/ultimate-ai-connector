@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { findLocalBridge, pairingCodeFromLocation, DEFAULT_BRIDGE_URL, KNOWN_ACCOUNTS } from '@ultimate-ai-connector/sdk';
+import { findLocalBridge, pairingCodeFromLocation, BRIDGE_COMMAND, DEFAULT_BRIDGE_URL, KNOWN_ACCOUNTS } from '@ultimate-ai-connector/sdk';
 import type { AccountConfig, AgentConfig, ApiConfig, LocalBridgeStatus } from '@ultimate-ai-connector/sdk';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -59,7 +59,7 @@ export function BackendSettings({ engine, onChange, disabled = false }: { engine
     const account = KNOWN_ACCOUNTS.find(p => p.name === accountProvider);
 
     const info = PROVIDERS.find(p => p.value === provider)!;
-    const startCommand = `npx @ultimate-ai-connector/bridge --allow-origin ${typeof location !== 'undefined' ? location.origin : 'https://your-app'}`;
+    const startCommand = `${BRIDGE_COMMAND} --allow-origin ${typeof location !== 'undefined' ? location.origin : 'https://your-app'}`;
 
     useEffect(() => {
         if (engine === 'http-api') {
@@ -104,14 +104,14 @@ export function BackendSettings({ engine, onChange, disabled = false }: { engine
                 <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
                     <input type="checkbox" data-testid="byok-remember" checked={remember} onChange={e => setRemember(e.target.checked)} /> Remember in this tab only
                 </label>
-                <p className="text-[11px] text-muted-foreground">If the provider blocks browser requests, run <code>npx @ultimate-ai-connector/bridge</code> with <code>ULTIMATE_AI_CONNECTOR_BYOK_MODEL</code> set and pick its “byok” agent: the key then stays on your computer.</p>
+                <p className="text-[11px] text-muted-foreground">If the provider blocks browser requests, run <code>{BRIDGE_COMMAND}</code> with <code>ULTIMATE_AI_CONNECTOR_BYOK_MODEL</code> set and pick its “byok” agent: the key then stays on your computer.</p>
             </fieldset>
         );
     }
 
     if (engine === 'account' && account) {
         const local = account.runsIn === 'local';
-        const loginCommand = `npx @ultimate-ai-connector/bridge login ${account.name}`;
+        const loginCommand = `${BRIDGE_COMMAND} login ${account.name}`;
         return (
             <fieldset disabled={disabled} className="space-y-2 disabled:opacity-60" data-testid="account-settings">
                 <p className="text-[11px] text-muted-foreground">Sign in with your own AI account: your plan or credits pay for the requests. No API key to copy.</p>

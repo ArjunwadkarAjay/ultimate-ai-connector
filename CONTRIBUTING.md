@@ -58,6 +58,8 @@ This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md). Be kind.
 Releases are automated with [Changesets](https://github.com/changesets/changesets):
 
 1. Every pull request with a user-visible change includes a changeset (`pnpm changeset`).
+**Between releases:** every push to `main` (and `dev`) that touches `packages/` runs the **Git builds** workflow. After the tests pass, it commits each package's build to `pkg/<package>` (`pkg-dev/<package>` for `dev`), which apps install with `npm i github:ArjunwadkarAjay/ultimate-ai-connector#pkg/<package>`. No approval is needed ([ADR-0020](docs/adr/0020-install-builds-from-git-branches.md)). Run it locally with `pnpm build:libs && node scripts/git-builds.mjs --channel main` (it only packs without `--push`).
+
 **How a release goes out now:** set the versions in `packages/*/package.json` (by hand, or with `pnpm version-packages` from pending changesets). Then run **Actions → Stage on npm** with the dry run unticked. It runs `pnpm release:check` and stages every package with `npm stage publish`. Then approve each staged version on npmjs.com, in this order: `bridge-client`, `core`, `browser`, `node`, `bridge`, `sdk`. The token can only stage, so nothing is public before you approve. The `Release` workflow below is no longer automatic: run it by hand only if you want a Version Packages pull request.
 
 2. When you run the `Release` workflow by hand, its `version` job opens or updates a **Version Packages** pull request that bumps the versions and updates the changelogs. It also starts CI on that pull request: GitHub runs no workflows for pull requests opened by `GITHUB_TOKEN`, and `main` requires the CI checks.
@@ -67,7 +69,7 @@ Releases are automated with [Changesets](https://github.com/changesets/changeset
 All public packages share one version number. While the project is in beta, releases go to the `beta` npm tag:
 
 ```bash
-npm i @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta
+npm i github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/browser
 ```
 
 ### One-time setup (repository owner)

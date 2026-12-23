@@ -18,8 +18,10 @@ ultimate-ai-connector lives in **one repository**: [ArjunwadkarAjay/ultimate-ai-
 ## Installing
 
 ```bash
-npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta   # web apps
-npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/node@beta      # servers (also Bun, Deno)
+# web apps
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/browser
+# servers (also Bun, Deno)
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/node
 ```
 
 Each app installs only its own platform's package.

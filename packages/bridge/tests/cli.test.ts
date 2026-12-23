@@ -25,7 +25,7 @@ describe('bridge command line', () => {
         await stop();
         const help: string[] = [];
         await (await runBridgeCli(['--help'], line => help.push(line)))();
-        expect(help[0]).toMatch(/^Usage: npx @ultimate-ai-connector\/bridge/);
+        expect(help[0]).toMatch(/^Usage: npx github:ArjunwadkarAjay\/ultimate-ai-connector#pkg\/bridge /);
     });
 });
 

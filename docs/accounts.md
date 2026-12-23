@@ -56,11 +56,11 @@ Anthropic (Claude) subscriptions are not offered: Anthropic's terms forbid third
 - **Browsers:** the page signs in through the bridge on the user's computer, so the tokens never reach the page:
 
   ```bash
-  npx @ultimate-ai-connector/bridge --allow-origin https://your.app
+  npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge --allow-origin https://your.app
   ```
 
   ```bash
-  npx @ultimate-ai-connector/bridge login chatgpt
+  npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge login chatgpt
   ```
 
   ```typescript
@@ -75,7 +75,7 @@ Anthropic (Claude) subscriptions are not offered: Anthropic's terms forbid third
 | Where | Stored in | Cleared by |
 |---|---|---|
 | Browser | `localStorage` for your site only (`uac:account:…`) | `signOut()` or the user clearing site data |
-| Node | `~/.config/ultimate-ai-connector/accounts.json` (mode 0600), or `$ULTIMATE_AI_CONNECTOR_ACCOUNTS_FILE` | `signOut()` or `npx @ultimate-ai-connector/bridge logout <provider>` |
+| Node | `~/.config/ultimate-ai-connector/accounts.json` (mode 0600), or `$ULTIMATE_AI_CONNECTOR_ACCOUNTS_FILE` | `signOut()` or `npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge logout <provider>` |
 
 `remember: false` keeps the sign-in in memory only. Pass `store` to keep it somewhere else (anything with `get`, `set` and `remove`). Expired ChatGPT tokens are refreshed before a request and after a 401; when the refresh is refused, the engine throws `SignInRequiredError` again. Signing out of ChatGPT also revokes the refresh token.
 

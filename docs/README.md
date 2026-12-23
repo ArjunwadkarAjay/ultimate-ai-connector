@@ -105,20 +105,20 @@ const res = await api.generate('Hello!', { maxTokens: 100 });
 
 ## Install
 
-The npm commands below apply after the beta packages are published. They are not on npm yet; to run the repository checkout, follow the [workspace setup](https://github.com/ArjunwadkarAjay/ultimate-ai-connector#working-on-it).
+These install the latest build straight from GitHub, with no npm release in between. `npm update` moves to a newer build; [Install from GitHub](./getting-started.md#install-from-github) covers the `dev` builds, pinning one build, and the npm release.
 
 ::: code-group
 
 ```bash [Web apps]
-npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/browser
 ```
 
 ```bash [Node.js]
-npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/node@beta
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/node
 ```
 
 ```bash [Core only]
-npm install @ultimate-ai-connector/core@beta
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/core
 ```
 
 :::

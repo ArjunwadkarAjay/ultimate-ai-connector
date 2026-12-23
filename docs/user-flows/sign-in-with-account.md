@@ -56,7 +56,7 @@ Requirements for this domain: [EARS](../ears/sign-in-with-account.md).
 | **Primary actor** | End user |
 | **Scope** | ultimate-ai-connector (library, bridge and ACP agent) |
 | **Level** | User goal |
-| **Preconditions** | The user runs `npx @ultimate-ai-connector/bridge` with the site allowed, and has the pairing code. |
+| **Preconditions** | The user runs `npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge` with the site allowed, and has the pairing code. |
 | **Minimal guarantees** | ChatGPT tokens never reach the page; they stay in the accounts file on the user's computer. |
 | **Success guarantees** | The page answers prompts on the user's ChatGPT plan. |
 | **Trigger** | The app creates an engine with `account: { provider: 'chatgpt', pairingCode }`. |

@@ -5,8 +5,10 @@ Run AI models locally, in the browser or in Node.js, with **one engine**: text g
 Install the entry package plus **one** platform package, so you download only what your platform needs:
 
 ```bash
-npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta   # web apps (WebGPU + WASM)
-npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/node@beta      # servers (llama.cpp; also Bun and Deno)
+# web apps (WebGPU + WASM)
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/browser
+# servers (llama.cpp; also Bun and Deno)
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/node
 ```
 
 ```ts

@@ -3,7 +3,7 @@
 `@ultimate-ai-connector/react` puts the whole connector in a React app: users choose where the AI runs, approve model downloads, keep several accounts, and chat. Each piece is a ready-made component, and each component is built on a hook you can use directly.
 
 ```bash
-npm install @ultimate-ai-connector/react@beta @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/react github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/browser
 ```
 
 ## Quickest start: one component
