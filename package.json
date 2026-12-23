@@ -1,0 +1,60 @@
+{
+  "name": "@ultimate-ai-connector/browser",
+  "version": "0.1.0-beta.3",
+  "description": "ultimate-ai-connector for the web: one engine for text (WebGPU/WASM), speech, vision, embeddings and images, on the device.",
+  "author": "Ajay Arjunwadkar",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector.git",
+    "directory": "packages/browser"
+  },
+  "homepage": "https://arjunwadkarajay.github.io/ultimate-ai-connector/",
+  "bugs": {
+    "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector/issues"
+  },
+  "keywords": [
+    "ai",
+    "llm",
+    "slm",
+    "webgpu",
+    "wasm",
+    "browser-ai",
+    "local-inference",
+    "ultimate-ai-connector"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@mlc-ai/web-llm": "^0.2.80",
+    "@wllama/wllama": "2.3.7",
+    "@huggingface/transformers": "^4.3.2",
+    "@ultimate-ai-connector/core": "github:ArjunwadkarAjay/ultimate-ai-connector#pkg-dev/core"
+  },
+  "sideEffects": [
+    "./dist/engines/workers/*"
+  ],
+  "gitBuild": {
+    "channel": "dev"
+  }
+}
