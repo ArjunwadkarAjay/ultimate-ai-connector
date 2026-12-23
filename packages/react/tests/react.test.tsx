@@ -10,6 +10,7 @@ import {
     DownloadConsent,
     ModelStatus,
     SignInPanel,
+    describeLoadError,
     AIChat,
     AISettingsPanel,
     Loader,
@@ -272,7 +273,7 @@ describe('AgentConnect', () => {
         const writeText = vi.fn(async () => undefined);
         vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
         render(<AIProvider engine={engine}><AgentConnect origin="https://app.example" onConnected={onConnected} /></AIProvider>);
-        expect(screen.getByText('npx @ultimate-ai-connector/bridge --allow-origin https://app.example')).toBeTruthy();
+        expect(screen.getByText('npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge --allow-origin https://app.example')).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
         await screen.findByText('Copied');
         expect(await screen.findByText('Enter the pairing code shown by the bridge.')).toBeTruthy();
@@ -402,7 +403,7 @@ describe('SignInPanel', () => {
         const use = await screen.findByRole('button', { name: /Use this browser/ });
         await waitFor(() => expect((use as HTMLButtonElement).disabled).toBe(false));
         fireEvent.click(use);
-        expect((await screen.findByRole('alert')).textContent).toBe('no session');
+        expect((await screen.findByRole('alert')).textContent).toBe('Couldn\'t start the AI: no session');
     });
 
     it('speaks the language passed to AIProvider', async () => {
@@ -465,6 +466,39 @@ describe('AIChat', () => {
         expect(screen.getByTestId('uac-signin')).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: /Back/ }));
         expect(screen.getByPlaceholderText('Message…')).toBeTruthy();
+    });
+
+    it('keeps the chat when another model is picked, and loads it on the next message', async () => {
+        const { engine } = makeEngine();
+        render(<AIProvider engine={engine}><AIChat signIn={{ kinds: ['device'] }} /></AIProvider>);
+        fireEvent.click(await screen.findByRole('button', { name: /Use this device/ }));
+        const input = await screen.findByPlaceholderText('Message…');
+        fireEvent.change(input, { target: { value: 'one' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        await screen.findByText('Hello one');
+        await act(() => engine.use({ kind: 'device', model: 'smollm2-360m-instruct' }, { load: false }));
+        expect(engine.getState().status).toBe('idle');
+        expect(screen.queryByTestId('uac-signin')).toBeNull();
+        expect(screen.getByText('Hello one')).toBeTruthy();
+        fireEvent.change(screen.getByPlaceholderText('Message…'), { target: { value: 'two' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        // The chat asks before downloading the new model; the question shows over the chat.
+        fireEvent.click(await screen.findByRole('button', { name: 'Download' }));
+        await screen.findByText('Hello two');
+        expect(engine.getState().status).toBe('ready');
+    });
+
+    it('says why the on-device model failed to load, after the loader is gone', async () => {
+        FakeEngine.fail.wasm = 'Failed to fetch';
+        const { engine } = makeEngine();
+        render(<AIProvider engine={engine}><AIChat signIn={{ kinds: ['device'] }} /></AIProvider>);
+        const use = await screen.findByRole('button', { name: /Use this device/ });
+        await waitFor(() => expect((use as HTMLButtonElement).disabled).toBe(false));
+        fireEvent.click(use);
+        expect((await screen.findByRole('alert')).textContent).toBe('Couldn\'t download the model. Check your connection and try again.');
+        expect(describeLoadError(new Error('out of memory'), labelsFor('en'))).toBe('Couldn\'t start the AI: out of memory');
+        expect(describeLoadError(new Error("Failed to execute 'write' on 'FileSystemSyncAccessHandle': No space available for this operation"), labelsFor('en'))).toMatch(/^Not enough storage/);
+        expect(describeLoadError(new DOMException('x', 'QuotaExceededError'), labelsFor('de'))).toMatch(/^Nicht genug Speicher/);
     });
 });
 
@@ -715,6 +749,42 @@ describe('Markdown in replies', () => {
         fireEvent.change(screen.getByRole('textbox'), { target: { value: 'again' } });
         fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
         expect(await screen.findByText('**Paris**')).toBeTruthy();
+    });
+
+    it('ChatWindow keeps the newest message in view, unless the user scrolled up to read', async () => {
+        let resized: (() => void) | undefined;
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback: () => void) { resized = callback; }
+            observe() { /* the test calls resized() itself */ }
+            disconnect() { resized = undefined; }
+        });
+        const { engine } = makeEngine();
+        const { container } = render(<AIProvider engine={engine} consent={false}><ChatWindow status={false} downloadPolicy="auto" /></AIProvider>);
+        const list = container.querySelector('.uac-chat__messages') as HTMLDivElement;
+        Object.defineProperty(list, 'scrollHeight', { configurable: true, get: () => 900 });
+        Object.defineProperty(list, 'clientHeight', { configurable: true, get: () => 300 });
+        const ask = async (text: string) => {
+            fireEvent.change(screen.getByRole('textbox'), { target: { value: text } });
+            fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+            await screen.findByText(`Hello ${text}`);
+        };
+        await ask('one');
+        expect(list.scrollTop).toBe(900);
+        list.scrollTop = 100; // the user scrolls up to read
+        fireEvent.scroll(list);
+        await act(() => engine.use({ kind: 'device' }, { load: false }).then(() => undefined));
+        expect(list.scrollTop).toBe(100);
+        await ask('two'); // sending brings the list back to the end
+        expect(list.scrollTop).toBe(900);
+        // The list gets shorter (the controls wrap): the end stays in view.
+        Object.defineProperty(list, 'scrollHeight', { configurable: true, get: () => 960 });
+        resized?.();
+        expect(list.scrollTop).toBe(960);
+        // Our own scroll's event arrives after the reply grew by its Copy row: still following.
+        Object.defineProperty(list, 'scrollHeight', { configurable: true, get: () => 1325 });
+        fireEvent.scroll(list);
+        resized?.();
+        expect(list.scrollTop).toBe(1325);
     });
 });
 

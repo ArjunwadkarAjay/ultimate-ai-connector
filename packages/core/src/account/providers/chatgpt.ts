@@ -1,3 +1,4 @@
+import { BRIDGE_COMMAND } from '@ultimate-ai-connector/bridge-client';
 import { HttpApiEngine } from '../../engines/HttpApiEngine.js';
 import type { AbstractInferenceEngine } from '../../engine.js';
 import { AccountSetupError, SignInRequiredError } from '../errors.js';
@@ -36,7 +37,7 @@ export class ChatGptProvider extends OAuthPkceProvider {
     readonly runsIn = 'local' as const;
     readonly defaultModel = '';
     readonly setup = {
-        app: 'Nothing to register for open-source or local use. Hosted or paid web apps need OpenAI\'s approval (Sign in with ChatGPT interest form). In browsers, users run the local bridge: npx @ultimate-ai-connector/bridge.',
+        app: `Nothing to register for open-source or local use. Hosted or paid web apps need OpenAI's approval (Sign in with ChatGPT interest form). In browsers, users run the local bridge: ${BRIDGE_COMMAND}.`,
         user: 'A ChatGPT Plus or Pro plan. Users review and limit this app\'s usage in ChatGPT Settings → Usage.',
     };
     protected readonly callbackPath = '/auth/callback';

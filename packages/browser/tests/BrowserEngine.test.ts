@@ -88,7 +88,7 @@ describe('BrowserEngine with the user\'s local agent (bridge)', () => {
     it('explains how to start the bridge when it is not running, then falls back', async () => {
         emulate(BROWSER_DEVICES[3]);
         const engine = new BrowserEngine({ logger: false, forceEngine: 'acp', agent: { name: 'opencode', pairingCode: 'ABCD-EFGH', bridgeUrl: 'ws://127.0.0.1:1' } });
-        await expect(engine.initialize()).rejects.toThrow(/npx @ultimate-ai-connector\/bridge --allow-origin/);
+        await expect(engine.initialize()).rejects.toThrow(/npx github:ArjunwadkarAjay\/ultimate-ai-connector#pkg\/bridge --allow-origin/);
         // Not running → the user's own API key (bring your own key), same engine object and API.
         const withFallback = new BrowserEngine({
             logger: false, forceEngine: 'acp', agent: { name: 'opencode', pairingCode: 'ABCD-EFGH', bridgeUrl: 'ws://127.0.0.1:1' },

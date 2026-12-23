@@ -3,7 +3,7 @@
 `@ultimate-ai-connector/react` puts the whole connector in a React app: users choose where the AI runs, approve model downloads, keep several accounts, and chat. Each piece is a ready-made component, and each component is built on a hook you can use directly.
 
 ```bash
-npm install @ultimate-ai-connector/react@beta @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/react github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/browser
 ```
 
 ## Quickest start: one component
@@ -158,7 +158,7 @@ Models already on the device never ask. "Don't ask again on this site" calls `ai
 
 - `locale` on `<AIProvider>` picks the built-in texts: `en`, `es`, `fr`, `de`, `hi`, `mr`, `ja` or `zh` (`labelsFor(locale)` returns them).
 - `labels` on `<AIProvider>` replaces any text, for example `consentAllow: 'Télécharger'` (see `defaultLabels` for every key).
-- `styles.css` is optional. It defines `--uac-*` variables and `uac-` classes. Teal by default; set `<html data-theme="blue|green|amber|rose|slate">` for another accent. Light and dark follow the system; force one with `<html data-mode="light|dark">` (or `class="dark"`).
+- `styles.css` is optional. It defines `--uac-*` variables and `uac-` classes. Teal by default; set `<html data-theme="blue|green|amber|rose|slate">` for another accent. Light and dark follow the system; force one with `<html data-mode="light|dark">` (or `class="dark"`). Components use the system font; set `--uac-font: inherit` to use your page's font instead.
 
 ## Privacy and storage
 

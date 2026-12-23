@@ -3,7 +3,7 @@
 React hooks and ready-made components for [ultimate-ai-connector](https://github.com/ArjunwadkarAjay/ultimate-ai-connector). With them users can choose where the AI runs (a model on their device, the browser's built-in AI, their own API key, their AI account or the agent on their computer), approve model downloads, switch between several accounts, and chat.
 
 ```bash
-npm install @ultimate-ai-connector/react@beta @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/react github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/browser
 ```
 
 ## Five lines to a chat
@@ -40,7 +40,7 @@ Each panel is also a component of its own:
 | `<SourcePicker>` | Tabs for device model, browser AI, API key, account and local agent; shows the device model and its download size |
 | `<ApiKeyForm>` | Provider, key, model (and server URL for compatible servers); tests the key; `allowRemember` keeps it in localStorage |
 | `<AccountSwitcher>` | Sign in, add another account, switch, remove; several accounts per provider |
-| `<AgentConnect>` | The `npx @ultimate-ai-connector/bridge` command, pairing code, and the agents on the user's computer |
+| `<AgentConnect>` | The `npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge` command, pairing code, and the agents on the user's computer |
 | `<ModelStatus>` | Source, status, progress bar, model and tier |
 | `<DownloadConsent>` | The download question (rendered by `<AIProvider>` unless `consent={false}`) |
 | `<ChatWindow>` | Messages, streaming, stop, clear; `renderContent` for Markdown |

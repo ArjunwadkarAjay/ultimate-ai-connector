@@ -15,21 +15,27 @@
 - ✅ **The user's own AI account**: one-click sign-in with OpenRouter, Puter or their ChatGPT plan, billed to them ([accounts](docs/accounts.md))
 - ✅ **Switch at runtime, with consent**: `ai.use(source)` moves between all of the above; `downloadPolicy: 'ask'` asks before any model download; several accounts per provider ([switching and consent](docs/configuration.md#switching-source-at-runtime))
 - ✅ **React components**: a complete `<AIChat>` (sign-in page, chat, settings), source picker, API-key form, account switcher, agent pairing, download prompt, privacy notice, loaders, a settings panel for every engine option, and a chat window with model, effort and context controls; texts in 8 languages and themes (`@ultimate-ai-connector/react`, [React](docs/react.md))
-- ✅ **The user's own agent**: OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI or Pi on their computer, through the open Agent Client Protocol (`npx @ultimate-ai-connector/bridge` for web apps) ([agents](docs/agents.md))
+- ✅ **The user's own agent**: OpenCode, Claude Code, Codex, Gemini CLI, Copilot CLI or Pi on their computer, through the open Agent Client Protocol (`npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge` for web apps) ([agents](docs/agents.md))
 - ✅ **Private by default**: models are cached only for your site; opt-in sharing via Cross-Origin Storage ([storage](docs/storage.md))
 - ✅ **Bring any model**: a Hugging Face repo, a URL, a local file or a WebLLM id via one `model` option
 - ✅ **Tested on every device class**: unit, real-Chromium and real-Docker device matrices, plus per-tier benchmarks with real models ([testing](docs/testing.md), [benchmarks](docs/benchmarks.md))
 
-> **Status:** beta. Versions are published to npm under the `beta` tag, so install with `@beta` until the first stable release. To run everything from a clone, see [Working on it](#working-on-it).
+> **Status:** beta. Install the latest build straight from GitHub (below): every push to `main` updates it, with no npm release in between. The npm releases (`@beta` tag) come less often. To run everything from a clone, see [Working on it](#working-on-it).
 
 ## Install
 
 ```bash
-npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/browser@beta   # web apps: WebGPU + WASM
-npm install @ultimate-ai-connector/react@beta                                    # + React hooks and components
-npm install @ultimate-ai-connector/sdk@beta @ultimate-ai-connector/node@beta      # servers: llama.cpp (also Bun, Deno)
-npm install @ultimate-ai-connector/core@beta                                     # just the router, catalog and cloud APIs (no native deps)
+# web apps: WebGPU + WASM
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/browser
+# + React hooks and components
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/react
+# servers: llama.cpp (also Bun, Deno)
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/sdk github:ArjunwadkarAjay/ultimate-ai-connector#pkg/node
+# just the router, catalog and cloud APIs (no native deps)
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/core
 ```
+
+These install the latest build of each package from its `pkg/<package>` branch; `npm update` moves to a newer build, and `#pkg-dev/<package>` gives the build from `dev`. The npm release works too: `npm install @ultimate-ai-connector/sdk@beta …`. Details: [Install from GitHub](docs/getting-started.md#install-from-github).
 
 ## Quick start
 

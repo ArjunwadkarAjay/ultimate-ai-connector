@@ -1,10 +1,12 @@
 /**
- * npx @ultimate-ai-connector/bridge --allow-origin https://app.example.com
+ * npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge --allow-origin https://app.example.com
+ * (or npx @ultimate-ai-connector/bridge, the npm release)
  *
  * Lets that web app use an AI agent installed on this computer (OpenCode, Claude Code, Codex,
  * Gemini CLI, Copilot CLI, Pi, or ultimate-ai-connector) over the Agent Client Protocol.
  */
 import { spawn } from 'child_process';
+import { BRIDGE_COMMAND } from '@ultimate-ai-connector/core';
 import { accountAgent, discoverAgents } from './agents.js';
 import { DEFAULT_BRIDGE_PORT, startBridge } from './server.js';
 import { normaliseOrigin } from './security.js';
@@ -18,9 +20,9 @@ export interface BridgeCliOptions {
     pairingCode?: string;
 }
 
-const HELP = `Usage: npx @ultimate-ai-connector/bridge --allow-origin <https://your-app> [options]
-       npx @ultimate-ai-connector/bridge login chatgpt     Sign in with your ChatGPT plan on this computer
-       npx @ultimate-ai-connector/bridge logout chatgpt    Sign out
+const HELP = `Usage: ${BRIDGE_COMMAND} --allow-origin <https://your-app> [options]
+       ${BRIDGE_COMMAND} login chatgpt     Sign in with your ChatGPT plan on this computer
+       ${BRIDGE_COMMAND} logout chatgpt    Sign out
 
 Lets a web app you trust use an AI agent installed on this computer.
 
@@ -84,7 +86,7 @@ export function parseBridgeCli(argv: string[]): BridgeCliOptions | 'help' {
  * (ChatGPT), in the terminal. Web pages can also ask for the sign-in through the bridge.
  */
 export async function runAccountCommand(action: 'login' | 'logout', provider: string | undefined, run: (command: string, args: string[]) => Promise<number> = runInherited): Promise<number> {
-    if (!provider) throw new Error(`Usage: npx @ultimate-ai-connector/bridge ${action} chatgpt`);
+    if (!provider) throw new Error(`Usage: ${BRIDGE_COMMAND} ${action} chatgpt`);
     const agent = accountAgent(provider);
     if (!agent) throw new Error(`"${provider}" is not an account that signs in on this computer, or @ultimate-ai-connector/node is not installed next to the bridge.`);
     return run(agent.command, [...agent.args, `--${action}`]);

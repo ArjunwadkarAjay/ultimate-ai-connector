@@ -5,7 +5,7 @@ In-browser AI for [ultimate-ai-connector](https://github.com/ArjunwadkarAjay/ult
 ## Install
 
 ```bash
-npm install @ultimate-ai-connector/browser@beta
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/browser
 ```
 
 ## Usage
@@ -37,7 +37,7 @@ Apache-2.0. Model weights are licensed separately by their authors.
 
 ```ts
 new BrowserEngine({ forceEngine: 'http-api', apiConfig: { provider: 'anthropic', apiKey: userKey, modelName: 'claude-sonnet-4-5' } });
-new BrowserEngine({ forceEngine: 'acp', agent: { name: 'opencode', pairingCode } }); // after `npx @ultimate-ai-connector/bridge --allow-origin <your site>`
+new BrowserEngine({ forceEngine: 'acp', agent: { name: 'opencode', pairingCode } }); // after `npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge --allow-origin <your site>`
 ```
 
 `findLocalBridge()` tells you whether the user's bridge is running and which agents it offers. `fallback: ['acp', 'http-api', 'device']` tries backends in order. See [Local agents & BYOK](https://github.com/ArjunwadkarAjay/ultimate-ai-connector/blob/main/docs/agents.md).

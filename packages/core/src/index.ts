@@ -24,7 +24,7 @@ export * from './acp/prompt.js';
 export * from './acp/AcpEngine.js';
 export * from './acp/registry.js';
 export * from './account/index.js';
-export { bridgeTransport, findLocalBridge, pairingCodeFromLocation, BRIDGE_SUBPROTOCOL, DEFAULT_BRIDGE_URL, connectBridge } from '@ultimate-ai-connector/bridge-client';
+export { bridgeTransport, findLocalBridge, pairingCodeFromLocation, BRIDGE_COMMAND, BRIDGE_SUBPROTOCOL, DEFAULT_BRIDGE_URL, connectBridge } from '@ultimate-ai-connector/bridge-client';
 export type { WebSocketLikeConstructor, BridgeConnectOptions, LocalBridgeStatus, BridgeSession, BridgeAgentInfo, ConnectBridgeOptions, PromptOptions, BridgePermissionRequest } from '@ultimate-ai-connector/bridge-client';
 export * from './connector/types.js';
 export * from './connector/sources.js';

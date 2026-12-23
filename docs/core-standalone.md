@@ -15,7 +15,7 @@ Use `@ultimate-ai-connector/core` when you want to:
 ## Installation
 
 ```bash
-npm install @ultimate-ai-connector/core@beta
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/core
 ```
 
 No other ultimate-ai-connector packages are required.

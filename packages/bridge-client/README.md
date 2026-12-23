@@ -7,7 +7,7 @@ This package speaks the Agent Client Protocol (ACP); it does not include inferen
 ## Install
 
 ```bash
-npm install @ultimate-ai-connector/bridge-client@beta
+npm install github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge-client
 ```
 
 ## Connect to a local agent
@@ -15,7 +15,7 @@ npm install @ultimate-ai-connector/bridge-client@beta
 Start the bridge on the user's computer and allow your app's origin:
 
 ```bash
-npx @ultimate-ai-connector/bridge --allow-origin https://your-app.example
+npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge --allow-origin https://your-app.example
 ```
 
 The bridge prints a pairing code. Ask the user for that code, then connect to an agent offered by

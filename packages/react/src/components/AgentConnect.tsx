@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { pairingCodeFromLocation } from '@ultimate-ai-connector/core';
+import { BRIDGE_COMMAND, pairingCodeFromLocation } from '@ultimate-ai-connector/core';
 import { useAI, useLabels } from '../context.js';
 import { useLocalBridge } from '../hooks.js';
 
@@ -8,7 +8,7 @@ export interface AgentConnectProps {
     bridgeUrl?: string;
     /** The site the bridge must allow. Default: this page's origin. */
     origin?: string;
-    /** The command shown to start the bridge. Default: `npx @ultimate-ai-connector/bridge --allow-origin <origin>`. */
+    /** The command shown to start the bridge. Default: `BRIDGE_COMMAND --allow-origin <origin>` (the latest bridge from GitHub). */
     command?: string;
     onConnected?: (agent: string) => void;
 }
@@ -26,7 +26,7 @@ export function AgentConnect({ className, bridgeUrl, origin, command: customComm
     const [error, setError] = useState('');
     const { status, refresh } = useLocalBridge({ bridgeUrl, pairingCode: submitted });
     const site = origin ?? (globalThis as { location?: Location }).location?.origin ?? 'https://your.site';
-    const command = customCommand ?? `npx @ultimate-ai-connector/bridge --allow-origin ${site}`;
+    const command = customCommand ?? `${BRIDGE_COMMAND} --allow-origin ${site}`;
 
     const copy = async () => {
         try {

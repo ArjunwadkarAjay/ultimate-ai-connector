@@ -53,15 +53,46 @@ export function ChatWindow({ className, placeholder, status = true, renderConten
     });
     const chat = useChat(options);
     const [input, setInput] = useState('');
-    const end = useRef<HTMLDivElement>(null);
     const box = useRef<HTMLTextAreaElement>(null);
     const shown = chat.messages.filter(m => m.role !== 'system');
     const last = shown[shown.length - 1];
     const waiting = chat.streaming && last?.role === 'user';
 
+    // Follow the reply to the end of the list, unless the user scrolled up to read. Scroll the list itself:
+    // scrollIntoView also scrolls the page, which jumps the whole screen on phones.
+    const list = useRef<HTMLDivElement>(null);
+    const follow = useRef(true);
+    const lastTop = useRef(0);
+    const onScroll = () => {
+        const el = list.current;
+        if (!el) return;
+        // Only moving up stops following: a scroll event from our own scroll can arrive after the reply
+        // grew again (its Copy row), and would otherwise read as the user leaving the end.
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 48) follow.current = true;
+        else if (el.scrollTop < lastTop.current - 1) follow.current = false;
+        lastTop.current = el.scrollTop;
+    };
     useEffect(() => {
-        end.current?.scrollIntoView?.({ block: 'end' });
-    }, [chat.messages]);
+        const el = list.current;
+        // A new message from the user always brings the list back to the end.
+        if (last?.role === 'user') follow.current = true;
+        if (!el || !follow.current) return;
+        el.scrollTop = el.scrollHeight;
+        lastTop.current = el.scrollTop;
+    }, [chat.messages, chat.streaming, last]);
+    // The list also gets shorter without a new message (the controls under the input wrap to a second line
+    // once usage shows, the keyboard opens): keep the end in view then too.
+    useEffect(() => {
+        const el = list.current;
+        if (!el || typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(() => {
+            if (!follow.current) return;
+            el.scrollTop = el.scrollHeight;
+            lastTop.current = el.scrollTop;
+        });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
 
     // The composer grows with its text, up to a few lines.
     useEffect(() => {
@@ -98,7 +129,7 @@ export function ChatWindow({ className, placeholder, status = true, renderConten
                     </span>
                 </header>
             ) : null}
-            <div className="uac-chat__messages" aria-live="polite">
+            <div className="uac-chat__messages" aria-live="polite" ref={list} onScroll={onScroll}>
                 {shown.length === 0 ? (
                     <div className="uac-chat__empty">
                         <span className="uac-chat__logo" aria-hidden="true"><Icon name="model" size={22} /></span>
@@ -135,7 +166,6 @@ export function ChatWindow({ className, placeholder, status = true, renderConten
                     </div>
                 ) : null}
                 {chat.error ? <p className="uac-error uac-chat__error" role="alert">{chat.error.message}</p> : null}
-                <div ref={end} />
             </div>
             <div className="uac-chat__footer">
                 <form className="uac-chat__input" onSubmit={event => {

@@ -76,7 +76,7 @@ describe('bridge client', () => {
     });
 
     it('explains why it cannot connect', async () => {
-        await expect(bridgeTransport({ name: 'x', pairingCode: 'C' }, { WebSocket: fakeSocketClass('refuse').FakeSocket })).rejects.toThrow('The ultimate-ai-connector bridge refused the connection: Wrong or missing pairing code. Start it on this computer with: npx @ultimate-ai-connector/bridge');
+        await expect(bridgeTransport({ name: 'x', pairingCode: 'C' }, { WebSocket: fakeSocketClass('refuse').FakeSocket })).rejects.toThrow('The ultimate-ai-connector bridge refused the connection: Wrong or missing pairing code. Start it on this computer with: npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge');
         await expect(bridgeTransport({ name: 'x', pairingCode: 'C' }, { WebSocket: fakeSocketClass('error').FakeSocket })).rejects.toThrow(/Could not connect to the ultimate-ai-connector bridge at ws:\/\/127\.0\.0\.1:7457/);
         await expect(bridgeTransport({ pairingCode: 'C' }, { WebSocket: fakeSocketClass('agent').FakeSocket })).rejects.toThrow('choose an agent by name');
         await expect(bridgeTransport({ name: 'x' }, { WebSocket: fakeSocketClass('agent').FakeSocket })).rejects.toThrow('Enter the pairing code');

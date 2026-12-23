@@ -14,12 +14,19 @@ export interface BridgeAgent {
     pairingCode?: string;
 }
 
-/** Where `npx @ultimate-ai-connector/bridge` listens by default. */
+/**
+ * The command that starts the bridge on the user's computer, as shown in hints and UIs. It runs the
+ * latest build from GitHub (the `pkg/bridge` branch, built from main), so a new bridge needs no npm
+ * release. `npx @ultimate-ai-connector/bridge` runs the npm release instead.
+ */
+export const BRIDGE_COMMAND = 'npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge';
+
+/** Where the bridge (`BRIDGE_COMMAND`) listens by default. */
 export const DEFAULT_BRIDGE_URL = 'ws://127.0.0.1:7457';
 /** WebSocket subprotocol the bridge speaks; the pairing code rides along as `pair.<code>`. */
 export const BRIDGE_SUBPROTOCOL = 'ultimate-ai-connector-acp.v1';
 
-const START_HINT = 'Start it on this computer with: npx @ultimate-ai-connector/bridge --allow-origin <this site>';
+const START_HINT = `Start it on this computer with: ${BRIDGE_COMMAND} --allow-origin <this site>`;
 
 /** A WebSocket constructor (the browser's, or `ws` in Node with an Origin header). */
 export interface WebSocketLikeConstructor {

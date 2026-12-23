@@ -11,7 +11,7 @@ Requirements for this domain: [EARS](../ears/local-agents-bridge.md).
 | **Primary actor** | End user |
 | **Scope** | ultimate-ai-connector (library in the developer's app) |
 | **Level** | User goal |
-| **Preconditions** | The user can run `npx @ultimate-ai-connector/bridge` on the same computer as the browser. |
+| **Preconditions** | The user can run `npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge` on the same computer as the browser. |
 | **Minimal guarantees** | No agent starts and no agent list is shown without a valid pairing code from an allowed origin. |
 | **Success guarantees** | `findLocalBridge` returns `paired: true` and the list of agent names. |
 | **Trigger** | The user starts the bridge with `--allow-origin <the app's origin>`. |

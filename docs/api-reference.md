@@ -10,7 +10,7 @@ The primary goal of ultimate-ai-connector is to keep your code clean and platfor
 | `@ultimate-ai-connector/browser` | `BrowserEngine` | Every task in the browser (WebGPU / WASM / built-in AI for text, transformers.js for the rest) |
 | `@ultimate-ai-connector/node` | `NodeEngine` | Every task in Node.js (llama.cpp for text, ONNX Runtime for the rest) |
 | `@ultimate-ai-connector/core` | `HttpApiEngine`, `AcpEngine`, `findLocalBridge`, `SmartRouter`, `TaskRouter`, `DEFAULT_MODEL_CATALOG`, `KNOWN_AGENTS`, `toSamples`, … | Platform-agnostic utilities |
-| `@ultimate-ai-connector/bridge` | `npx @ultimate-ai-connector/bridge` | Lets a web page use an agent installed on the user's computer ([agents](./agents.md)) |
+| `@ultimate-ai-connector/bridge` | `npx github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge` | Lets a web page use an agent installed on the user's computer ([agents](./agents.md)) |
 
 ---
 

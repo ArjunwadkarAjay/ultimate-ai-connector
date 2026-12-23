@@ -169,6 +169,10 @@ export const defaultLabels = {
     lengthShort: 'Short',
     lengthMedium: 'Medium',
     lengthLong: 'Long',
+    // A failed load
+    loadFailed: 'Couldn\'t start the AI: {reason}',
+    downloadFailed: 'Couldn\'t download the model. Check your connection and try again.',
+    noSpace: 'Not enough storage for the model. Free some space (private tabs get less), or pick a smaller model.',
 };
 
 export type Labels = typeof defaultLabels;

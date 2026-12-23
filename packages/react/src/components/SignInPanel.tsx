@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { AISourceKind } from '@ultimate-ai-connector/core';
 import { useAI, useLabels } from '../context.js';
 import { useAccounts, useAIState, useSources } from '../hooks.js';
-import { format, formatSize } from '../labels.js';
+import { format, formatSize, type Labels } from '../labels.js';
 import { ApiKeyForm, type ApiKeyFormProps } from './ApiKeyForm.js';
 import { AgentConnect } from './AgentConnect.js';
 import { Loader } from './Loader.js';
@@ -78,7 +78,8 @@ export function SignInPanel({ className, logo, title, subtitle, kinds = ALL, acc
             await work();
             onConnected?.(kind);
         } catch (caught) {
-            setError(caught instanceof Error ? caught.message : String(caught));
+            const failure = caught instanceof Error ? caught : new Error(String(caught));
+            setError(kind === 'device' || kind === 'browser' ? describeLoadError(failure, labels) : failure.message);
         } finally {
             setBusy(null);
         }
@@ -121,7 +122,10 @@ export function SignInPanel({ className, logo, title, subtitle, kinds = ALL, acc
     }
 
     const withoutAccount = kinds.filter(k => k !== 'account');
-    const shownError = error || accountError?.message || '';
+    // A failed load moves the chat to the loader and back, which remounts this panel and loses the error
+    // caught in run(), so the engine's own error state is shown too.
+    const loadError = state.status === 'error' && state.error ? describeLoadError(state.error, labels) : '';
+    const shownError = error || loadError || accountError?.message || '';
 
     return (
         <div className={`uac-signin ${className ?? ''}`.trim()} data-testid="uac-signin">
@@ -194,4 +198,12 @@ export function SignInPanel({ className, logo, title, subtitle, kinds = ALL, acc
             {footer === undefined ? <p className="uac-signin__footer">{labels.signInFooter}</p> : footer}
         </div>
     );
+}
+
+/** A failed load in words a user can act on: network and storage failures say so instead of the browser's own wording. */
+export function describeLoadError(error: Error, labels: Labels): string {
+    const message = error.message || String(error);
+    if (/no space|quota|not enough (storage|space)|disk is full/i.test(`${error.name} ${message}`)) return labels.noSpace;
+    if (/failed to fetch|networkerror|network error|load failed|err_|fetch.*(abort|fail)/i.test(message)) return labels.downloadFailed;
+    return format(labels.loadFailed, { reason: message });
 }

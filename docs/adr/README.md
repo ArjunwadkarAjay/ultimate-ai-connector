@@ -23,6 +23,7 @@ Each record explains one decision: the context, what was decided, and what follo
 | [0017](./0017-sign-in-with-the-users-account.md) | Sign in with the user's AI account | Proposed | 2026-12-10 | 8bb8ae3, 5dbdafc, fb20598 |
 | [0018](./0018-runtime-sources-consent-and-react.md) | Switch source at runtime, ask before downloads, several accounts, React components | Proposed | 2026-12-14 | this branch |
 | [0019](./0019-cloud-options-usage-and-context.md) | Cloud options, usage and context | Proposed | 2026-12-15 | this branch |
+| [0020](./0020-install-builds-from-git-branches.md) | Install builds from git branches | Proposed | 2026-12-23 | this branch |
 
 ## Adding a record
 
