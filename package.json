@@ -1,0 +1,62 @@
+{
+  "name": "@ultimate-ai-connector/react",
+  "version": "0.1.0-beta.3",
+  "description": "React hooks and ready-made components for ultimate-ai-connector: pick the AI source (on-device model, built-in browser AI, the user's key, their account or local agent), ask before model downloads, switch between several accounts, and chat.",
+  "author": "Ajay Arjunwadkar",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": "./styles.css"
+  },
+  "files": [
+    "dist",
+    "styles.css",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector.git",
+    "directory": "packages/react"
+  },
+  "homepage": "https://arjunwadkarajay.github.io/ultimate-ai-connector/",
+  "bugs": {
+    "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector/issues"
+  },
+  "keywords": [
+    "ai",
+    "llm",
+    "react",
+    "hooks",
+    "chat",
+    "local-ai",
+    "byok",
+    "ultimate-ai-connector"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "dependencies": {
+    "@ultimate-ai-connector/core": "github:ArjunwadkarAjay/ultimate-ai-connector#pkg/core"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
+  "gitBuild": {
+    "channel": "main"
+  }
+}

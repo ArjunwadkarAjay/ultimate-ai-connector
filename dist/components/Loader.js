@@ -1,0 +1,7 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+/** A spinner, with an optional label and progress bar. Respects reduced motion. */
+export function Loader({ className, label, progress, size = 'md', block = false }) {
+    const pct = progress === undefined ? undefined : Math.round(Math.min(1, Math.max(0, progress)) * 100);
+    return (_jsxs("div", { className: `uac-loader uac-loader--${size}${block ? ' uac-loader--block' : ''} ${className ?? ''}`.trim(), role: "status", "aria-live": "polite", children: [_jsxs("span", { className: "uac-loader__row", children: [_jsx("span", { className: "uac-loader__spinner", "aria-hidden": "true" }), label ? _jsx("span", { className: "uac-loader__label", children: label }) : _jsx("span", { className: "uac-sr", children: "Loading" }), pct !== undefined ? _jsxs("span", { className: "uac-loader__pct", children: [pct, "%"] }) : null] }), pct !== undefined ? (_jsx("span", { className: "uac-progress uac-loader__bar", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": pct, children: _jsx("span", { className: "uac-progress__bar", style: { width: `${Math.max(3, pct)}%` } }) })) : null] }));
+}
+//# sourceMappingURL=Loader.js.map
