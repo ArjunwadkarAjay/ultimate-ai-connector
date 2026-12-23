@@ -1,0 +1,61 @@
+{
+  "name": "@ultimate-ai-connector/core",
+  "version": "0.1.0-beta.3",
+  "description": "Platform-agnostic engine interfaces, SmartRouter, ModelRegistry, and HttpApiEngine for ultimate-ai-connector.",
+  "author": "Ajay Arjunwadkar",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "catalog",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://arjunwadkarajay.github.io/ultimate-ai-connector/",
+  "bugs": {
+    "url": "https://github.com/ArjunwadkarAjay/ultimate-ai-connector/issues"
+  },
+  "keywords": [
+    "ai",
+    "llm",
+    "slm",
+    "inference",
+    "local-ai",
+    "smart-router",
+    "model-registry",
+    "openai",
+    "anthropic",
+    "gemini",
+    "ultimate-ai-connector"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.12.1",
+    "zod": "^3.25.76",
+    "@ultimate-ai-connector/bridge-client": "github:ArjunwadkarAjay/ultimate-ai-connector#pkg/bridge-client"
+  },
+  "gitBuild": {
+    "channel": "main"
+  }
+}
